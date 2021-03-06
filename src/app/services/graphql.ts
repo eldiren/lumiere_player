@@ -1,0 +1,104 @@
+import { gql } from 'apollo-angular';
+
+export const loginQuery = gql`
+query login($username: String, $email: String, $phonenum: String, $password: String!) {
+  auth(username: $username, email: $email, phonenum: $phonenum, password: $password) {
+    id
+    username
+    email
+    gender
+    profileimg
+    token
+  }
+}
+`
+
+export const registerMutation = gql`
+mutation register(
+  $username: String!,
+  $password: String!,
+  $confirmPassword: String!,
+  $email: String!,
+  $firstName: String!,
+  $lastName: String!,
+  $phonenum: String!,
+  $gender: String!,
+  $dateOfBirth: String!,
+  $seller: Boolean!) {
+  register(registerInput: {
+    username: $username
+    password: $password
+    confirmPassword: $confirmPassword
+    email: $email
+    firstName: $firstName
+    lastName: $lastName
+    phonenum: $phonenum
+    gender: $gender
+    dateOfBirth: $dateOfBirth
+    seller: $seller
+  }){
+    id
+    email
+    phonenum
+    username
+    profileimg
+    token
+    sellerAccountUrl
+  }
+}
+`
+
+export const getFollowingQuery = gql`
+query getFollowing {
+  getFollowing {
+    id
+    username
+    email
+    profileimg
+  }
+}
+`
+
+export const isFollowingQuery = gql`
+query isFollowing($username: String!) {
+  isFollowing(username: $username)
+}`
+
+export const getUserInfoQuery = gql`
+query getUserInfo($username: String!) {
+  getUserInfo(username: $username) {
+    profileimg
+    postCount
+ 		followerCount
+    followingCount
+  }
+}`
+
+export const followUserMutation = gql`
+mutation followUser($username: String!) {
+  followUser(username: $username)
+}`
+
+export const getTracksQuery = gql`
+query getTracks {
+  getTracks(limit: 3) {
+    totalTime
+    trackCount
+    dateModified
+    dateAdded
+    bitRate
+    sampleRate
+    year
+    trackNumber
+    playCount
+    playDate
+    rating
+    name
+    artist
+    albumArtist
+    album
+    genre
+    location
+    kind
+  }
+}`

@@ -1,0 +1,14 @@
+<div fxLayout="column">
+  <mat-toolbar color="primary" class="main-toolbar">
+    <span>Audio Player</span>
+  </mat-toolbar>
+  <div fxLayout="row">
+    <div fxFlex>
+      <app-playlist (playlistEvent)="loadTracks($event)"></app-playlist>
+    </div>
+    <div fxFlex fxLayout="column">
+      <app-player [track]="currentTrack"></app-player>
+      <app-tracks [tracks]="tracks$ | async" (track)="selectTrack($event)" ></app-tracks>
+    </div>
+  </div>
+</div>

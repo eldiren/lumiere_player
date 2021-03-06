@@ -1,0 +1,11 @@
+version: '3.2'
+services:
+  lumiere_player_dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lolumi/lumiere_player:1.0
+    container_name: lumiere_player_dev
+    restart: unless-stopped
+    volumes:
+      - /path/to/lumiere_player_dev:/mnt/dev
