@@ -54,3 +54,7 @@ Thumbs.db
 .env
 .editorconfig
 .browserslistrc
+
+# Others
+notes.txt
+export.json
