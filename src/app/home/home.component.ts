@@ -21,6 +21,8 @@ export class HomeComponent implements OnInit {
   constructor(private electronService: ElectronService, private store:Store<TracksState>) { }
 
   ngOnInit() {
+    this.store.dispatch(loadPlaylists());
+
     this.tracks$ = this.store.select(getTracks);
   }
 
