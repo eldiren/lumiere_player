@@ -1,4 +1,4 @@
-import { gql } from 'apollo-angular';
+import { gql } from '@apollo/client';
 
 export const loginQuery = gql`
 query login($username: String, $email: String, $phonenum: String, $password: String!) {
