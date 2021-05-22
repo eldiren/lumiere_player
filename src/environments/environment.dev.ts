@@ -1,5 +1,5 @@
 export const AppConfig = {
   production: false,
   environment: 'DEV',
-  apiUrl: "http://localhost:5000"
+  apiUrl: "https://api.example.com/prod/graphql"
 };

@@ -1,4 +1,4 @@
-const { AuthenticationError } = require('apollo-server');
+const { AuthenticationError } = require('apollo-server-lambda');
 const jwt = require('jsonwebtoken');
 
 require('dotenv').config()

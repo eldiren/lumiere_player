@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const Track = require('../../models/Track');
-const { UserInputError } = require('apollo-server');
+const { UserInputError } = require('apollo-server-lambda');
 const checkAuth = require('../../util/check-auth');
 
 require('dotenv').config()

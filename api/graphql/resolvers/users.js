@@ -1,7 +1,7 @@
 const bcrpyt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../../models/User');
-const { UserInputError } = require('apollo-server');
+const { UserInputError } = require('apollo-server-lambda');
 const checkAuth = require('../../util/check-auth');
 
 require('dotenv').config()

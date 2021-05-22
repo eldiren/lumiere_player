@@ -6,7 +6,7 @@ Lumiere Player is a web and desktop based modern audio/video player. It supports
 Supported Platforms
 -------------------
 
-Lumiere player uses Electron and the web, and supports Windows, macOS, and Linux.
+Lumiere Player uses Ionic and React, and supports Windows, macOS, and Linux.
 
 Dependencies
 ------------
@@ -26,26 +26,30 @@ You can then console into the docker to do builds
 docker exec -it lumiere_player_dev /bin/bash
 ```
 
-To test
-
-```
-export DISPLAY=localip:0
-npm start
-```
-
 To test just web
 
 ```
-npm run ng:serve
+npm run npm start
 ```
 
 
-To build final app for Windows
+To build final app
+
 ```
-electron-packager . --platform=win32
+ionic build
+npx cap copy
 ```
 
-To build final app for macOS
+To run use any of the three command depending on your platform
 ```
-electron-packager . --platform=darwin
+npx cap open @capacitor-community/electron
+npx cap open ios
+npx cap open android
+```
+
+For the server config serverless and deploy
+
+```
+sls config credentials --provider aws --key yourkey --secret yoursecret
+sls deploy
 ```
