@@ -1,49 +1,49 @@
-import React from 'react';
-import './AppPlayer.css';
-import { Track } from '../interfaces/track';
+import React from "react";
+import "./AppPlayer.css";
+import { Track } from "../interfaces/track";
 
-import {
-  Box, 
-  Toolbar,
-  Slider,
-  Icon,
-  Button
-} from '@material-ui/core';
+import { Box, Grid, Slider, Icon, Button } from "@material-ui/core";
 
+import { AppConfig } from '../environments/environment';
 
-interface ContainerProps { 
-  track: Track
+interface ContainerProps {
+  track: Track;
 }
 
-const AppPlayer: React.FC<ContainerProps> = ({track}) => {
+const AppPlayer: React.FC<ContainerProps> = ({ track }) => {
   const [playing, setPlaying] = React.useState(false);
-  const [vol, setVol] = React.useState(.3)
-  let audioPlayer = React.createRef<HTMLAudioElement>();
-  let videoPlayer = React.createRef<HTMLVideoElement>();
+  const [vol, setVol] = React.useState(0.3);
+  const [duration, setDuration] = React.useState(0);
+  const [currentTime, setCurrentTime] = React.useState(0);
+  const [currentPos, setCurrentPos] = React.useState(0);
+  let videoPlayer = React.useRef<HTMLVideoElement>(null);
 
   //console.log(track.name);
 
   React.useEffect(() => {
-    const audioEle = audioPlayer.current;
-    
-    if(audioEle) audioEle.volume = vol;
-  }, [vol]);
-  
-  React.useEffect(() => {
-    if(track.kind == "MPEG audio file") {
-      const audioEle = audioPlayer.current;
-      
-      if(audioEle) {
-        let songRootLoc = 'https://storage.example.com/minio/'
-        const songUri = songRootLoc + 'media' + track.location;
-        if(audioEle.src != songUri) audioEle.src = songUri;
-        console.log(songUri);
-        audioEle.load();
+    const videoEle = videoPlayer.current;
 
-        if(!playing) 
-          audioEle.pause();
-        else 
-          audioEle.play();
+    if (videoEle) videoEle.volume = vol;
+  }, [vol]);
+
+  React.useEffect(() => {
+    //const videoEle = videoPlayer.current;
+    //if (videoEle) videoEle.volume = vol;
+  }, []);
+
+  React.useEffect(() => {
+    if (track.kind == "MPEG audio file") {
+      const videoEle = videoPlayer.current;
+
+      if (videoEle) {
+        let songRootLoc = AppConfig.mediaUrl;
+        const songUri = songRootLoc + "media" + track.location;
+        if (videoEle.src != songUri) videoEle.src = songUri;
+        console.log(songUri);
+        videoEle.load();
+
+        if (!playing) videoEle.pause();
+        else videoEle.play();
       }
     }
   }, [playing]);
@@ -52,45 +52,104 @@ const AppPlayer: React.FC<ContainerProps> = ({track}) => {
     return false;
   }
 
-  function previous() {
-
-  }
+  function previous() {}
 
   function isLastPlaying() {
     return false;
   }
-  function next(){
+  function next() {}
 
+  function setPlayhead(v: number) {
+    const videoEle = videoPlayer.current;
+
+    if (videoEle) {
+      videoEle.currentTime = v * duration;
+    }
   }
 
   return (
-    <Box flexDirection="column">
-      <Box className="content">
-        <Box className="logo">
-          <Icon>music_note</Icon>
-          <Box>Audio Player</Box>
-          <video ref={videoPlayer} style={{display: "none"}}></video>
-          <audio ref={audioPlayer}></audio>
-        </Box>
+    <Grid container direction="column">
+      <Grid item>
+        <video
+          playsInline
+          ref={videoPlayer}
+          onLoadedData={(e) => {
+            setDuration(e.currentTarget.duration);
+          }}
+          onTimeUpdate={(e) => {
+            setCurrentTime(e.currentTarget.currentTime);
+            setCurrentPos(e.currentTarget.currentTime / duration);
+          }}
+        ></video>
+      </Grid>
+      <Box bgcolor="grey.300">
+        <Grid
+          item
+          container
+          direction="row"
+          justify="center"
+          alignItems="center"
+          spacing={3}
+          xs={12}
+        >
+          <Grid item xs={11} sm={2}>
+            <Slider
+              min={0}
+              max={1}
+              step={0.01}
+              value={vol}
+              onChange={(e, v) => {
+                if (typeof v === "number") setVol(v);
+              }}
+            />
+          </Grid>
+          <Grid item container xs={11} sm={9} direction="column">
+            <Grid item container xs={12}>
+              <Grid item container xs={6}>
+                {new Date(1000 * currentTime).toISOString().substr(11, 8)}
+              </Grid>
+              <Grid item container xs={6} justify="flex-end">
+                {new Date(duration).toISOString().substr(11, 8)}
+              </Grid>
+            </Grid>
+
+            <Grid item container xs={12}>
+              <Slider
+                min={0}
+                max={1}
+                step={0.01}
+                value={currentPos}
+                onChange={(e, v) => {
+                  if (typeof v === "number") {
+                    setPlayhead(v);
+                  }
+                }}
+              />
+            </Grid>
+            <Grid item container justify="center" xs={12}>
+              <Button
+                startIcon={<Icon>skip_previous</Icon>}
+                disabled={isFirstPlaying()}
+                onClick={previous}
+              ></Button>
+              <Button
+                startIcon={
+                  playing ? <Icon>pause</Icon> : <Icon>play_circle_filled</Icon>
+                }
+                onClick={() => {
+                  setPlaying(!playing);
+                }}
+              ></Button>
+              <Button
+                startIcon={<Icon>skip_next</Icon>}
+                disabled={isLastPlaying()}
+                onClick={next}
+              ></Button>
+            </Grid>
+          </Grid>
+        </Grid>
       </Box>
-      <Box className="media-footer">
-        <Box bgcolor="grey.300" flexDirection="row">
-          <Box>
-            <Slider min={0} max={1} step={.01} value={vol}
-            onChange={(e, v) => { if(typeof v === "number") setVol(v) }} />
-          </Box>
-          <Box>
-            <Button startIcon={<Icon>skip_previous</Icon>} disabled={isFirstPlaying()} onClick={previous}></Button>
-            <Button startIcon={
-              playing ? <Icon>pause</Icon> : <Icon>play_circle_filled</Icon>
-            }
-            onClick={() => {setPlaying(!playing)}}>
-            </Button>
-            <Button startIcon={<Icon>skip_next</Icon>} disabled={isLastPlaying()} onClick={next}></Button>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+    </Grid>
   );
 };
 
