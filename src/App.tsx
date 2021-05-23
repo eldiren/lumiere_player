@@ -10,6 +10,7 @@ import {
   Paper,
   AppBar
 } from '@material-ui/core';
+import Nav from './components/Nav';
 
 interface ContainerProps { 
   playlist: string
@@ -24,6 +25,9 @@ const App: React.FC = () => {
   return (
     <Paper>
       <Grid container direction="column">
+        <Grid item>
+          <Nav />
+        </Grid>
         <Grid item container>
           <Grid item xs={12} sm={3}>
             <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>

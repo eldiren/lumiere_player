@@ -1,0 +1,49 @@
+import React from "react";
+
+import { AppBar, Toolbar, Icon, TextField, Grid } from "@material-ui/core";
+
+import Autocomplete from "@material-ui/lab/Autocomplete";
+
+interface ContainerProps {}
+
+const Nav: React.FC = () => {
+  const [searchResults, setSearchResults] = React.useState([]);
+
+  function searchMedia(event: any, value: any) {
+    console.log(event.target.value);
+  }
+
+  function changeMedia(event: any, value: any) {
+    console.log("change");
+    console.log(event.target.value);
+  }
+
+  return (
+    <AppBar color="primary" position="static">
+      <Toolbar>
+        Lumiere Player
+        <Grid
+          container
+          direction="row"
+          justify="flex-end"
+          alignItems="flex-end"
+        >
+          <Grid item>
+            <Icon>search</Icon>
+          </Grid>
+          <Autocomplete
+            onChange={changeMedia}
+            onInputChange={searchMedia}
+            options={searchResults}
+            style={{ width: 200 }}
+            renderInput={(params) => (
+              <TextField {...params} label="Search library" />
+            )}
+          />
+        </Grid>
+      </Toolbar>
+    </AppBar>
+  );
+};
+
+export default Nav;
