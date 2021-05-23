@@ -1,24 +1,19 @@
-import React from 'react';
-import AppPlayer from './components/AppPlayer';
-import AppTracks from './components/AppTracks';
-import AppPlaylist from './components/AppPlaylist';
-import { emptyTrack, Track } from './interfaces/track';
+import React from "react";
+import AppPlayer from "./components/AppPlayer";
+import AppTracks from "./components/AppTracks";
+import AppPlaylist from "./components/AppPlaylist";
+import { emptyTrack } from "./interfaces/track";
 
-import { 
-  Grid,
-  Toolbar, 
-  Paper,
-  AppBar
-} from '@material-ui/core';
-import Nav from './components/Nav';
+import { Grid, Paper } from "@material-ui/core";
+import Nav from "./components/Nav";
 
-interface ContainerProps { 
-  playlist: string
+interface ContainerProps {
+  playlist: string;
 }
 
 const App: React.FC = () => {
   const [currentTrack, setTrack] = React.useState(emptyTrack);
-  const [playlist, setPlaylist] = React.useState('Songs');
+  const [playlist, setPlaylist] = React.useState("Songs");
 
   //React.useEffect(() => {console.log(currentTrack)},[currentTrack]);
 
@@ -39,7 +34,7 @@ const App: React.FC = () => {
         </Grid>
       </Grid>
     </Paper>
-    )
+  );
 };
 
 export default App;
