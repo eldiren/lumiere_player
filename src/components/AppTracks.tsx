@@ -15,7 +15,7 @@ import {
   CircularProgress
 } from '@material-ui/core';
 
-interface ContainerProps { 
+interface ContainerProps {
   playlist: string,
   trackChange: any
 }
@@ -29,24 +29,27 @@ const AppTracks: React.FC<ContainerProps> = ({ playlist, trackChange }) => {
     <Box flexDirection="column">
       <List>
         <h3>Songs</h3>
-        { loading ?
+        {loading ?
           <CircularProgress />
           :
           //let i = index;
-          data.getTracks.map( (track:Track) => {
-            return (
-              <>
-                <ListItem button onClick={(e) => {trackChange(track)}}>
-                  <Icon color="primary">music_note</Icon>
-                  <h4>{ track.name }</h4>
-                  <h5>by { track.artist }</h5>
-                  <Icon color="primary" >volume_up</Icon>
-                  <h6>ERROR</h6>
-                </ListItem>
-                <Divider/>
-              </>
-            )
-          })
+          data ?
+            data.getTracks.map((track: Track) => {
+              return (
+                <>
+                  <ListItem button onClick={(e) => { trackChange(track) }}>
+                    <Icon color="primary">music_note</Icon>
+                    <h4>{track.name}</h4>
+                    <h5>by {track.artist}</h5>
+                    <Icon color="primary" >volume_up</Icon>
+                    <h6>ERROR</h6>
+                  </ListItem>
+                  <Divider />
+                </>
+              )
+            })
+            :
+            <p>No Tracks</p>
         }
       </List>
     </Box>

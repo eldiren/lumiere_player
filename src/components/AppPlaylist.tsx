@@ -19,14 +19,14 @@ const AppPlaylist: React.FC<ContainerProps> = ({playlistEvent}) => {
   return (
     <Box width="100%" flexDirection="column">
       <List>
-        <h2>Library</h2>
+        <h2 style={{ paddingLeft: 20 }}>Library</h2>
         <ListItem button onClick={(e) => loadPlaylist('songs')}>Songs</ListItem>
         <Divider/>
         <ListItem button onClick={(e) => loadPlaylist('albums')}>Albums</ListItem>
         <Divider/>
         <ListItem button onClick={(e) => loadPlaylist('videos')}>Videos</ListItem>
         <Divider/>
-        <h2>Playlists</h2>
+        <h2 style={{ paddingLeft: 20 }}>Playlists</h2>
         <ListItem button onClick={(e) => loadPlaylist('Road 2023')}>Road 2023</ListItem>
         <Divider/>
         <ListItem button onClick={(e) => loadPlaylist('Road 2024')}>Road 2024</ListItem>

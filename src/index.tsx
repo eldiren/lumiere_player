@@ -3,10 +3,58 @@ import ReactDOM from 'react-dom';
 import App from './App';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import reportWebVitals from './reportWebVitals';
+import { AppConfig } from './environments/environment';
+
+import {
+  ApolloClient,
+  InMemoryCache,
+  ApolloProvider,
+  HttpLink,
+  from,
+  useQuery
+} from '@apollo/client';
+import { onError } from '@apollo/client/link/error';
+
+import { 
+  ThemeProvider, 
+  createMuiTheme, 
+  AppBar
+} from '@material-ui/core';
+import { grey, orange, purple } from '@material-ui/core/colors';
+
+const errorLink = onError(({graphQLErrors, networkError}) => {
+  if(graphQLErrors) {
+    graphQLErrors.map(({ message, locations, path }) => {
+      console.log(`Graphql error ${message}`);
+    });
+  }
+});
+
+const link = from([
+  errorLink,
+  new HttpLink({ uri: AppConfig.apiUrl })
+]);
+
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: link,
+});
+
+const theme = createMuiTheme({
+  palette: {
+    type: "dark",
+    primary: grey,
+    secondary: orange
+  }
+});
 
 ReactDOM.render(
   <React.StrictMode>
-    <App />
+    <ApolloProvider client={client}>
+      <ThemeProvider theme={theme}>
+        <App />
+      </ThemeProvider>
+    </ApolloProvider>
   </React.StrictMode>,
   document.getElementById('root')
 );
