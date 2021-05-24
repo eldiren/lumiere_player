@@ -1,6 +1,6 @@
 import { Track } from './track';
 
 export interface Playlist {
-  name: String;
+  name: string;
   tracks: Track[];
 }

@@ -15,7 +15,6 @@ const server = new ApolloServer({
 
 mongoose.connect(process.env.MONGODB, { useNewUrlParser: true }).then(() => {
   console.log("Connected to database");
-  //return server.listen({ port: 5000 });
 });
 
 mongoose.connection.on("error", (err) => {

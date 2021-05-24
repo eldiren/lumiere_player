@@ -81,12 +81,14 @@ module.exports = gql`
     getFollowing: [User]
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
-    getTracks(limit: Int): [Track]!
+    getPlaylists(limit: Int, offset: Int): [Playlist]!
+    getTracks(limit: Int, offset: Int): [Track]!
     getAlbums: [Album]!
   }
   type Mutation {
     register(registerInput: RegisterInput): User!
     followUser(username: String!): Boolean!
     addTrack(name: String!, location: String!): [Track]!
+    addPlaylist(name: String!): [Track]!
   }
 `

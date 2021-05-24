@@ -102,3 +102,10 @@ query getTracks {
     kind
   }
 }`
+
+export const getPlaylistsQuery = gql`
+query getPlaylists {
+  getPlaylists(limit: 0, offset: 0) {
+    name
+  }
+}`
