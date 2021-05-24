@@ -38,13 +38,25 @@ const AppPlayer: React.FC<ContainerProps> = ({ track }) => {
       if (videoEle) {
         let songRootLoc = AppConfig.mediaUrl;
         const songUri = songRootLoc + "media" + track.location;
-        if (videoEle.src != songUri) videoEle.src = songUri;
-        console.log(songUri);
-        videoEle.load();
+        if (videoEle.src != songUri) {
+          setCurrentPos(0);
+          setCurrentTime(0);
+          videoEle.src = songUri;
+          videoEle.load();
+          if (playing) videoEle.play();
+        }
+      }
+    }
+  }, [track]);
 
+  React.useEffect(() => {
+    const videoEle = videoPlayer.current;
+
+    if (videoEle) {
+      if (videoEle.src) {
         if (!playing) videoEle.pause();
         else videoEle.play();
-      }
+      } else setPlaying(false);
     }
   }, [playing]);
 
