@@ -1,24 +1,22 @@
 import React from "react";
 import "./AppPlayer.css";
-import { Track } from "../interfaces/track";
+import { Media } from "../interfaces/media";
 
 import { Box, Grid, Slider, Icon, Button } from "@material-ui/core";
 
-import { AppConfig } from '../environments/environment';
+import { AppConfig } from "../environments/environment";
 
 interface ContainerProps {
-  track: Track;
+  media: Media;
 }
 
-const AppPlayer: React.FC<ContainerProps> = ({ track }) => {
+const AppPlayer: React.FC<ContainerProps> = ({ media }) => {
   const [playing, setPlaying] = React.useState(false);
   const [vol, setVol] = React.useState(0.3);
   const [duration, setDuration] = React.useState(0);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [currentPos, setCurrentPos] = React.useState(0);
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
-
-  //console.log(track.name);
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
@@ -27,17 +25,12 @@ const AppPlayer: React.FC<ContainerProps> = ({ track }) => {
   }, [vol]);
 
   React.useEffect(() => {
-    //const videoEle = videoPlayer.current;
-    //if (videoEle) videoEle.volume = vol;
-  }, []);
-
-  React.useEffect(() => {
-    if (track.kind == "MPEG audio file") {
+    if (media.kind == "MPEG audio file") {
       const videoEle = videoPlayer.current;
 
       if (videoEle) {
         let songRootLoc = AppConfig.mediaUrl;
-        const songUri = songRootLoc + "media" + track.location;
+        const songUri = songRootLoc + "media" + media.location;
         if (videoEle.src != songUri) {
           setCurrentPos(0);
           setCurrentTime(0);
@@ -47,7 +40,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ track }) => {
         }
       }
     }
-  }, [track]);
+  }, [media]);
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;

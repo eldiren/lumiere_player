@@ -1,9 +1,9 @@
-import React from 'react';
-import ReactDOM from 'react-dom';
-import App from './App';
-import * as serviceWorkerRegistration from './serviceWorkerRegistration';
-import reportWebVitals from './reportWebVitals';
-import { AppConfig } from './environments/environment';
+import React from "react";
+import ReactDOM from "react-dom";
+import App from "./App";
+import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
+import reportWebVitals from "./reportWebVitals";
+import { AppConfig } from "./environments/environment";
 
 import {
   ApolloClient,
@@ -11,32 +11,38 @@ import {
   ApolloProvider,
   HttpLink,
   from,
-  useQuery
-} from '@apollo/client';
-import { onError } from '@apollo/client/link/error';
+} from "@apollo/client";
+import { onError } from "@apollo/client/link/error";
 
-import { 
-  ThemeProvider, 
-  createMuiTheme, 
-  AppBar
-} from '@material-ui/core';
-import { grey, orange, purple } from '@material-ui/core/colors';
+import { ThemeProvider, createMuiTheme } from "@material-ui/core";
+import { grey, orange, purple } from "@material-ui/core/colors";
+import { Media } from "./interfaces/media";
 
-const errorLink = onError(({graphQLErrors, networkError}) => {
-  if(graphQLErrors) {
+const errorLink = onError(({ graphQLErrors, networkError }) => {
+  if (graphQLErrors) {
     graphQLErrors.map(({ message, locations, path }) => {
       console.log(`Graphql error ${message}`);
     });
   }
 });
 
-const link = from([
-  errorLink,
-  new HttpLink({ uri: AppConfig.apiUrl })
-]);
+const link = from([errorLink, new HttpLink({ uri: AppConfig.apiUrl })]);
 
 const client = new ApolloClient({
-  cache: new InMemoryCache(),
+  cache: new InMemoryCache({
+    typePolicies: {
+      Query: {
+        fields: {
+          getTracks: {
+            keyArgs: false,
+            merge(existing = [], incoming: Media[]) {
+              return [...existing, ...incoming];
+            },
+          },
+        },
+      },
+    },
+  }),
   link: link,
 });
 
@@ -44,8 +50,8 @@ const theme = createMuiTheme({
   palette: {
     type: "dark",
     primary: grey,
-    secondary: orange
-  }
+    secondary: orange,
+  },
 });
 
 ReactDOM.render(
@@ -56,7 +62,7 @@ ReactDOM.render(
       </ThemeProvider>
     </ApolloProvider>
   </React.StrictMode>,
-  document.getElementById('root')
+  document.getElementById("root")
 );
 
 // If you want your app to work offline and load faster, you can change

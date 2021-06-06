@@ -1,4 +1,5 @@
-export interface Track {
+export interface Media {
+  id: string;
   size: number;
   totalTime: number;
   tracknumber: number;
@@ -26,15 +27,8 @@ export interface Track {
   location: string;
 }
 
-export interface TracksState {
-  data: Track[];
-  loaded: boolean;
-  loading: boolean;
-  hasError: boolean;
-  errors: any;
-};
-
-export const emptyTrack:Track = {
+export const emptyMedia:Media = {
+  id: "",
   size: 0,
   totalTime: 0,
   tracknumber: 1,

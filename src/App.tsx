@@ -1,21 +1,15 @@
 import React from "react";
 import AppPlayer from "./components/AppPlayer";
-import AppTracks from "./components/AppTracks";
+import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
-import { emptyTrack } from "./interfaces/track";
+import { emptyMedia } from "./interfaces/media";
 
 import { Grid, Paper } from "@material-ui/core";
 import Nav from "./components/Nav";
 
-interface ContainerProps {
-  playlist: string;
-}
-
 const App: React.FC = () => {
-  const [currentTrack, setTrack] = React.useState(emptyTrack);
+  const [currentMedia, setMedia] = React.useState(emptyMedia);
   const [playlist, setPlaylist] = React.useState("Songs");
-
-  //React.useEffect(() => {console.log(currentTrack)},[currentTrack]);
 
   return (
     <Paper>
@@ -24,12 +18,12 @@ const App: React.FC = () => {
           <Nav />
         </Grid>
         <Grid item container>
-          <Grid item xs={12} sm={3}>
+          {<Grid item xs={12} sm={3}>
             <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>
-          </Grid>
+          </Grid>}
           <Grid item xs={12} sm={9} direction="column">
-            <AppPlayer track={currentTrack}></AppPlayer>
-            <AppTracks trackChange={setTrack} playlist={playlist}></AppTracks>
+            <AppPlayer media={currentMedia}></AppPlayer>
+            <AppMediaListQuery mediaChange={setMedia} playlist={playlist} />
           </Grid>
         </Grid>
       </Grid>

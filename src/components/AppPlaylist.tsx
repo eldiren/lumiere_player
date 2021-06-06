@@ -10,6 +10,7 @@ import {
 import { getPlaylistsQuery } from "../graphql";
 import { useQuery } from "@apollo/client";
 import { Playlist } from "../interfaces/playlist";
+import React from "react";
 
 interface ContainerProps {
   playlistEvent: any;
@@ -23,7 +24,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
   }
 
   return (
-    <Box width="100%" flexDirection="column">
+    <Box width="100%" flexDirection="column" style={{maxHeight: 800, overflow: 'auto'}}>
       <List>
         <h2 style={{ paddingLeft: 20 }}>Library</h2>
         <ListItem button onClick={(e) => loadPlaylist("songs")}>
@@ -44,12 +45,12 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
         ) : data ? (
           data.getPlaylists.map((playlist: Playlist) => {
             return (
-              <>
+              <React.Fragment key={playlist.id}>
                 <ListItem button onClick={(e) => loadPlaylist(playlist.name)}>
                   <p>{playlist.name}</p>
                 </ListItem>
                 <Divider />
-              </>
+              </React.Fragment>
             );
           })
         ) : (

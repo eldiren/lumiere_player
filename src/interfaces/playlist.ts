@@ -1,6 +1,7 @@
-import { Track } from './track';
+import { Media } from './media';
 
 export interface Playlist {
+  id: string;
   name: string;
-  tracks: Track[];
+  tracks: Media[];
 }

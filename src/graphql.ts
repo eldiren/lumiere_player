@@ -80,8 +80,9 @@ mutation followUser($username: String!) {
 }`
 
 export const getTracksQuery = gql`
-query getTracks {
-  getTracks(limit: 3) {
+query getTracks($limit: Int, $offset: Int) {
+  getTracks(limit: $limit, offset: $offset) {
+    id
     totalTime
     trackCount
     dateModified
@@ -104,8 +105,9 @@ query getTracks {
 }`
 
 export const getPlaylistsQuery = gql`
-query getPlaylists {
-  getPlaylists(limit: 0, offset: 0) {
+query getPlaylists($limit: Int, $offset: Int) {
+  getPlaylists(limit: $limit, offset: $offset) {
+    id
     name
   }
 }`
