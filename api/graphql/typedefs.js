@@ -33,12 +33,12 @@ module.exports = gql`
     gender: String!
     seller: Boolean!
   }
-  type Track {
+  type Media {
     id: ID!
     size: Int!
     totalTime: Int!
-    trackNumber: Int!
-    trackCount: Int!
+    mediaNumber: Int!
+    mediaCount: Int!
     year: Int!
     dateModified: String!
     dateAdded: String!
@@ -50,7 +50,7 @@ module.exports = gql`
     albumRating: Int!
     albumRatingComputed: String!
     artworkCount: Int!
-    trackType: String!
+    mediaType: String!
     fileFolderCount: Int!
     libraryFolderCount: Int!
     name: String!
@@ -62,19 +62,19 @@ module.exports = gql`
     location: String!
   }
   type Album {
-    trackCount: Int!
+    mediaCount: Int!
     year: Int!
     albumRating: Int!
     name: String!
     artist: String!
     albumArtist: String!
     genre: String!
-    tracks: [Track]!
+    media: [Media]!
   }
   type Playlist {
     id: ID!
     name: String!
-    tracks: [Track]!
+    media: [Media]!
   }
   type Query {
     auth(username: String, email: String, phonenum: String, password: String!): User!
@@ -82,13 +82,14 @@ module.exports = gql`
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
     getPlaylists(limit: Int, offset: Int): [Playlist]!
-    getTracks(limit: Int, offset: Int): [Track]!
+    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [Media]!
+    getMedia(limit: Int, offset: Int): [Media]!
     getAlbums: [Album]!
   }
   type Mutation {
     register(registerInput: RegisterInput): User!
     followUser(username: String!): Boolean!
-    addTrack(name: String!, location: String!): [Track]!
-    addPlaylist(name: String!): [Track]!
+    addMedia(name: String!, location: String!): [Media]!
+    addPlaylist(name: String!): [Media]!
   }
 `

@@ -1,4 +1,4 @@
-const tracksResolvers = require("./tracks");
+const mediaResolvers = require("./media");
 const playlistsResolvers = require("./playlists");
 const usersResolvers = require("./users");
 
@@ -9,12 +9,12 @@ module.exports = {
   },
   Query: {
     ...usersResolvers.Query,
-    ...tracksResolvers.Query,
+    ...mediaResolvers.Query,
     ...playlistsResolvers.Query,
   },
   Mutation: {
     ...usersResolvers.Mutation,
-    ...tracksResolvers.Mutation,
+    ...mediaResolvers.Mutation,
     ...playlistsResolvers.Mutation
   },
 };

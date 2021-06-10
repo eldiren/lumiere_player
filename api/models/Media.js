@@ -1,10 +1,10 @@
-const { model, Schema } = require('mongoose');
+const { model, Schema } = require("mongoose");
 
-const trackSchema = new Schema({
+const mediaSchema = new Schema({
   size: Number,
   totalTime: Number,
-  trackNumber: Number,
-  trackCount: Number,
+  mediaNumber: Number,
+  mediaCount: Number,
   year: Number,
   dateModified: Date,
   dateAdded: Date,
@@ -16,7 +16,7 @@ const trackSchema = new Schema({
   albumRating: Number,
   albumRatingComputed: String,
   artworkCount: Number,
-  trackType: String,
+  mediaType: String,
   fileFolderCount: Number,
   libraryFolderCount: Number,
   name: String,
@@ -25,8 +25,7 @@ const trackSchema = new Schema({
   album: String,
   genre: String,
   kind: String,
-  location: String
+  location: String,
 });
 
-module.exports = model('Track', trackSchema);
-
+module.exports = model("Media", mediaSchema, "media");

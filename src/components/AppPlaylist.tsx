@@ -19,23 +19,19 @@ interface ContainerProps {
 const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
   const { error, loading, data } = useQuery(getPlaylistsQuery);
 
-  function loadPlaylist(playlist: string) {
-    playlistEvent(playlist);
-  }
-
   return (
     <Box width="100%" flexDirection="column" style={{maxHeight: 800, overflow: 'auto'}}>
       <List>
         <h2 style={{ paddingLeft: 20 }}>Library</h2>
-        <ListItem button onClick={(e) => loadPlaylist("songs")}>
+        <ListItem button onClick={(e) => playlistEvent("songs")}>
           Songs
         </ListItem>
         <Divider />
-        <ListItem button onClick={(e) => loadPlaylist("albums")}>
+        <ListItem button onClick={(e) => playlistEvent("albums")}>
           Albums
         </ListItem>
         <Divider />
-        <ListItem button onClick={(e) => loadPlaylist("videos")}>
+        <ListItem button onClick={(e) => playlistEvent("videos")}>
           Videos
         </ListItem>
         <Divider />
@@ -46,7 +42,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
           data.getPlaylists.map((playlist: Playlist) => {
             return (
               <React.Fragment key={playlist.id}>
-                <ListItem button onClick={(e) => loadPlaylist(playlist.name)}>
+                <ListItem button onClick={(e) => playlistEvent(playlist.name)}>
                   <p>{playlist.name}</p>
                 </ListItem>
                 <Divider />

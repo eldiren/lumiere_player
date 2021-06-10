@@ -1,11 +1,13 @@
-const { model, Schema, SchemaTypes } = require('mongoose');
+const { model, Schema } = require("mongoose");
 
 const playlistSchema = new Schema({
   name: String,
-  tracks: [{
-    type: Schema.Types.ObjectId,
-    ref : 'Track'
-  }],
+  media: [
+    {
+      type: Schema.Types.ObjectId,
+      ref: "Media",
+    },
+  ],
 });
 
-module.exports = model('Playlist', playlistSchema);
+module.exports = model("Playlist", playlistSchema);

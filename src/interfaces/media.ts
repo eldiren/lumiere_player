@@ -2,8 +2,8 @@ export interface Media {
   id: string;
   size: number;
   totalTime: number;
-  tracknumber: number;
-  trackCount: number;
+  mediaNumber: number;
+  mediaCount: number;
   year: number;
   dateModified: Date;
   dateAdded: Date;
@@ -15,7 +15,7 @@ export interface Media {
   albumRating: number;
   albumRatingComputed: string;
   artworkCount: number;
-  trackType: string;
+  mediaType: string;
   fileFolderCount: number;
   libraryFolderCount: number;
   name: string;
@@ -31,8 +31,8 @@ export const emptyMedia:Media = {
   id: "",
   size: 0,
   totalTime: 0,
-  tracknumber: 1,
-  trackCount: 1,
+  mediaNumber: 1,
+  mediaCount: 1,
   year: 2021,
   dateModified: new Date(),
   dateAdded: new Date(),
@@ -44,7 +44,7 @@ export const emptyMedia:Media = {
   albumRating: 5,
   albumRatingComputed: '',
   artworkCount: 1,
-  trackType: "",
+  mediaType: "",
   fileFolderCount: 0,
   libraryFolderCount: 0,
   name: "Test 01",

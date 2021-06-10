@@ -33,9 +33,10 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 mediaChange(media);
               }}
             >
-              <Icon color="primary">music_note</Icon>
-              <h4>{media.name}</h4>
-              <h5> by {media.artist}</h5>
+              <p style={{margin: 8}}>
+                <h4>{media.name}</h4>
+                <h5 style={{margin: 8}}>{media.artist}</h5>
+              </p>
             </ListItem>
             <Divider />
           </React.Fragment>

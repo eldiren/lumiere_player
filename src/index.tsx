@@ -33,8 +33,14 @@ const client = new ApolloClient({
     typePolicies: {
       Query: {
         fields: {
-          getTracks: {
+          getMedia: {
             keyArgs: false,
+            merge(existing = [], incoming: Media[]) {
+              return [...existing, ...incoming];
+            },
+          },
+          getPlaylistMedia: {
+            keyArgs: ["playlist"],
             merge(existing = [], incoming: Media[]) {
               return [...existing, ...incoming];
             },
