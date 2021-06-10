@@ -19,3 +19,9 @@ functions:
           path: graphql
           method: get
           cors: true
+plugins:
+  - serverless-webpack
+  - serverless-offline
+custom:
+  webpack:
+    includeModules: true

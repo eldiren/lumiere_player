@@ -53,3 +53,9 @@ For the server config serverless and deploy
 sls config credentials --provider aws --key yourkey --secret yoursecret
 sls deploy
 ```
+
+To do server testing offline
+
+```
+sls offline start --httpPort 3001
+```

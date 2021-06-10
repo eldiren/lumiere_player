@@ -13,5 +13,11 @@
     "graphql-tag": "^2.12.4",
     "jsonwebtoken": "^8.5.1",
     "mongoose": "^5.12.10"
+  },
+  "devDependencies": {
+    "serverless-offline": "^7.0.0",
+    "serverless-webpack": "^5.5.0",
+    "webpack": "^5.38.1",
+    "webpack-node-externals": "^3.0.0"
   }
 }
