@@ -7,8 +7,7 @@ import {
   Divider,
   List,
   ListItem,
-  Icon,
-  CircularProgress,
+  Typography,
 } from "@material-ui/core";
 
 interface ContainerProps {
@@ -33,10 +32,10 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 mediaChange(media);
               }}
             >
-              <p style={{margin: 8}}>
-                <h4>{media.name}</h4>
-                <h5 style={{margin: 8}}>{media.artist}</h5>
-              </p>
+              <span style={{marginLeft: 8}}>
+                <Typography component={"div"}>{media.name}</Typography>
+                <Typography component={"div"} style={{marginLeft: 8}}>{media.artist}</Typography>
+              </span>
             </ListItem>
             <Divider />
           </React.Fragment>

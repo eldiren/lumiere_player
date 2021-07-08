@@ -5,12 +5,15 @@ import { Media } from "../interfaces/media";
 import { Box, Grid, Slider, Icon, Button } from "@material-ui/core";
 
 import { AppConfig } from "../environments/environment";
+import { useMutation } from "@apollo/client";
+import { addPlayMutation } from "../graphql";
 
 interface ContainerProps {
   media: Media;
+  style?: any;
 }
 
-const AppPlayer: React.FC<ContainerProps> = ({ media }) => {
+const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
   const [playing, setPlaying] = React.useState(false);
   const [vol, setVol] = React.useState(0.3);
   const [duration, setDuration] = React.useState(0);
@@ -73,9 +76,11 @@ const AppPlayer: React.FC<ContainerProps> = ({ media }) => {
   }
 
   return (
-    <Grid container direction="column">
+    <Grid style={style} container direction="column">
       <Grid item>
         <video
+          width="0"
+          style={{display:"block"}}
           playsInline
           ref={videoPlayer}
           onLoadedData={(e) => {
@@ -84,10 +89,11 @@ const AppPlayer: React.FC<ContainerProps> = ({ media }) => {
           onTimeUpdate={(e) => {
             setCurrentTime(e.currentTarget.currentTime);
             setCurrentPos(e.currentTarget.currentTime / duration);
+            setAccumulatedTime(accumulatedTime + 0.2);
           }}
         ></video>
       </Grid>
-      <Box bgcolor="grey.300">
+      <Box height="100%" bgcolor="grey.300">
         <Grid
           item
           container
@@ -117,7 +123,6 @@ const AppPlayer: React.FC<ContainerProps> = ({ media }) => {
                 {new Date(duration).toISOString().substr(11, 8)}
               </Grid>
             </Grid>
-
             <Grid item container xs={12}>
               <Slider
                 min={0}

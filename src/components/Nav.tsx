@@ -19,7 +19,8 @@ const Nav: React.FC = () => {
   }
 
   return (
-    <AppBar color="primary" position="static">
+    <>
+    <AppBar color="primary">
       <Toolbar>
         Lumiere Player
         <Grid
@@ -43,6 +44,8 @@ const Nav: React.FC = () => {
         </Grid>
       </Toolbar>
     </AppBar>
+    <Toolbar />
+    </>
   );
 };
 

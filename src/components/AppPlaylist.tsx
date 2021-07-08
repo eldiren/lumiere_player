@@ -20,10 +20,10 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
   const { error, loading, data } = useQuery(getPlaylistsQuery);
 
   return (
-    <Box width="100%" flexDirection="column" style={{maxHeight: 800, overflow: 'auto'}}>
+    <Box flexDirection="column">
       <List>
         <h2 style={{ paddingLeft: 20 }}>Library</h2>
-        <ListItem button onClick={(e) => playlistEvent("songs")}>
+        <ListItem button onClick={(e) => playlistEvent("Songs")}>
           Songs
         </ListItem>
         <Divider />

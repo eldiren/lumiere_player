@@ -12,11 +12,13 @@ import AppMediaList from "./AppMediaList";
 interface ContainerProps {
   playlist: string;
   mediaChange: any;
+  style?: any;
 }
 
 const AppMediaListQuery: React.FC<ContainerProps> = ({
   playlist,
   mediaChange,
+  style
 }) => {
   const { error, loading, data, fetchMore } = useQuery(getPlaylistMediaQuery, {
     variables: { playlist, limit: 10, offset: 0 },
@@ -29,7 +31,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({
   return (
     <>
       <h3>Media</h3>
-      <Box flexDirection="column" style={{ maxHeight: 800, overflow: "auto" }}>
+      <Box style={style} flexDirection="column">
         <List>
           {loading ? <CircularProgress /> : null}
           {data ? (
