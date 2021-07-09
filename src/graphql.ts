@@ -111,3 +111,12 @@ query getPlaylists($limit: Int, $offset: Int) {
     name
   }
 }`
+
+export const addPlayMutation = gql`
+mutation addPlay($mediaID: ID!) {
+  addPlay(mediaID: $mediaID) {
+    name
+    playCount
+    playDate
+  }
+}`

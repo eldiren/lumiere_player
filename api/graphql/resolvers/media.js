@@ -28,5 +28,13 @@ module.exports = {
     addMedia(_, { name, location }, context) {
       return;
     },
+    async addPlay(_, { mediaID }) {
+      const media = await Media.findByIdAndUpdate(
+        mediaID,
+        { $inc: { playCount: 1 }, playDate: new Date().toISOString() },
+        { new: true }
+      );
+      return media;
+    },
   },
 };

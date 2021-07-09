@@ -91,5 +91,6 @@ module.exports = gql`
     followUser(username: String!): Boolean!
     addMedia(name: String!, location: String!): [Media]!
     addPlaylist(name: String!): [Media]!
+    addPlay(mediaID: ID!): Media!
   }
 `

@@ -14,11 +14,13 @@ interface ContainerProps {
 }
 
 const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
+  const [addPlay] = useMutation(addPlayMutation);
   const [playing, setPlaying] = React.useState(false);
   const [vol, setVol] = React.useState(0.3);
   const [duration, setDuration] = React.useState(0);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [currentPos, setCurrentPos] = React.useState(0);
+  const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
 
   React.useEffect(() => {
@@ -28,15 +30,25 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
   }, [vol]);
 
   React.useEffect(() => {
-    if (media.kind == "MPEG audio file") {
+    const videoEle = videoPlayer.current;
+    if (videoEle)
+      if (accumulatedTime > videoEle.duration * 0.6) {
+        addPlay({ variables: { mediaID: media.id } });
+        setAccumulatedTime(0);
+      }
+  }, [accumulatedTime]);
+
+  React.useEffect(() => {
+    if (media.kind === "MPEG audio file") {
       const videoEle = videoPlayer.current;
 
       if (videoEle) {
         let songRootLoc = AppConfig.mediaUrl;
         const songUri = songRootLoc + "media" + media.location;
-        if (videoEle.src != songUri) {
+        if (videoEle.src !== songUri) {
           setCurrentPos(0);
           setCurrentTime(0);
+          setAccumulatedTime(0);
           videoEle.src = songUri;
           videoEle.load();
           if (playing) videoEle.play();
@@ -80,7 +92,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
       <Grid item>
         <video
           width="0"
-          style={{display:"block"}}
+          style={{ display: "block" }}
           playsInline
           ref={videoPlayer}
           onLoadedData={(e) => {
