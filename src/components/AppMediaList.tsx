@@ -1,5 +1,6 @@
 import React from "react";
 import { Media } from "../interfaces/media";
+import { PlaylistItem } from "../interfaces/playlist";
 import { Waypoint } from "react-waypoint";
 import "./AppMediaList.css";
 
@@ -10,8 +11,9 @@ import {
   Typography,
 } from "@material-ui/core";
 
+
 interface ContainerProps {
-  media: Media[];
+  media: PlaylistItem[];
   mediaChange: any;
   onLoadMore: any;
 }
@@ -23,18 +25,18 @@ const AppMediaList: React.FC<ContainerProps> = ({
 }) => {
   return (
     <List>
-      {media.map((media: Media, i: number) => {
+      {media.map((media) => {
         return (
-          <React.Fragment key={media.id}>
+          <React.Fragment key={media.item.id}>
             <ListItem
               button
               onClick={(e) => {
-                mediaChange(media);
+                mediaChange(media.item);
               }}
             >
               <span style={{marginLeft: 8}}>
-                <Typography component={"div"}>{media.name}</Typography>
-                <Typography component={"div"} style={{marginLeft: 8}}>{media.artist}</Typography>
+                <Typography component={"div"}>{media.item.name}</Typography>
+                <Typography component={"div"} style={{marginLeft: 8}}>{media.item.artist}</Typography>
               </span>
             </ListItem>
             <Divider />

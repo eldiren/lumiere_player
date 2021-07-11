@@ -10,10 +10,9 @@ export interface Media {
   bitRate: number;
   sampleRate: number;
   playCount: number;
-  playDate: string;
+  playDate: Date;
   rating: number;
   albumRating: number;
-  albumRatingComputed: string;
   artworkCount: number;
   mediaType: string;
   fileFolderCount: number;
@@ -39,10 +38,9 @@ export const emptyMedia:Media = {
   bitRate: 24,
   sampleRate: 44100,
   playCount: 0,
-  playDate: '',
+  playDate: new Date(),
   rating: 5,
   albumRating: 5,
-  albumRatingComputed: '',
   artworkCount: 1,
   mediaType: "",
   fileFolderCount: 0,

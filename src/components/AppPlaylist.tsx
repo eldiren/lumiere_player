@@ -23,8 +23,8 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
     <Box flexDirection="column">
       <List>
         <h2 style={{ paddingLeft: 20 }}>Library</h2>
-        <ListItem button onClick={(e) => playlistEvent("Songs")}>
-          Songs
+        <ListItem button onClick={(e) => playlistEvent("Library")}>
+          Library
         </ListItem>
         <Divider />
         <ListItem button onClick={(e) => playlistEvent("albums")}>

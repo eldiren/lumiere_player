@@ -48,7 +48,6 @@ module.exports = gql`
     playDate: String!
     rating: Int!
     albumRating: Int!
-    albumRatingComputed: String!
     artworkCount: Int!
     mediaType: String!
     fileFolderCount: Int!
@@ -71,10 +70,15 @@ module.exports = gql`
     genre: String!
     media: [Media]!
   }
+  type PlaylistItem {
+    id: ID!
+    item: Media!
+    order: Int!
+  }
   type Playlist {
     id: ID!
     name: String!
-    media: [Media]!
+    media: [PlaylistItem]!
   }
   type Query {
     auth(username: String, email: String, phonenum: String, password: String!): User!
@@ -82,7 +86,7 @@ module.exports = gql`
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
     getPlaylists(limit: Int, offset: Int): [Playlist]!
-    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [Media]!
+    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [PlaylistItem]!
     getMedia(limit: Int, offset: Int): [Media]!
     getAlbums: [Album]!
   }

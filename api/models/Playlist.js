@@ -4,8 +4,11 @@ const playlistSchema = new Schema({
   name: String,
   media: [
     {
-      type: Schema.Types.ObjectId,
-      ref: "Media",
+      item: {
+        type: Schema.Types.ObjectId,
+        ref: "Media",
+      },
+      order: Number,
     },
   ],
 });

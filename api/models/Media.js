@@ -14,7 +14,6 @@ const mediaSchema = new Schema({
   playDate: String,
   rating: Number,
   albumRating: Number,
-  albumRatingComputed: String,
   artworkCount: Number,
   mediaType: String,
   fileFolderCount: Number,

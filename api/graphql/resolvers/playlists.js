@@ -19,18 +19,12 @@ module.exports = {
       try {
         limit ? limit : (limit = 0);
 
-        if (playlist === "Songs") {
-          const media = await Media.find().limit(limit).skip(offset);
-
-          return media;
-        } else {
-          const plist = await Playlist.findOne({ name: playlist }).populate({
-            path: "media",
-            options: { limit: limit, skip: offset },
-          });
-
-          return plist.media;
-        }
+        const plist = await Playlist.findOne(
+          { name: playlist },
+          { media: { $slice: [offset, limit] } }
+        ).populate("media.item");
+        console.log(plist);
+        return plist.media;
       } catch (err) {
         throw new Error(err);
       }

@@ -21,7 +21,7 @@ import Nav from "./components/Nav";
 
 const App: React.FC = () => {
   const [currentMedia, setMedia] = React.useState(emptyMedia);
-  const [playlist, setPlaylist] = React.useState("Songs");
+  const [playlist, setPlaylist] = React.useState("Library");
   const [selectedTab, setSelectedTab] = React.useState(0);
 
   const theme = useTheme();
