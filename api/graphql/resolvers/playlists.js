@@ -18,13 +18,39 @@ module.exports = {
     async getPlaylistMedia(_, { playlist, limit, offset }) {
       try {
         limit ? limit : (limit = 0);
+        if (playlist === "Albums") {
+          const albums = await Media.aggregate([
+            { $group: { _id: "$album" } },
+            { $group: { _id: null, albums: { $push: "$_id" } } },
+            { $project: { albums: { $slice: ["$albums", offset, limit] } } },
+          ]);
 
-        const plist = await Playlist.findOne(
-          { name: playlist },
-          { media: { $slice: [offset, limit] } }
-        ).populate("media.item");
-        console.log(plist);
-        return plist.media;
+          const plist = await Media.aggregate([
+            { $match: { album: { $in: albums[0].albums } } },
+            { $addFields: {id: "$$ROOT._id"}},
+            {
+              $group: {
+                _id: null,
+                media: {
+                  $push: {
+                    id: "$$ROOT._id",
+                    order: "$mediaNumber",
+                    item: "$$ROOT",
+                  },
+                },
+              },
+            },
+          ]);
+
+          return plist[0].media;
+        } else {
+          const plist = await Playlist.findOne(
+            { name: playlist },
+            { media: { $slice: [offset, limit] } }
+          ).populate("media.item");
+
+          return plist.media;
+        }
       } catch (err) {
         throw new Error(err);
       }

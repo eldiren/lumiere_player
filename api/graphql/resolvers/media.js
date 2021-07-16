@@ -14,15 +14,6 @@ module.exports = {
         throw new Error(err);
       }
     },
-    async getAlbums() {
-      try {
-        const media = await Media.find();
-
-        return media;
-      } catch (err) {
-        throw new Error(err);
-      }
-    },
   },
   Mutation: {
     addMedia(_, { name, location }, context) {

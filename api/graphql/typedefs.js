@@ -60,16 +60,6 @@ module.exports = gql`
     kind: String!
     location: String!
   }
-  type Album {
-    mediaCount: Int!
-    year: Int!
-    albumRating: Int!
-    name: String!
-    artist: String!
-    albumArtist: String!
-    genre: String!
-    media: [Media]!
-  }
   type PlaylistItem {
     id: ID!
     item: Media!
@@ -88,7 +78,6 @@ module.exports = gql`
     getPlaylists(limit: Int, offset: Int): [Playlist]!
     getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [PlaylistItem]!
     getMedia(limit: Int, offset: Int): [Media]!
-    getAlbums: [Album]!
   }
   type Mutation {
     register(registerInput: RegisterInput): User!

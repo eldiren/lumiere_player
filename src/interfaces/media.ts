@@ -24,6 +24,7 @@ export interface Media {
   genre: string;
   kind: string;
   location: string;
+  [key: string]: any;
 }
 
 export const emptyMedia:Media = {
