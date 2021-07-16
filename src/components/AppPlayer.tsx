@@ -45,6 +45,24 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
       if (videoEle) {
         let songRootLoc = AppConfig.mediaUrl;
         const songUri = songRootLoc + "media" + media.location;
+        videoEle.width = 0;
+        if (videoEle.src !== songUri) {
+          setCurrentPos(0);
+          setCurrentTime(0);
+          setAccumulatedTime(0);
+          videoEle.src = songUri;
+          videoEle.load();
+          if (playing) videoEle.play();
+        }
+      }
+    }
+    if (media.kind === "MPEG-4 video file") {
+      const videoEle = videoPlayer.current;
+
+      if (videoEle) {
+        let songRootLoc = AppConfig.mediaUrl;
+        const songUri = songRootLoc + "media" + media.location;
+        videoEle.width = 360;
         if (videoEle.src !== songUri) {
           setCurrentPos(0);
           setCurrentTime(0);
@@ -84,6 +102,14 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
 
     if (videoEle) {
       videoEle.currentTime = v * duration;
+    }
+  }
+
+  function goFullScreen() {
+    const videoEle = videoPlayer.current;
+
+    if (videoEle) {
+      videoEle.requestFullscreen();
     }
   }
 
@@ -166,6 +192,10 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
                 startIcon={<Icon>skip_next</Icon>}
                 disabled={isLastPlaying()}
                 onClick={next}
+              ></Button>
+              <Button
+                startIcon={<Icon>fullscreen</Icon>}
+                onClick={goFullScreen}
               ></Button>
             </Grid>
           </Grid>
