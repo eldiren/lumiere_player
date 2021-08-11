@@ -3,7 +3,6 @@ import ReactDOM from "react-dom";
 import App from "./App";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import reportWebVitals from "./reportWebVitals";
-import { AppConfig } from "./environments/environment";
 
 import {
   ApolloClient,
@@ -26,7 +25,7 @@ const errorLink = onError(({ graphQLErrors, networkError }) => {
   }
 });
 
-const link = from([errorLink, new HttpLink({ uri: AppConfig.apiUrl })]);
+const link = from([errorLink, new HttpLink({ uri: process.env.REACT_APP_API_URL })]);
 
 const client = new ApolloClient({
   cache: new InMemoryCache({

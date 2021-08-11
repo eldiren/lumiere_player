@@ -4,7 +4,6 @@ import { Media } from "../interfaces/media";
 
 import { Box, Grid, Slider, Icon, Button } from "@material-ui/core";
 
-import { AppConfig } from "../environments/environment";
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 
@@ -43,7 +42,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
       const videoEle = videoPlayer.current;
 
       if (videoEle) {
-        let songRootLoc = AppConfig.mediaUrl;
+        let songRootLoc = process.env.REACT_APP_MEDIA_URL;
         const songUri = songRootLoc + "media" + media.location;
         videoEle.width = 0;
         if (videoEle.src !== songUri) {
@@ -60,7 +59,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
       const videoEle = videoPlayer.current;
 
       if (videoEle) {
-        let songRootLoc = AppConfig.mediaUrl;
+        let songRootLoc = process.env.REACT_APP_MEDIA_URL;
         const songUri = songRootLoc + "media" + media.location;
         videoEle.width = 360;
         if (videoEle.src !== songUri) {
