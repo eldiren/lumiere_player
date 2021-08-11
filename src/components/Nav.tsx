@@ -1,8 +1,9 @@
 import React from "react";
 
-import { AppBar, Toolbar, Icon, TextField, Grid } from "@material-ui/core";
+import { AppBar, Toolbar, TextField, Grid } from "@material-ui/core";
 
 import Autocomplete from "@material-ui/lab/Autocomplete";
+import { Search } from "@material-ui/icons";
 
 interface ContainerProps {}
 
@@ -20,31 +21,31 @@ const Nav: React.FC = () => {
 
   return (
     <>
-    <AppBar color="primary">
-      <Toolbar>
-        Lumiere Player
-        <Grid
-          container
-          direction="row"
-          justifyContent="flex-end"
-          alignItems="flex-end"
-        >
-          <Grid item>
-            <Icon>search</Icon>
+      <AppBar color="primary">
+        <Toolbar>
+          Lumiere Player
+          <Grid
+            container
+            direction="row"
+            justifyContent="flex-end"
+            alignItems="flex-end"
+          >
+            <Grid item>
+              <Search />
+            </Grid>
+            <Autocomplete
+              onChange={changeMedia}
+              onInputChange={searchMedia}
+              options={searchResults}
+              style={{ width: 200 }}
+              renderInput={(params) => (
+                <TextField {...params} label="Search library" />
+              )}
+            />
           </Grid>
-          <Autocomplete
-            onChange={changeMedia}
-            onInputChange={searchMedia}
-            options={searchResults}
-            style={{ width: 200 }}
-            renderInput={(params) => (
-              <TextField {...params} label="Search library" />
-            )}
-          />
-        </Grid>
-      </Toolbar>
-    </AppBar>
-    <Toolbar />
+        </Toolbar>
+      </AppBar>
+      <Toolbar />
     </>
   );
 };

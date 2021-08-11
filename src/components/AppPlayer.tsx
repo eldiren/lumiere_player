@@ -6,7 +6,6 @@ import {
   Box,
   Grid,
   Slider,
-  Icon,
   Button,
   makeStyles,
   colors,
@@ -18,6 +17,15 @@ import {
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
+import {
+  ExpandLess,
+  ExpandMore,
+  Fullscreen,
+  Pause,
+  PlayCircleFilled,
+  SkipNext,
+  SkipPrevious,
+} from "@material-ui/icons";
 
 const useStyles = makeStyles({
   videoElement: (props: any) => {
