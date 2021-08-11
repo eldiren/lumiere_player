@@ -13,8 +13,8 @@ import {
 } from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
 
-import { ThemeProvider, createMuiTheme } from "@material-ui/core";
-import { grey, orange, purple } from "@material-ui/core/colors";
+import { ThemeProvider, createTheme } from "@material-ui/core";
+import { grey, orange } from "@material-ui/core/colors";
 import { Media } from "./interfaces/media";
 
 const errorLink = onError(({ graphQLErrors, networkError }) => {
@@ -51,7 +51,7 @@ const client = new ApolloClient({
   link: link,
 });
 
-const theme = createMuiTheme({
+const theme = createTheme({
   palette: {
     type: "dark",
     primary: grey,

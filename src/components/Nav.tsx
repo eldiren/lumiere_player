@@ -26,7 +26,7 @@ const Nav: React.FC = () => {
         <Grid
           container
           direction="row"
-          justify="flex-end"
+          justifyContent="flex-end"
           alignItems="flex-end"
         >
           <Grid item>
