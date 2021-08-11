@@ -43,7 +43,9 @@ const useStyles = makeStyles((theme: Theme) =>
       position: "absolute",
       width: "100%",
       bottom: "0",
+      zIndex: 1,
     },
+    mtabs: { top: "auto", bottom: 0, zIndex: 2 },
   })
 );
 
@@ -61,7 +63,7 @@ const App: React.FC = () => {
       <Nav />
       {xsDown ? (
         <>
-          <AppBar style={{ top: "auto", bottom: 0 }}>
+          <AppBar className={classes.mtabs}>
             <Tabs
               centered
               variant="fullWidth"
