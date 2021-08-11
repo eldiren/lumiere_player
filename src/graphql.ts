@@ -98,6 +98,7 @@ export const followUserMutation = gql`
 export const getPlaylistMediaQuery = gql`
   query getPlaylistMedia($playlist: String!, $limit: Int!, $offset: Int) {
     getPlaylistMedia(playlist: $playlist, limit: $limit, offset: $offset) {
+      id
       item {
         id
         totalTime
@@ -139,6 +140,15 @@ export const addPlayMutation = gql`
       name
       playCount
       playDate
+    }
+  }
+`;
+
+export const reorderPlaylistMutation = gql`
+  mutation reorderPlaylist($playlist: String!, $startMediaID: String!, $endMediaID: String!) {
+    reorderPlaylist(playlist: $playlist, startMediaID: $startMediaID, endMediaID: $endMediaID){
+      id
+      order
     }
   }
 `;

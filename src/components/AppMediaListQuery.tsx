@@ -37,6 +37,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({
           {data ? (
             <AppMediaList
               albums={playlist==="Albums"}
+              playlist={playlist}
               media={data.getPlaylistMedia || []}
               mediaChange={mediaChange}
               onLoadMore={() =>

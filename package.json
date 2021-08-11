@@ -37,6 +37,7 @@
     "mongoose": "^5.11.7",
     "ionicons": "^5.4.0",
     "react": "^17.0.1",
+    "react-beautiful-dnd": "^13.1.0",
     "react-dom": "^17.0.1",
     "react-router": "^5.2.0",
     "react-router-dom": "^5.2.0",
@@ -83,6 +84,7 @@
     ]
   },
   "devDependencies": {
-    "@capacitor/cli": "2.4.7"
+    "@capacitor/cli": "2.4.7",
+    "@types/react-beautiful-dnd": "^13.1.1"
   }
 }
