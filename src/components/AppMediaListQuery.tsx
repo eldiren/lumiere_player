@@ -8,10 +8,11 @@ import {
   CircularProgress,
 } from "@material-ui/core";
 import AppMediaList from "./AppMediaList";
+import { Media } from "../interfaces/media";
 
 interface ContainerProps {
   playlist: string;
-  mediaChange: any;
+  mediaChange: (media: Media) => void;
   style?: any;
 }
 

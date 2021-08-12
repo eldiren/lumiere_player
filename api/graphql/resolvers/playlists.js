@@ -57,7 +57,7 @@ module.exports = {
     },
   },
   Mutation: {
-    addPlaylist(_, { name }, context) {
+    async addPlaylist(_, { name }, context) {
       return;
     },
     async reorderPlaylist(_, { playlist, startMediaID, endMediaID }) {
@@ -81,8 +81,7 @@ module.exports = {
         { new: true, select: { media: { $elemMatch: { _id: endMediaID } } } }
       );
 
-      if(uMedia && uMedia2)
-        return [uMedia.media[0], uMedia2.media[0]];
+      if (uMedia && uMedia2) return [uMedia.media[0], uMedia2.media[0]];
 
       throw new Error("Update failed");
     },

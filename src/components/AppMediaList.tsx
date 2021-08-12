@@ -11,16 +11,16 @@ import {
 import {
   Avatar,
   Collapse,
-  Icon,
   List,
   ListItem,
   ListItemAvatar,
   ListItemText,
 } from "@material-ui/core";
 import { Media } from "../interfaces/media";
-import { reorderPlaylistMutation } from "../graphql";
+import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import { ArrowDropDown, ArrowDropUp, Help } from "@material-ui/icons";
+import AppMediaListItem from "./AppMediaListItem";
 
 const groupBy = (key: string, arr: PlaylistItem[]) =>
   arr.reduce<Playlist[]>((cache, media) => {
@@ -49,9 +49,19 @@ const AppMediaList: React.FC<ContainerProps> = ({
   const [open, setOpen] = React.useState<{ [key: number]: any }>({});
 
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
+  const [changeRating] = useMutation(changeRatingMutation);
 
   function handleOpen(index: number) {
     setOpen({ [index]: true });
+  }
+
+  function ratingChange(mediaID: string, rating: number) {
+    changeRating({
+      variables: {
+        mediaID,
+        rating,
+      },
+    });
   }
 
   function handleOnDragEnd(result: DropResult) {
@@ -92,19 +102,12 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 <List>
                   {playlist.media.map((m) => {
                     return (
-                      <ListItem
+                      <AppMediaListItem
                         key={m.item.id}
-                        divider
-                        button
-                        onClick={(e) => {
-                          mediaChange(m.item);
-                        }}
-                      >
-                        <ListItemText
-                          primary={m.item.name}
-                          secondary={m.item.artist}
-                        />
-                      </ListItem>
+                        mediaChange={mediaChange}
+                        ratingChange={ratingChange}
+                        media={m}
+                      />
                     );
                   })}
                 </List>
@@ -136,21 +139,14 @@ const AppMediaList: React.FC<ContainerProps> = ({
                     index={i}
                   >
                     {(provided, snapshot) => (
-                      <ListItem
+                      <AppMediaListItem
                         innerRef={provided.innerRef}
                         {...provided.draggableProps}
                         {...provided.dragHandleProps}
-                        divider
-                        button
-                        onClick={(e) => {
-                          mediaChange(media.item);
-                        }}
-                      >
-                        <ListItemText
-                          primary={media.item.name}
-                          secondary={media.item.artist}
-                        />
-                      </ListItem>
+                        mediaChange={mediaChange}
+                        ratingChange={ratingChange}
+                        media={media}
+                      />
                     )}
                   </Draggable>
                 );
@@ -160,6 +156,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 onLoadMore();
               }}
             />
+            {provided.placeholder}
           </List>
         )}
       </Droppable>

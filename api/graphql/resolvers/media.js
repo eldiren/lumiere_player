@@ -6,7 +6,7 @@ module.exports = {
   Query: {
     async getMedia(_, { limit, offset }) {
       try {
-        limit ? limit : (limit = 0);
+        limit = limit ? limit : 0;
         const media = await Media.find().limit(limit).skip(offset);
 
         return media;
@@ -26,6 +26,17 @@ module.exports = {
         { new: true }
       );
       return media;
+    },
+    async changeRating(_, { mediaID, rating }) {
+      const nMedia = await Media.findByIdAndUpdate(
+        mediaID,
+        { $set: { rating } },
+        { new: true }
+      );
+
+      if (nMedia) return nMedia;
+
+      throw new Error("Media doesn't exist.");
     },
   },
 };

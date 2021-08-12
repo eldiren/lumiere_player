@@ -137,6 +137,7 @@ export const getPlaylistsQuery = gql`
 export const addPlayMutation = gql`
   mutation addPlay($mediaID: ID!) {
     addPlay(mediaID: $mediaID) {
+      id
       name
       playCount
       playDate
@@ -144,11 +145,28 @@ export const addPlayMutation = gql`
   }
 `;
 
+
 export const reorderPlaylistMutation = gql`
-  mutation reorderPlaylist($playlist: String!, $startMediaID: String!, $endMediaID: String!) {
-    reorderPlaylist(playlist: $playlist, startMediaID: $startMediaID, endMediaID: $endMediaID){
+  mutation reorderPlaylist(
+    $playlist: String!
+    $startMediaID: String!
+    $endMediaID: String!
+  ) {
+    reorderPlaylist(
+      playlist: $playlist
+      startMediaID: $startMediaID
+      endMediaID: $endMediaID
+    ) {
       id
       order
     }
   }
 `;
+
+export const changeRatingMutation = gql`
+  mutation changeRating($mediaID: ID!, $rating: Int!){
+    changeRating(mediaID: $mediaID, rating: $rating) {
+      id
+      rating
+    }
+  }`;
