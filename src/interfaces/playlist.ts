@@ -1,4 +1,4 @@
-import { Media } from './media';
+import { emptyMedia, Media } from './media';
 
 export interface PlaylistItem {
   id: string;
@@ -10,4 +10,10 @@ export interface Playlist {
   id: string;
   name: string;
   media: PlaylistItem[];
+}
+
+export const emptyPlaylistItem:PlaylistItem = {
+  id: "",
+  order: 0,
+  item: emptyMedia
 }

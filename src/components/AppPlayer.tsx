@@ -1,6 +1,5 @@
 import React from "react";
 import "./AppPlayer.css";
-import { Media } from "../interfaces/media";
 
 import {
   Box,
@@ -26,11 +25,13 @@ import {
   SkipNext,
   SkipPrevious,
 } from "@material-ui/icons";
+import { PlaylistItem } from "../interfaces/playlist";
 
 const useStyles = makeStyles({
   videoElement: (props: any) => {
     if (props.isFullscreen) return { width: "100%", height: "100vh" };
-    if (props.media.kind === "MPEG-4 video file") return { width: "360px" };
+    if (props.media.item.kind === "MPEG-4 video file")
+      return { width: "360px" };
 
     return { width: "0px" };
   },
@@ -44,11 +45,18 @@ const useStyles = makeStyles({
 });
 
 interface ContainerProps {
-  media: Media;
+  media: PlaylistItem;
+  onPrev: (v: boolean) => void;
+  onNext: (v: boolean) => void;
   style?: any;
 }
 
-const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
+const AppPlayer: React.FC<ContainerProps> = ({
+  media,
+  style,
+  onPrev,
+  onNext,
+}) => {
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
 
@@ -76,7 +84,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
     const videoEle = videoPlayer.current;
     if (videoEle)
       if (accumulatedTime > videoEle.duration * 0.6) {
-        addPlay({ variables: { mediaID: media.id } });
+        addPlay({ variables: { mediaID: media.item.id } });
         setAccumulatedTime(0);
       }
   }, [accumulatedTime]);
@@ -85,7 +93,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
     const videoEle = videoPlayer.current;
     if (videoEle) {
       let mediaRootLoc = process.env.REACT_APP_MEDIA_URL;
-      const mediaUri = mediaRootLoc + "media" + media.location;
+      const mediaUri = mediaRootLoc + "media" + media.item.location;
 
       if (videoEle.src !== mediaUri) {
         setCurrentPos(0);
@@ -109,21 +117,10 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
     }
   }, [playing]);
 
-  function isFirstPlaying() {
-    return false;
-  }
-
-  function previous() {}
-
-  function isLastPlaying() {
-    return false;
-  }
-  function next() {}
-
   function onHandleEnd() {
     setCurrentPos(0);
     setCurrentTime(0);
-    setPlaying(false);
+    onNext(true);
   }
 
   function setPlayhead(v: number) {
@@ -209,33 +206,25 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
                 </Grid>
                 <Grid item container justifyContent="center" xs={12}>
                   <Button
-                    startIcon={<Icon>skip_previous</Icon>}
-                    disabled={isFirstPlaying()}
-                    onClick={previous}
+                    startIcon={<SkipPrevious />}
+                    onClick={() => onPrev(true)}
                   ></Button>
                   <Button
-                    startIcon={
-                      playing ? (
-                        <Icon>pause</Icon>
-                      ) : (
-                        <Icon>play_circle_filled</Icon>
-                      )
-                    }
+                    startIcon={playing ? <Pause /> : <PlayCircleFilled />}
                     onClick={() => {
                       setPlaying(!playing);
                     }}
                   ></Button>
                   <Button
-                    startIcon={<Icon>skip_next</Icon>}
-                    disabled={isLastPlaying()}
-                    onClick={next}
+                    startIcon={<SkipNext />}
+                    onClick={() => onNext(true)}
                   ></Button>
                   <Button
-                    startIcon={<Icon>fullscreen</Icon>}
+                    startIcon={<Fullscreen />}
                     onClick={goFullScreen}
                   ></Button>
                   <Button
-                    startIcon={<Icon>expand_more</Icon>}
+                    startIcon={<ExpandMore />}
                     onClick={() => setCtrlsOpen(false)}
                   ></Button>
                 </Grid>
@@ -245,7 +234,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ media, style }) => {
         </Drawer>
       </Grid>
       <Button
-        startIcon={<Icon>expand_less</Icon>}
+        startIcon={<ExpandLess />}
         style={{ position: "absolute", bottom: 0, right: 0 }}
         onClick={() => setCtrlsOpen(true)}
       >

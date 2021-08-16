@@ -2,32 +2,47 @@ import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
 import { useQuery } from "@apollo/client";
 
-import {
-  Box,
-  List,
-  CircularProgress,
-} from "@material-ui/core";
+import { Box, List, CircularProgress } from "@material-ui/core";
 import AppMediaList from "./AppMediaList";
-import { Media } from "../interfaces/media";
+import { PlaylistItem } from "../interfaces/playlist";
 
 interface ContainerProps {
   playlist: string;
-  mediaChange: (media: Media) => void;
+  currentMedia: PlaylistItem;
+  mediaChange: (item: PlaylistItem) => void;
+  prevEvent: boolean;
+  nextEvent: boolean;
   style?: any;
 }
 
 const AppMediaListQuery: React.FC<ContainerProps> = ({
   playlist,
   mediaChange,
-  style
+  currentMedia,
+  prevEvent,
+  nextEvent,
+  style,
 }) => {
   const { error, loading, data, fetchMore } = useQuery(getPlaylistMediaQuery, {
     variables: { playlist, limit: 10, offset: 0 },
   });
 
   React.useEffect(() => {
+    if (prevEvent) {
+      const prevMedia: PlaylistItem = data.getPlaylistMedia.filter(
+        (m: PlaylistItem) => m.order === currentMedia.order - 1
+      )[0];
 
-  }, [playlist]);
+      if (prevMedia) mediaChange(prevMedia);
+    }
+
+    if (nextEvent) {
+      const nextMedia: PlaylistItem = data.getPlaylistMedia.filter(
+        (m: PlaylistItem) => m.order === currentMedia.order + 1
+      )[0];
+      if (nextMedia) mediaChange(nextMedia);
+    }
+  }, [prevEvent, nextEvent]);
 
   return (
     <>
@@ -37,7 +52,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({
           {loading ? <CircularProgress /> : null}
           {data ? (
             <AppMediaList
-              albums={playlist==="Albums"}
+              albums={playlist === "Albums"}
               playlist={playlist}
               media={data.getPlaylistMedia || []}
               mediaChange={mediaChange}

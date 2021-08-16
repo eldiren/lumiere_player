@@ -16,7 +16,6 @@ import {
   ListItemAvatar,
   ListItemText,
 } from "@material-ui/core";
-import { Media } from "../interfaces/media";
 import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import { ArrowDropDown, ArrowDropUp, Help } from "@material-ui/icons";
@@ -35,7 +34,7 @@ interface ContainerProps {
   media: PlaylistItem[];
   playlist: string;
   albums?: boolean;
-  mediaChange: (media: Media) => void;
+  mediaChange: (item: PlaylistItem) => void;
   onLoadMore: any;
 }
 

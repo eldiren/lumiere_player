@@ -2,7 +2,6 @@ import React from "react";
 import AppPlayer from "./components/AppPlayer";
 import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
-import { emptyMedia } from "./interfaces/media";
 
 import {
   Grid,
@@ -20,6 +19,7 @@ import {
 import { MusicNote, PlaylistPlay } from "@material-ui/icons";
 
 import Nav from "./components/Nav";
+import { emptyPlaylistItem } from "./interfaces/playlist";
 
 const useStyles = makeStyles((theme: Theme) =>
   createStyles({
@@ -50,14 +50,20 @@ const useStyles = makeStyles((theme: Theme) =>
 );
 
 const App: React.FC = () => {
-  const [currentMedia, setMedia] = React.useState(emptyMedia);
+  const [currentMedia, setMedia] = React.useState(emptyPlaylistItem);
   const [playlist, setPlaylist] = React.useState("Library");
   const [selectedTab, setSelectedTab] = React.useState(0);
+  const [prevMedia, setPrevMedia] = React.useState(false);
+  const [nextMedia, setNextMedia] = React.useState(false);
 
   const theme = useTheme();
   const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
   const classes = useStyles();
 
+  React.useEffect(() => {
+    setPrevMedia(false);
+    setNextMedia(false);
+  }, [currentMedia]);
   return (
     <Paper style={{ height: "100vh" }}>
       <Nav />
@@ -83,7 +89,13 @@ const App: React.FC = () => {
                 xs={12}
                 className={classes.gmmedia}
               >
-                <AppMediaListQuery mediaChange={setMedia} playlist={playlist} />
+                <AppMediaListQuery
+                  mediaChange={setMedia}
+                  playlist={playlist}
+                  currentMedia={currentMedia}
+                  prevEvent={prevMedia}
+                  nextEvent={nextMedia}
+                />
               </Grid>
             </Grid>
             <Grid
@@ -96,7 +108,11 @@ const App: React.FC = () => {
             </Grid>
 
             <div className={classes.gmplayer}>
-              <AppPlayer media={currentMedia}></AppPlayer>
+              <AppPlayer
+                media={currentMedia}
+                onPrev={setPrevMedia}
+                onNext={setNextMedia}
+              />
             </div>
           </Grid>
         </>
@@ -120,10 +136,20 @@ const App: React.FC = () => {
             style={{ overflow: "auto", height: "100%" }}
           >
             <Grid item xs={12} style={{ overflow: "auto", height: "60%" }}>
-              <AppMediaListQuery mediaChange={setMedia} playlist={playlist} />
+              <AppMediaListQuery
+                mediaChange={setMedia}
+                playlist={playlist}
+                currentMedia={currentMedia}
+                prevEvent={prevMedia}
+                nextEvent={nextMedia}
+              />
             </Grid>
             <Grid item xs={12}>
-              <AppPlayer media={currentMedia}></AppPlayer>
+              <AppPlayer
+                media={currentMedia}
+                onPrev={setPrevMedia}
+                onNext={setNextMedia}
+              />
             </Grid>
           </Grid>
         </Grid>
