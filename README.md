@@ -29,18 +29,22 @@ docker exec -it lumiere_player_dev /bin/bash
 To test just web
 
 ```
-npm run npm start
+npm start
+```
+or to run against production api
+```
+npm run start:prod
 ```
 
 
 To build final app
 
 ```
-ionic build
+npm run build
 npx cap copy
 ```
 
-To run use any of the three command depending on your platform
+To run use any of the three commands depending on your platform
 ```
 npx cap open @capacitor-community/electron
 npx cap open ios
