@@ -14,9 +14,6 @@ export interface Media {
   rating: number;
   albumRating: number;
   artworkCount: number;
-  mediaType: string;
-  fileFolderCount: number;
-  libraryFolderCount: number;
   name: string;
   artist: string;
   albumArtist: string;
@@ -27,12 +24,32 @@ export interface Media {
   [key: string]: any;
 }
 
-export const emptyMedia:Media = {
-  id: "",
+export interface MediaInput {
+  size: number;
+  totalTime: number;
+  mediaNumber: number;
+  mediaCount: number;
+  year: number;
+  bitRate: number;
+  sampleRate: number;
+  artworkCount: number;
+  name: string;
+  artist: string;
+  albumArtist: string;
+  album: string;
+  genre: string;
+  kind: string;
+  location: string;
+  rating: number;
+  mediaType: string;
+}
+
+export const emptyMedia: Media = {
+  id: '',
   size: 0,
   totalTime: 0,
-  mediaNumber: 1,
-  mediaCount: 1,
+  mediaNumber: 0,
+  mediaCount: 0,
   year: 2021,
   dateModified: new Date(),
   dateAdded: new Date(),
@@ -40,17 +57,14 @@ export const emptyMedia:Media = {
   sampleRate: 44100,
   playCount: 0,
   playDate: new Date(),
-  rating: 5,
-  albumRating: 5,
+  rating: 0,
+  albumRating: 0,
   artworkCount: 1,
-  mediaType: "",
-  fileFolderCount: 0,
-  libraryFolderCount: 0,
-  name: "Test 01",
-  artist: "Test Artist",
-  albumArtist: "Test Artist",
-  album: "Test Album",
-  genre: 'Pop',
+  name: '',
+  artist: '',
+  albumArtist: '',
+  album: '',
+  genre: '',
   kind: '',
-  location: ''
-}
+  location: '',
+};

@@ -145,6 +145,16 @@ export const addPlayMutation = gql`
   }
 `;
 
+export const addMediaMutation = gql`
+  mutation addMedia($media: [MediaInput]!) {
+    addMedia(media: $media) {
+      id
+      name
+      location
+      uploadUrl
+    }
+  }
+`;
 
 export const reorderPlaylistMutation = gql`
   mutation reorderPlaylist(

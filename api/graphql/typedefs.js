@@ -33,6 +33,25 @@ module.exports = gql`
     gender: String!
     seller: Boolean!
   }
+  input MediaInput {
+    size: Int!
+    totalTime: Int!
+    mediaNumber: Int!
+    mediaCount: Int!
+    year: Int!
+    bitRate: Int!
+    sampleRate: Int!
+    artworkCount: Int!
+    name: String!
+    artist: String!
+    albumArtist: String!
+    album: String!
+    genre: String!
+    kind: String!
+    rating: Int!
+    location: String!
+    mediaType: String!
+  }
   type Media {
     id: ID!
     size: Int!
@@ -49,9 +68,6 @@ module.exports = gql`
     rating: Int!
     albumRating: Int!
     artworkCount: Int!
-    mediaType: String!
-    fileFolderCount: Int!
-    libraryFolderCount: Int!
     name: String!
     artist: String!
     albumArtist: String!
@@ -59,6 +75,7 @@ module.exports = gql`
     genre: String!
     kind: String!
     location: String!
+    uploadUrl: String
   }
   type PlaylistItem {
     id: ID!
@@ -80,9 +97,9 @@ module.exports = gql`
     getMedia(limit: Int, offset: Int): [Media]!
   }
   type Mutation {
-    register(registerInput: RegisterInput): User!
+    register(registerInput: RegisterInput!): User!
     followUser(username: String!): Boolean!
-    addMedia(name: String!, location: String!): [Media]!
+    addMedia(media: [MediaInput]!): [Media]!
     addPlaylist(name: String!): [Media]!
     reorderPlaylist(playlist: String!, startMediaID: String!, endMediaID: String!): [PlaylistItem]!
     addPlay(mediaID: ID!): Media!

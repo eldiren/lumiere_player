@@ -7,15 +7,12 @@ import {
   IconButton,
   ListItem,
   ListItemAvatar,
-  ListItemIcon,
   ListItemSecondaryAction,
   ListItemText,
   makeStyles,
 } from "@material-ui/core";
 
 import { Rating } from "@material-ui/lab";
-
-import { Media } from "../interfaces/media";
 import { Help, Info } from "@material-ui/icons";
 
 const useStyles = makeStyles({
