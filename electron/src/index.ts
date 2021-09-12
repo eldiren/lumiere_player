@@ -41,7 +41,7 @@ const AppMenuBarMenuTemplate = [
             { role: "hideothers" },
             { role: "unhide" },
           ]
-        : null),
+        : []),
       { type: "separator" },
       { role: "quit" },
     ],
