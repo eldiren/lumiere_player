@@ -2,18 +2,18 @@
 *.pdb
 
 # compiled output
-/dist
-/tmp
-/out-tsc
-/app-builds
-/release
+*/dist
+*/tmp
+*/out-tsc
+*/app-builds
+*/release
 main.js
 src/**/*.js
 !src/karma.conf.js
 *.js.map
 
 # dependencies
-/node_modules
+*/node_modules
 /.pnp
 .pnp.js
 
@@ -73,7 +73,7 @@ Thumbs.db
 /coverage
 
 # production
-/build
+*/build
 
 # Optional eslint cache
 .eslintcache
