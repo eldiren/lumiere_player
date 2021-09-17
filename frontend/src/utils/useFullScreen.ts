@@ -1,6 +1,6 @@
 import React from "react";
 
-export default function useFullscreenStatus(elRef:any) {
+export default function useFullscreenStatus(elRef: any) {
   const [isFullscreen, setIsFullscreen] = React.useState(
     (document as any)[getBrowserFullscreenElementProp()] != null
   );
@@ -11,7 +11,9 @@ export default function useFullscreenStatus(elRef:any) {
     elRef.current
       .requestFullscreen()
       .then(() => {
-        setIsFullscreen((document as any)[getBrowserFullscreenElementProp()] != null);
+        setIsFullscreen(
+          (document as any)[getBrowserFullscreenElementProp()] != null
+        );
       })
       .catch(() => {
         setIsFullscreen(false);
@@ -20,7 +22,9 @@ export default function useFullscreenStatus(elRef:any) {
 
   React.useLayoutEffect(() => {
     document.onfullscreenchange = () =>
-      setIsFullscreen((document as any)[getBrowserFullscreenElementProp()] != null);
+      setIsFullscreen(
+        (document as any)[getBrowserFullscreenElementProp()] != null
+      );
 
     return () => ((document as any).onfullscreenchange = undefined);
   });
@@ -38,6 +42,6 @@ function getBrowserFullscreenElementProp() {
   } else if (typeof (document as any).webkitFullscreenElement !== "undefined") {
     return "webkitFullscreenElement";
   } else {
-    throw new Error("fullscreenElement is not supported by this browser");
+    return "";
   }
 }
