@@ -83,7 +83,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
           totalTime: metadata.format.duration
             ? Math.floor(metadata.format.duration * 1000)
             : 0,
-          bitRate: metadata.format.bitrate ? metadata.format.bitrate / 1000 : 0,
+          bitRate: metadata.format.bitrate ? Math.floor(metadata.format.bitrate / 1000) : 0,
           sampleRate: metadata.format.sampleRate
             ? metadata.format.sampleRate
             : 0,
