@@ -24,39 +24,14 @@ export const loginQuery = gql`
 `;
 
 export const registerMutation = gql`
-  mutation register(
-    $username: String!
-    $password: String!
-    $confirmPassword: String!
-    $email: String!
-    $firstName: String!
-    $lastName: String!
-    $phonenum: String!
-    $gender: String!
-    $dateOfBirth: String!
-    $seller: Boolean!
-  ) {
-    register(
-      registerInput: {
-        username: $username
-        password: $password
-        confirmPassword: $confirmPassword
-        email: $email
-        firstName: $firstName
-        lastName: $lastName
-        phonenum: $phonenum
-        gender: $gender
-        dateOfBirth: $dateOfBirth
-        seller: $seller
-      }
-    ) {
+  mutation register(registerInput: $registerInput) {
+    register(registerInput: $registerInput) {
       id
       email
       phonenum
       username
       profileimg
       token
-      sellerAccountUrl
     }
   }
 `;
@@ -174,9 +149,10 @@ export const reorderPlaylistMutation = gql`
 `;
 
 export const changeRatingMutation = gql`
-  mutation changeRating($mediaID: ID!, $rating: Int!){
+  mutation changeRating($mediaID: ID!, $rating: Int!) {
     changeRating(mediaID: $mediaID, rating: $rating) {
       id
       rating
     }
-  }`;
+  }
+`;
