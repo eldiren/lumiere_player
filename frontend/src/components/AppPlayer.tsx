@@ -1,5 +1,4 @@
 import React from "react";
-import "./AppPlayer.css";
 
 import {
   Box,

@@ -1,7 +1,6 @@
 import React from "react";
 import { Playlist, PlaylistItem } from "../interfaces/playlist";
 import { Waypoint } from "react-waypoint";
-import "./AppMediaList.css";
 import {
   DragDropContext,
   Droppable,

@@ -1,6 +1,5 @@
 import React from "react";
 import { PlaylistItem } from "../interfaces/playlist";
-import "./AppMediaList.css";
 
 import {
   Avatar,
