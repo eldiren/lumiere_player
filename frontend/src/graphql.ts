@@ -24,7 +24,7 @@ export const loginQuery = gql`
 `;
 
 export const registerMutation = gql`
-  mutation register(registerInput: $registerInput) {
+  mutation register($registerInput: RegisterInput!) {
     register(registerInput: $registerInput) {
       id
       email
