@@ -1,23 +1,19 @@
 import React from "react";
 
 import {
-  Box,
-  Grid,
   Slider,
   Button,
   makeStyles,
-  colors,
-  Drawer,
   useTheme,
   useMediaQuery,
+  colors,
+  Typography,
 } from "@material-ui/core";
 
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import {
-  ExpandLess,
-  ExpandMore,
   Fullscreen,
   Pause,
   PlayCircleFilled,
@@ -27,6 +23,10 @@ import {
 import { PlaylistItem } from "../interfaces/playlist";
 
 const useStyles = makeStyles({
+  mainContainer: {
+    width: "100%",
+    height: "100%",
+  },
   videoElement: (props: any) => {
     if (props.isFullscreen) return { width: "100%", height: "100vh" };
     if (props.media.item.kind === "MPEG-4 video file")
@@ -34,13 +34,32 @@ const useStyles = makeStyles({
 
     return { width: "0px" };
   },
-  playerCtrlContainer: (props: any) =>
-    props.xsDown
-      ? { height: "35vh", backgroundColor: colors.grey[300] }
-      : {
-          height: "15vh",
-          backgroundColor: colors.grey[300],
-        },
+  playerCtrls: {
+    display: "flex",
+    gridArea: "ctrls",
+    justifyContent: "center",
+  },
+  playerCtrlContainer: {
+    display: "grid",
+    gridTemplate: '"vol time" 1fr "vol track" 1fr  "vol ctrls" 1fr / 1fr 3fr',
+    backgroundColor: colors.grey[600],
+  },
+  timesContainer: {
+    display: "flex",
+    justifyContent: "space-around",
+    alignItems: "center",
+    gridArea: "time",
+  },
+  timeTrack: {
+    gridArea: "track",
+  },
+  vol: {
+    display: "flex",
+    padding: "20px",
+    justifyContent: "center",
+    alignItems: "center",
+    gridArea: "vol",
+  },
 });
 
 interface ContainerProps {
@@ -60,7 +79,6 @@ const AppPlayer: React.FC<ContainerProps> = ({
   let videoRoot = React.useRef<HTMLDivElement>(null);
 
   const [addPlay] = useMutation(addPlayMutation);
-  const [ctrlsOpen, setCtrlsOpen] = React.useState(true);
   const [playing, setPlaying] = React.useState(false);
   const [vol, setVol] = React.useState(0.3);
   const [duration, setDuration] = React.useState(0);
@@ -68,6 +86,7 @@ const AppPlayer: React.FC<ContainerProps> = ({
   const [currentPos, setCurrentPos] = React.useState(0);
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [isFullscreen] = useFullScreen(videoRoot);
+
   const theme = useTheme();
   const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
 
@@ -116,7 +135,7 @@ const AppPlayer: React.FC<ContainerProps> = ({
     }
   }, [playing]);
 
-  function onHandleEnd() {
+  function handleEnd() {
     setCurrentPos(0);
     setCurrentTime(0);
     onNext(true);
@@ -142,8 +161,8 @@ const AppPlayer: React.FC<ContainerProps> = ({
 
   return (
     <div ref={videoRoot}>
-      <Grid style={style} container direction="column">
-        <Grid item>
+      <div className={classes.mainContainer} style={style}>
+        <div>
           <video
             className={classes.videoElement}
             playsInline
@@ -156,89 +175,67 @@ const AppPlayer: React.FC<ContainerProps> = ({
               setCurrentPos(e.currentTarget.currentTime / duration);
               setAccumulatedTime(accumulatedTime + 0.2);
             }}
-            onEnded={onHandleEnd}
+            onEnded={handleEnd}
           ></video>
-        </Grid>
-        <Drawer variant="persistent" anchor="bottom" open={ctrlsOpen}>
-          <Box className={classes.playerCtrlContainer}>
-            <Grid
-              item
-              container
-              direction="row"
-              justifyContent="center"
-              alignItems="center"
-              spacing={3}
-              xs={12}
-            >
-              <Grid item xs={11} sm={2}>
-                <Slider
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={vol}
-                  onChange={(e, v) => {
-                    if (typeof v === "number") setVol(v);
-                  }}
-                />
-              </Grid>
-              <Grid item container xs={11} sm={9} direction="column">
-                <Grid item container xs={12}>
-                  <Grid item container xs={6}>
-                    {new Date(1000 * currentTime).toISOString().substr(11, 8)}
-                  </Grid>
-                  <Grid item container xs={6} justifyContent="flex-end">
-                    {new Date(duration).toISOString().substr(11, 8)}
-                  </Grid>
-                </Grid>
-                <Grid item container xs={12}>
-                  <Slider
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={currentPos}
-                    onChange={(e, v) => {
-                      if (typeof v === "number") {
-                        setPlayhead(v);
-                      }
-                    }}
-                  />
-                </Grid>
-                <Grid item container justifyContent="center" xs={12}>
-                  <Button
-                    startIcon={<SkipPrevious />}
-                    onClick={() => onPrev(true)}
-                  ></Button>
-                  <Button
-                    startIcon={playing ? <Pause /> : <PlayCircleFilled />}
-                    onClick={() => {
-                      setPlaying(!playing);
-                    }}
-                  ></Button>
-                  <Button
-                    startIcon={<SkipNext />}
-                    onClick={() => onNext(true)}
-                  ></Button>
-                  <Button
-                    startIcon={<Fullscreen />}
-                    onClick={goFullScreen}
-                  ></Button>
-                  <Button
-                    startIcon={<ExpandMore />}
-                    onClick={() => setCtrlsOpen(false)}
-                  ></Button>
-                </Grid>
-              </Grid>
-            </Grid>
-          </Box>
-        </Drawer>
-      </Grid>
-      <Button
-        startIcon={<ExpandLess />}
-        style={{ position: "absolute", bottom: 0, right: 0 }}
-        onClick={() => setCtrlsOpen(true)}
-      >
-        Show Controls
-      </Button>
+        </div>
+        <div>
+          <div className={classes.playerCtrlContainer}>
+            <div className={classes.vol}>
+              <Slider
+                min={0}
+                max={1}
+                step={0.01}
+                value={vol}
+                onChange={(e, v) => {
+                  if (typeof v === "number") setVol(v);
+                }}
+              />
+            </div>
+            <div className={classes.timesContainer}>
+              <div>
+                {new Date(1000 * currentTime).toISOString().substr(11, 8)}
+              </div>
+              <Typography variant="h6">{media.item.name}</Typography>
+              <div>
+                {new Date(media.item.totalTime).toISOString().substr(11, 8)}
+              </div>
+            </div>
+            <div className={classes.timeTrack}>
+              <Slider
+                min={0}
+                max={1}
+                step={0.01}
+                value={currentPos}
+                onChange={(e, v) => {
+                  if (typeof v === "number") {
+                    setPlayhead(v);
+                  }
+                }}
+              />
+            </div>
+            <div className={classes.playerCtrls}>
+              <Button
+                startIcon={<SkipPrevious />}
+                onClick={() => onPrev(true)}
+              ></Button>
+              <Button
+                startIcon={playing ? <Pause /> : <PlayCircleFilled />}
+                onClick={() => {
+                  setPlaying(!playing);
+                }}
+              ></Button>
+              <Button
+                startIcon={<SkipNext />}
+                onClick={() => onNext(true)}
+              ></Button>
+              <Button
+                startIcon={<Fullscreen />}
+                onClick={goFullScreen}
+              ></Button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

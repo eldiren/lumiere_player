@@ -4,16 +4,13 @@ import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
 
 import {
-  Grid,
   Paper,
   useTheme,
   useMediaQuery,
   Tabs,
   Tab,
-  AppBar,
   makeStyles,
   Theme,
-  createStyles,
 } from "@material-ui/core";
 
 import { MusicNote, PlaylistPlay } from "@material-ui/icons";
@@ -21,33 +18,56 @@ import { MusicNote, PlaylistPlay } from "@material-ui/icons";
 import Nav from "./components/Nav";
 import { emptyPlaylistItem } from "./interfaces/playlist";
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-    },
-    gmmain: {
-      position: "relative",
-      height: "calc(100vh - 128px)",
+const useStyles = makeStyles((theme: Theme) => {
+  const navHeight = 68;
+  const playerHeight = 114
+  return {
+    appMain: {
+      display: "grid",
+      height: "100vh",
+      gridTemplateRows: "repeat(2, auto)",
       overflow: "hidden",
     },
-    gmitem: {
-      overflow: "auto",
+    nav: {
+      height: `${navHeight}px`,
+    },
+    mobileMain: {
+      display: "grid",
       height: "100%",
+      overflow: "hidden",
+      gridAutoRows: `calc((100vh - ${navHeight}px) - 72px) 72px`,
     },
-    gmmedia: {
-      overflow: "auto",
-      height: "80%",
+    mobileMediaList: {
+      overflowY: "scroll",
     },
-    gmplayer: {
-      position: "absolute",
-      width: "100%",
-      bottom: "0",
-      zIndex: 1,
+    mobileTabs: {},
+    mobilePlaylist: {
+      display: (props: any) => (props.selectedTab == 1 ? "block" : "none"),
+      overflowY: "scroll",
     },
-    mtabs: { top: "auto", bottom: 0, zIndex: 2 },
-  })
-);
+    mobileMedia: {
+      display: (props: any) => (props.selectedTab == 0 ? "grid" : "none"),
+      overflow: "hidden",
+    },
+    webMain: {
+      display: "grid",
+      height: "100%",
+      gridTemplateColumns: "1fr 3fr",
+    },
+    webPlaylist: {
+      height: `calc(100vh - ${navHeight}px)`,
+      overflowY: "scroll",
+    },
+    webMedia: {
+      overflowY: "scroll",
+    },
+    rSection: {
+      display: "grid",
+      height: `calc(100vh - ${navHeight}px)`,
+      gridTemplateRows: `1fr ${playerHeight}px`,
+    },
+  };
+});
 
 const App: React.FC = () => {
   const [currentMedia, setMedia] = React.useState(emptyPlaylistItem);
@@ -58,37 +78,63 @@ const App: React.FC = () => {
 
   const theme = useTheme();
   const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
-  const classes = useStyles();
+  const classes = useStyles({ xsDown, selectedTab });
 
   React.useEffect(() => {
     setPrevMedia(false);
     setNextMedia(false);
   }, [currentMedia]);
   return (
-    <Paper style={{ height: "100vh" }}>
-      <Nav />
-      {xsDown ? (
-        <>
-          <AppBar className={classes.mtabs}>
-            <Tabs
-              centered
-              variant="fullWidth"
-              value={selectedTab}
-              onChange={(_, newValue: number) => setSelectedTab(newValue)}
-            >
-              <Tab label="Playing" icon={<MusicNote />} id="playing" />
-              <Tab label="Playlist" icon={<PlaylistPlay />} id="playlist" />
-            </Tabs>
-          </AppBar>
+    <Paper style={{ height: "100vh", overflow: "hidden" }}>
+      <div className={classes.appMain}>
+        <div className={classes.nav}>
+          <Nav />
+        </div>
+        {xsDown ? (
+          <>
+            <div className={classes.mobileMain}>
+              <div className={classes.mobileMedia}>
+                <div className={classes.mobileMediaList}>
+                  <AppMediaListQuery
+                    mediaChange={setMedia}
+                    playlist={playlist}
+                    currentMedia={currentMedia}
+                    prevEvent={prevMedia}
+                    nextEvent={nextMedia}
+                  />
+                </div>
+                <div>
+                  <AppPlayer
+                    media={currentMedia}
+                    onPrev={setPrevMedia}
+                    onNext={setNextMedia}
+                  />
+                </div>
+              </div>
+              <div className={classes.mobilePlaylist}>
+                <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>
+              </div>
 
-          <Grid className={classes.gmmain} container direction="column">
-            <Grid item xs={12} className={classes.gmitem}>
-              <Grid
-                item
-                hidden={selectedTab !== 0}
-                xs={12}
-                className={classes.gmmedia}
-              >
+              <div className={classes.mobileTabs}>
+                <Tabs
+                  centered
+                  variant="fullWidth"
+                  value={selectedTab}
+                  onChange={(_, newValue: number) => setSelectedTab(newValue)}
+                >
+                  <Tab label="Playing" icon={<MusicNote />} id="playing" />
+                  <Tab label="Playlist" icon={<PlaylistPlay />} id="playlist" />
+                </Tabs>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className={classes.webMain}>
+            <div className={classes.webPlaylist}>
+              <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>
+            </div>
+            <div className={classes.rSection}>
+              <div className={classes.webMedia}>
                 <AppMediaListQuery
                   mediaChange={setMedia}
                   playlist={playlist}
@@ -96,64 +142,18 @@ const App: React.FC = () => {
                   prevEvent={prevMedia}
                   nextEvent={nextMedia}
                 />
-              </Grid>
-            </Grid>
-            <Grid
-              hidden={selectedTab !== 1}
-              item
-              xs={12}
-              className={classes.gmitem}
-            >
-              <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>
-            </Grid>
-
-            <div className={classes.gmplayer}>
-              <AppPlayer
-                media={currentMedia}
-                onPrev={setPrevMedia}
-                onNext={setNextMedia}
-              />
+              </div>
+              <div>
+                <AppPlayer
+                  media={currentMedia}
+                  onPrev={setPrevMedia}
+                  onNext={setNextMedia}
+                />
+              </div>
             </div>
-          </Grid>
-        </>
-      ) : (
-        <Grid item container style={{ height: "90vh" }}>
-          <Grid
-            item
-            xs={12}
-            sm={3}
-            style={{ overflow: "auto", height: "100%" }}
-          >
-            <AppPlaylist playlistEvent={setPlaylist}></AppPlaylist>
-          </Grid>
-          <Grid
-            item
-            container
-            xs={12}
-            sm={9}
-            direction="row"
-            alignItems="flex-end"
-            style={{ overflow: "auto", height: "100%" }}
-          >
-            <Grid item xs={12} style={{ overflow: "auto", height: "60%" }}>
-              <AppMediaListQuery
-                mediaChange={setMedia}
-                playlist={playlist}
-                currentMedia={currentMedia}
-                prevEvent={prevMedia}
-                nextEvent={nextMedia}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <AppPlayer
-                media={currentMedia}
-                onPrev={setPrevMedia}
-                onNext={setNextMedia}
-              />
-            </Grid>
-          </Grid>
-        </Grid>
-      )}
+          </div>
+        )}
+      </div>
     </Paper>
   );
 };

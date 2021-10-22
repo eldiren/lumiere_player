@@ -1,13 +1,29 @@
 import React from "react";
 
-import { AppBar, Toolbar, TextField, Grid } from "@material-ui/core";
+import { makeStyles, TextField, Typography } from "@material-ui/core";
 
 import Autocomplete from "@material-ui/lab/Autocomplete";
 import { Search } from "@material-ui/icons";
 
+const useStyles = makeStyles(theme => ({
+  mainContainer: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, auto)",
+    padding: "10px",
+    alignItems: "center",
+    backgroundColor: theme.palette.primary.main
+  },
+  search: {
+    display: "flex",
+    alignItems: "flex-end",
+    justifyContent: "flex-end",
+  }
+}))
+
 interface ContainerProps {}
 
 const Nav: React.FC = () => {
+  const classes = useStyles();
   const [searchResults, setSearchResults] = React.useState([]);
 
   function searchMedia(event: any, value: any) {
@@ -20,19 +36,13 @@ const Nav: React.FC = () => {
   }
 
   return (
-    <>
-      <AppBar color="primary">
-        <Toolbar>
-          Lumiere Player
-          <Grid
-            container
-            direction="row"
-            justifyContent="flex-end"
-            alignItems="flex-end"
+      <nav className={classes.mainContainer}>
+          <Typography>Lumiere Player</Typography>
+          <div className={classes.search}
           >
-            <Grid item>
+            <div>
               <Search />
-            </Grid>
+            </div>
             <Autocomplete
               onChange={changeMedia}
               onInputChange={searchMedia}
@@ -42,11 +52,8 @@ const Nav: React.FC = () => {
                 <TextField {...params} label="Search library" />
               )}
             />
-          </Grid>
-        </Toolbar>
-      </AppBar>
-      <Toolbar />
-    </>
+          </div>
+    </nav>
   );
 };
 
