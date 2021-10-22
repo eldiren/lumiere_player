@@ -1,5 +1,9 @@
 import React from "react";
-import { Playlist, PlaylistItem } from "../interfaces/playlist";
+import {
+  emptyPlaylistItem,
+  Playlist,
+  PlaylistItem,
+} from "../interfaces/playlist";
 import { Waypoint } from "react-waypoint";
 import {
   DragDropContext,
@@ -19,6 +23,7 @@ import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import { ArrowDropDown, ArrowDropUp, Help } from "@material-ui/icons";
 import AppMediaListItem from "./AppMediaListItem";
+import AppMediaEditDialog from "./AppMediaEditDialog";
 
 const groupBy = (key: string, arr: PlaylistItem[]) =>
   arr.reduce<Playlist[]>((cache, media) => {
@@ -45,6 +50,9 @@ const AppMediaList: React.FC<ContainerProps> = ({
   albums = false,
 }) => {
   const [open, setOpen] = React.useState<{ [key: number]: any }>({});
+  const [openInfo, setOpenInfo] = React.useState(false);
+  const [infoMedia, setInfoMedia] =
+    React.useState<PlaylistItem>(emptyPlaylistItem);
 
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
   const [changeRating] = useMutation(changeRatingMutation);
@@ -60,6 +68,15 @@ const AppMediaList: React.FC<ContainerProps> = ({
         rating,
       },
     });
+  }
+
+  function handleOpenInfo(item: PlaylistItem) {
+    setInfoMedia(item);
+    setOpenInfo(true);
+  }
+
+  function handleClose() {
+    setOpenInfo(false);
   }
 
   function handleOnDragEnd(result: DropResult) {
@@ -84,6 +101,11 @@ const AppMediaList: React.FC<ContainerProps> = ({
 
     return (
       <>
+        <AppMediaEditDialog
+          open={openInfo}
+          media={infoMedia}
+          close={handleClose}
+        />
         {mediaAlbums.map((playlist, i) => {
           return (
             <List key={playlist.id}>
@@ -105,6 +127,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                         mediaChange={mediaChange}
                         ratingChange={ratingChange}
                         media={m}
+                        openInfo={handleOpenInfo}
                       />
                     );
                   })}
@@ -126,36 +149,44 @@ const AppMediaList: React.FC<ContainerProps> = ({
     <DragDropContext onDragEnd={handleOnDragEnd}>
       <Droppable droppableId="mediaDroppable">
         {(provided, snapshot) => (
-          <List innerRef={provided.innerRef} {...provided.droppableProps}>
-            {[...media]
-              .sort((a, b) => a.order - b.order)
-              .map((media, i) => {
-                return (
-                  <Draggable
-                    key={media.item.id}
-                    draggableId={media.item.id}
-                    index={i}
-                  >
-                    {(provided, snapshot) => (
-                      <AppMediaListItem
-                        innerRef={provided.innerRef}
-                        {...provided.draggableProps}
-                        {...provided.dragHandleProps}
-                        mediaChange={mediaChange}
-                        ratingChange={ratingChange}
-                        media={media}
-                      />
-                    )}
-                  </Draggable>
-                );
-              })}
-            <Waypoint
-              onEnter={() => {
-                onLoadMore();
-              }}
+          <>
+            <AppMediaEditDialog
+              open={openInfo}
+              media={infoMedia}
+              close={handleClose}
             />
-            {provided.placeholder}
-          </List>
+            <List innerRef={provided.innerRef} {...provided.droppableProps}>
+              {[...media]
+                .sort((a, b) => a.order - b.order)
+                .map((media, i) => {
+                  return (
+                    <Draggable
+                      key={media.item.id}
+                      draggableId={media.item.id}
+                      index={i}
+                    >
+                      {(provided, snapshot) => (
+                        <AppMediaListItem
+                          innerRef={provided.innerRef}
+                          {...provided.draggableProps}
+                          {...provided.dragHandleProps}
+                          mediaChange={mediaChange}
+                          ratingChange={ratingChange}
+                          media={media}
+                          openInfo={handleOpenInfo}
+                        />
+                      )}
+                    </Draggable>
+                  );
+                })}
+              <Waypoint
+                onEnter={() => {
+                  onLoadMore();
+                }}
+              />
+              {provided.placeholder}
+            </List>
+          </>
         )}
       </Droppable>
     </DragDropContext>

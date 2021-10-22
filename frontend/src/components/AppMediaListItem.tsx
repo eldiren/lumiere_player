@@ -22,6 +22,7 @@ interface ContainerProps {
   innerRef?: any;
   media: PlaylistItem;
   mediaChange: (item: PlaylistItem) => void;
+  openInfo: (item: PlaylistItem) => void;
   ratingChange: (mediaID: string, rating: number) => void;
 }
 
@@ -30,6 +31,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   media,
   mediaChange,
   ratingChange,
+  openInfo,
   ...props
 }) => {
   const classes = useStyles();
@@ -55,7 +57,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
         secondary={media.item.artist}
       />
       <ListItemSecondaryAction>
-        <IconButton onClick={() => {}}>
+        <IconButton onClick={() => openInfo(media)}>
           <Info />
         </IconButton>
         <Rating
