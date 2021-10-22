@@ -92,6 +92,32 @@ const AppPlayer: React.FC<ContainerProps> = ({
 
   const classes = useStyles({ isFullscreen, media, xsDown });
 
+  const keyCheck = React.useCallback((e) => {
+    const videoEle = videoPlayer.current;
+    switch (e.key) {
+      case "ArrowLeft":
+        e.preventDefault();
+        if (videoEle) 
+          videoEle.currentTime = videoEle.currentTime - 5
+
+        break;
+      case "ArrowRight":
+        e.preventDefault();
+        if (videoEle) 
+          videoEle.currentTime = videoEle.currentTime + 5
+        
+        break;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    document.addEventListener("keydown", keyCheck, false);
+
+    return () => {
+      document.removeEventListener("keydown", keyCheck, false);
+    };
+  }, []);
+
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
 
@@ -176,7 +202,7 @@ const AppPlayer: React.FC<ContainerProps> = ({
               setAccumulatedTime(accumulatedTime + 0.2);
             }}
             onEnded={handleEnd}
-          ></video>
+          />
         </div>
         <div>
           <div className={classes.playerCtrlContainer}>
