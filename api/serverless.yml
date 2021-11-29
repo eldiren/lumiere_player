@@ -1,12 +1,11 @@
 service: lumiere-player-api
-
+useDotenv: true
 provider:
   name: aws
   runtime: nodejs14.x
   versionFunctions: false
-  stage: prod
+  stage: ${opt:stage, self:provider.stage}
   region: us-east-1
-  environment: ${file(configs.js)}
 functions:
   graphql:
     handler: index.graphqlHandler

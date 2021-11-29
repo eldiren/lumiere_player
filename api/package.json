@@ -2,7 +2,10 @@
   "name": "lumiereplayerapi",
   "version": "1.0.0",
   "scripts": {
-    "backend": "sls offline start --httpPort 3001"
+    "backend": "sls offline start --httpPort 3001 --stage dev",
+    "backend:local": "sls offline start --httpPort 3001 --stage local",
+    "backend:prod": "sls offline start --httpPort 3001 --stage prod",
+    "deploy": "npx sls deploy -v --stage prod"
   },
   "private": true,
   "dependencies": {
