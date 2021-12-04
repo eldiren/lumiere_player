@@ -1,27 +1,22 @@
 const { model, Schema } = require("mongoose");
 
+require("dotenv").config();
+
 const mediaSchema = new Schema({
-  size: Number,
-  totalTime: Number,
-  mediaNumber: Number,
-  mediaCount: Number,
-  year: Number,
+  mediaType: Number,
+  parents: [{
+    id: Schema.Types.ObjectId,
+    order: Number
+  }],
   dateModified: Date,
   dateAdded: Date,
-  bitRate: Number,
-  sampleRate: Number,
-  playCount: Number,
-  playDate: String,
   rating: Number,
-  albumRating: Number,
-  artworkCount: Number,
   name: String,
-  artist: String,
-  albumArtist: String,
-  album: String,
-  genre: String,
-  kind: String,
-  location: String,
+  tags: [String],
+  metadata: [{
+    name: String,
+    value: Schema.Types.Mixed
+  }]
 });
 
 module.exports = model("Media", mediaSchema, "media");

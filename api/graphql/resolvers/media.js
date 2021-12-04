@@ -1,5 +1,4 @@
 const Media = require("../../models/Media");
-const Playlist = require("../../models/Playlist");
 const AWS = require("aws-sdk");
 
 require("dotenv").config();
@@ -34,56 +33,26 @@ module.exports = {
         },
       });
 
-      const playlistCnt = await Playlist.aggregate([
-        { $match: { name: "Library" } },
-        { $project: { mediaCnt: { $size: "$media" } } },
-      ]);
-
       for (const [i, element] of media.entries()) {
         // Create signed urls for uploads on client side
         element.uploadUrl = s3bucket.getSignedUrl("putObject", {
           Bucket: "media",
-          Key: element.location,
-          ContentType: element.mediaType,
+          Key: element.metadata.find(e => e.name === "location").value,
+          ContentType: element.metadata.find(e => e.name === "mediatype").value,
           Expires: 180,
         });
 
         const insertRes = await Media.collection.insertOne({
-          size: element.size,
-          totalTime: element.totalTime,
-          mediaNumber: element.mediaNumber,
-          mediaCount: element.mediaCount,
-          year: element.year,
           dateModified: new Date(),
           dateAdded: new Date(),
-          bitRate: element.bitRate,
-          sampleRate: element.sampleRate,
-          playCount: 0,
-          playDate: "",
+          mediaType: element.mediaType,
           rating: element.rating,
-          albumRating: 0,
-          artworkCount: element.artworkCount,
           name: element.name,
-          artist: element.artist,
-          albumArtist: element.albumArtist,
-          album: element.album,
-          genre: element.genre,
-          kind: element.kind,
-          location: "/" + element.location,
+          metadata: element.metadata,
+          tags: element.tags,
+          parents: element.parents,
           uploadUrl: element.uploadUrl,
         });
-
-        await Playlist.updateOne(
-          { name: "Library" },
-          {
-            $push: {
-              media: {
-                order: i + playlistCnt[0].mediaCnt,
-                item: insertRes.ops[0]["_id"],
-              },
-            },
-          }
-        );
 
         nMedia.push({ ...insertRes.ops[0], id: insertRes.ops[0]._id });
       }
@@ -91,11 +60,36 @@ module.exports = {
       return nMedia;
     },
     async addPlay(_, { mediaID }) {
-      const media = await Media.findByIdAndUpdate(
-        mediaID,
-        { $inc: { playCount: 1 }, playDate: new Date().toISOString() },
+      let media = await Media.findOneAndUpdate(
+        {
+          _id: mediaID,
+          "metadata.name": "playCount",
+        },
+        { $inc: { "metadata.$.value": 1 } },
         { new: true }
       );
+      if (!media) {
+        await Media.findByIdAndUpdate(
+          mediaID,
+          { $push: { metadata: { name: "playCount", value: 1 } } },
+          { new: true }
+        );
+      }
+      media = await Media.findOneAndUpdate(
+        {
+          _id: mediaID,
+          "metadata.name": "playDate",
+        },
+        { "metadata.$.value": new Date().toISOString() },
+        { new: true }
+      );
+      if (!media) {
+        await Media.findByIdAndUpdate(
+          mediaID,
+          { $push: { metadata: { name: "playDate", value: new Date().toISOString() } } },
+          { new: true }
+        );
+      }
       return media;
     },
     async changeRating(_, { mediaID, rating }) {

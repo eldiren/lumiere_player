@@ -1,7 +1,14 @@
-const { gql } = require('apollo-server-lambda');
+const { gql } = require("apollo-server-lambda");
+const Anything = require("./anytype");
 
 module.exports = gql`
-  type User{
+  scalar Anything
+  enum MediaType {
+    TRACK
+    VIDEO
+    COLLECTION
+  }
+  type User {
     id: ID!
     email: String!
     isVerified: Boolean!
@@ -21,7 +28,7 @@ module.exports = gql`
     followerCount: Int!
     followingCount: Int!
   }
-  input RegisterInput{
+  input RegisterInput {
     username: String!
     email: String!
     password: String!
@@ -33,67 +40,55 @@ module.exports = gql`
     gender: String!
     seller: Boolean!
   }
-  input MediaInput {
-    size: Int!
-    totalTime: Int!
-    mediaNumber: Int!
-    mediaCount: Int!
-    year: Int!
-    bitRate: Int!
-    sampleRate: Int!
-    artworkCount: Int!
+  input MetadataInput {
     name: String!
-    artist: String!
-    albumArtist: String!
-    album: String!
-    genre: String!
-    kind: String!
+    value: Anything!
+  }
+  input MediaParentInput {
+    id: ID!
+    order: Int!
+  }
+  input MediaInput {
+    mediaType: Int!
+    name: String!
     rating: Int!
-    location: String!
-    mediaType: String!
+    metadata: [MetadataInput]!
+    tags: [String]!
+    parents: [MediaParentInput]!
+  }
+  type MediaParent {
+    id: ID!
+    order: Int!
+  }
+  type Metadata {
+    name: String!
+    value: Anything!
   }
   type Media {
     id: ID!
-    size: Int!
-    totalTime: Int!
-    mediaNumber: Int!
-    mediaCount: Int!
-    year: Int!
+    mediaType: Int!
+    parents: [MediaParent]!
     dateModified: String!
     dateAdded: String!
-    bitRate: Int!
-    sampleRate: Int!
-    playCount: Int!
-    playDate: String!
+    name: String!
     rating: Int!
-    albumRating: Int!
-    artworkCount: Int!
-    name: String!
-    artist: String!
-    albumArtist: String!
-    album: String!
-    genre: String!
-    kind: String!
-    location: String!
+    metadata: [Metadata]!
     uploadUrl: String
-  }
-  type PlaylistItem {
-    id: ID!
-    item: Media!
-    order: Int!
-  }
-  type Playlist {
-    id: ID!
-    name: String!
-    media: [PlaylistItem]!
+    tags: [String]!
+    media: [Media]
   }
   type Query {
-    auth(username: String, email: String, phonenum: String, password: String!): User!
+    auth(
+      username: String
+      email: String
+      phonenum: String
+      password: String!
+    ): User!
     getFollowing: [User]
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
-    getPlaylists(limit: Int, offset: Int): [Playlist]!
-    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [PlaylistItem]!
+    getPlaylists(limit: Int, offset: Int): [Media]!
+    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [Media]!
     getMedia(limit: Int, offset: Int): [Media]!
   }
   type Mutation {
@@ -101,8 +96,12 @@ module.exports = gql`
     followUser(username: String!): Boolean!
     addMedia(media: [MediaInput]!): [Media]!
     addPlaylist(name: String!): [Media]!
-    reorderPlaylist(playlist: String!, startMediaID: String!, endMediaID: String!): [PlaylistItem]!
+    reorderPlaylist(
+      playlist: String!
+      startMediaID: String!
+      endMediaID: String!
+    ): [Media]!
     addPlay(mediaID: ID!): Media!
     changeRating(mediaID: ID!, rating: Int!): Media!
   }
-`
+`;

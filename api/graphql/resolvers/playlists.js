@@ -1,5 +1,4 @@
 const Media = require("../../models/Media");
-const Playlist = require("../../models/Playlist");
 
 require("dotenv").config();
 
@@ -8,7 +7,9 @@ module.exports = {
     async getPlaylists(_, { limit, offset }) {
       try {
         limit = limit ? limit : 0;
-        const playlists = await Playlist.find().limit(limit).skip(offset);
+        const playlists = await Media.find({ mediaType: 2 })
+          .limit(limit)
+          .skip(offset);
 
         return playlists;
       } catch (err) {
@@ -18,38 +19,154 @@ module.exports = {
     async getPlaylistMedia(_, { playlist, limit, offset }) {
       try {
         limit = limit ? limit : 0;
-        if (playlist === "Albums") {
-          const albums = await Media.aggregate([
-            { $group: { _id: "$album" } },
-            { $group: { _id: null, albums: { $push: "$_id" } } },
-            { $project: { albums: { $slice: ["$albums", offset, limit] } } },
-          ]);
+        if (playlist === "Library") {
+          const plist = await Media.find({}).limit(limit).skip(offset);
 
-          const plist = await Media.aggregate([
-            { $match: { album: { $in: albums[0].albums } } },
-            { $addFields: { id: "$$ROOT._id" } },
+          return plist;
+        } else if (playlist === "Albums") {
+          const albums = await Media.aggregate([
             {
-              $group: {
-                _id: null,
-                media: {
-                  $push: {
-                    id: "$$ROOT._id",
-                    order: "$mediaNumber",
-                    item: "$$ROOT",
+              $match: {
+                metadata: {
+                  $elemMatch: {
+                    name: "album",
                   },
                 },
               },
             },
+            {
+              $addFields: {
+                album: "$metadata",
+              },
+            },
+            {
+              $unwind: {
+                path: "$album",
+              },
+            },
+            {
+              $match: {
+                "album.name": "album",
+              },
+            },
+            {
+              $group: {
+                _id: "$album.value",
+                root: {
+                  $mergeObjects: "$$ROOT",
+                },
+                media: {
+                  $push: "$$ROOT",
+                },
+              },
+            },
+            {
+              $replaceRoot: {
+                newRoot: {
+                  $mergeObjects: ["$root", "$$ROOT"],
+                },
+              },
+            },
+            {
+              $project: {
+                root: 0,
+                album: 0,
+              },
+            },
+            {
+              $skip: offset,
+            },
+            {
+              $limit: limit,
+            },
+            {
+              $set: {
+                id: "$_id",
+              },
+            },
+          ]).option({ allowDiskUse: true });
+
+          return albums;
+        } else {
+          const plist = await Media.aggregate([
+            {
+              $match: {
+                $and: [
+                  {
+                    name: playlist,
+                  },
+                  {
+                    mediaType: 2,
+                  },
+                ],
+              },
+            },
+            {
+              $lookup: {
+                from: "media",
+                localField: "_id",
+                foreignField: "parents._id",
+                as: "media",
+              },
+            },
+            {
+              $unwind: {
+                path: "$media",
+              },
+            },
+            {
+              $addFields: {
+                parents: {
+                  $filter: {
+                    input: "$$ROOT.media.parents",
+                    as: "p",
+                    cond: {
+                      $eq: ["$$p._id", "$_id"],
+                    },
+                  },
+                },
+              },
+            },
+            {
+              $replaceRoot: {
+                newRoot: {
+                  $mergeObjects: [
+                    "$media",
+                    {
+                      parents: "$$ROOT.parents",
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              $sort: {
+                "parents.order": 1,
+              },
+            },
+            { $skip: offset },
+            {
+              $limit: limit,
+            },
+            {
+              $unwind: {
+                path: "$parents",
+              },
+            },
+            {
+              $set: {
+                id: "$_id",
+                "parents.id": "$parents._id",
+              },
+            },
+            {
+              $set: {
+                parents: ["$parents"],
+              },
+            },
           ]);
 
-          return plist[0].media;
-        } else {
-          const plist = await Playlist.findOne(
-            { name: playlist },
-            { media: { $slice: [offset, limit] } }
-          ).populate("media.item");
-
-          return plist.media;
+          return plist;
         }
       } catch (err) {
         throw new Error(err);
@@ -70,7 +187,7 @@ module.exports = {
         (media) => media.id === endMediaID
       )[0];
 
-      const uMedia = await Playlist.findOneAndUpdate(
+      const uMedia = await Media.findOneAndUpdate(
         { name: playlist, media: { $elemMatch: { _id: startMediaID } } },
         { $set: { "media.$.order": endMedia.order } },
         { new: true, select: { media: { $elemMatch: { _id: startMediaID } } } }
