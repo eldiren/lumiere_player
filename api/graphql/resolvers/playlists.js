@@ -37,6 +37,7 @@ module.exports = {
             {
               $addFields: {
                 album: "$metadata",
+                id: "$_id",
               },
             },
             {
@@ -71,6 +72,11 @@ module.exports = {
               $project: {
                 root: 0,
                 album: 0,
+              },
+            },
+            {
+              $set: {
+                id: "$_id",
               },
             },
             {

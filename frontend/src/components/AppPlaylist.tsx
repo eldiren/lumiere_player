@@ -1,6 +1,5 @@
 import { addMediaMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "@apollo/client";
-import { Playlist } from "../interfaces/playlist";
 import React from "react";
 import { useDropzone } from "react-dropzone";
 import * as mmb from "music-metadata-browser";
@@ -78,43 +77,98 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
         })
     ).then((res) => {
       res.forEach((metadata, i) => {
-        uMedia.push({
-          size: acceptedFiles[i].size,
-          totalTime: metadata.format.duration
-            ? Math.floor(metadata.format.duration * 1000)
-            : 0,
-          bitRate: metadata.format.bitrate ? Math.floor(metadata.format.bitrate / 1000) : 0,
-          sampleRate: metadata.format.sampleRate
-            ? metadata.format.sampleRate
-            : 0,
-          artist: metadata.common.artist ? metadata.common.artist : "Unknown",
-          albumArtist: metadata.common.albumartist
-            ? metadata.common.albumartist
-            : "Unknown",
-          album: metadata.common.album ? metadata.common.album : "Unknown",
-          genre: metadata.common.genre ? metadata.common.genre[0] : "",
-          year: metadata.common.year ? metadata.common.year : 0,
-          mediaNumber: metadata.common.track.no ? metadata.common.track.no : 0,
-          mediaCount: metadata.common.track.of ? metadata.common.track.of : 0,
-          name: metadata.common.title ? metadata.common.title : "",
-          artworkCount: metadata.common.picture
-            ? metadata.common.picture.length
-            : 0,
-          kind: ((): string => {
+        let metadataInput = [];
+
+        if (metadata.format.duration)
+          metadataInput.push({
+            name: "totalTime",
+            value: Math.floor(metadata.format.duration * 1000),
+          });
+        if (metadata.format.bitrate)
+          metadataInput.push({
+            name: "bitrate",
+            value: Math.floor(metadata.format.bitrate / 1000),
+          });
+        if (metadata.format.sampleRate)
+          metadataInput.push({
+            name: "sampleRate",
+            value: metadata.format.sampleRate,
+          });
+        if (metadata.common.artist)
+          metadataInput.push({
+            name: "artist",
+            value: metadata.common.artist,
+          });
+        if (metadata.common.album)
+          metadataInput.push({
+            name: "albumArtist",
+            value: metadata.common.albumartist,
+          });
+        if (metadata.common.album)
+          metadataInput.push({ name: "album", value: metadata.common.album });
+        if (metadata.common.genre)
+          metadataInput.push({
+            name: "genre",
+            value: metadata.common.genre[0],
+          });
+        if (metadata.common.year)
+          metadataInput.push({ name: "year", value: metadata.common.year });
+        if (metadata.common.track.no)
+          metadataInput.push({
+            name: "mediaNumber",
+            value: metadata.common.track.no,
+          });
+        if (metadata.common.track.of)
+          metadataInput.push({
+            name: "mediaCount",
+            value: metadata.common.track.of,
+          });
+        if (metadata.common.title)
+          metadataInput.push({ name: "name", value: metadata.common.title });
+        if (metadata.common.picture)
+          metadataInput.push({
+            name: "artworkCount",
+            value: metadata.common.picture.length,
+          });
+        metadataInput.push({
+          name: "mediatype",
+          value: acceptedFiles[i].type,
+        });
+        metadataInput.push({
+          name: "size",
+          value: acceptedFiles[i].size,
+        });
+        metadataInput.push({
+          name: "location",
+          value: "/newfiles/" + acceptedFiles[i].name,
+        });
+
+        metadataInput.push({
+          name: "kind",
+          value: ((): string => {
             if (acceptedFiles[i].name.endsWith("mp4"))
               return "MPEG-4 video file";
             if (acceptedFiles[i].name.endsWith("mp3")) return "MPEG audio file";
             return "";
           })(),
-          mediaType: acceptedFiles[i].type,
+        });
+
+        uMedia.push({
+          name: metadata.common.title ? metadata.common.title : "",
+          parents: [],
+          tags: [],
+          metadata: JSON.parse(JSON.stringify(metadataInput)),
+          mediaType: ((): number => {
+            if (acceptedFiles[i].name.endsWith("mp4")) return 1;
+            if (acceptedFiles[i].name.endsWith("mp3")) return 0;
+            return 0;
+          })(),
           rating: metadata.common.rating
             ? metadata.common.rating[0].rating * 100
             : 0,
-          location: "newfiles/" + acceptedFiles[i].name,
         });
-
       });
-
+      console.log(uMedia)
       setUploadFiles(acceptedFiles);
       addMedia({ variables: { media: uMedia } });
     });
@@ -151,7 +205,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
         {loading ? (
           <CircularProgress />
         ) : data ? (
-          data.getPlaylists.map((playlist: Playlist) => {
+          data.getPlaylists.map((playlist: Media) => {
             return (
               <ListItem
                 key={playlist.id}

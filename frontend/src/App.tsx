@@ -16,7 +16,7 @@ import {
 import { MusicNote, PlaylistPlay } from "@material-ui/icons";
 
 import Nav from "./components/Nav";
-import { emptyPlaylistItem } from "./interfaces/playlist";
+import { emptyMedia } from "./interfaces/media";
 
 const useStyles = makeStyles((theme: Theme) => {
   const navHeight = 68;
@@ -42,11 +42,11 @@ const useStyles = makeStyles((theme: Theme) => {
     },
     mobileTabs: {},
     mobilePlaylist: {
-      display: (props: any) => (props.selectedTab == 1 ? "block" : "none"),
+      display: (props: any) => (props.selectedTab === 1 ? "block" : "none"),
       overflowY: "scroll",
     },
     mobileMedia: {
-      display: (props: any) => (props.selectedTab == 0 ? "grid" : "none"),
+      display: (props: any) => (props.selectedTab === 0 ? "grid" : "none"),
       overflow: "hidden",
     },
     webMain: {
@@ -64,13 +64,12 @@ const useStyles = makeStyles((theme: Theme) => {
     rSection: {
       display: "grid",
       height: `calc(100vh - ${navHeight}px)`,
-      gridTemplateRows: `1fr ${playerHeight}px`,
     },
   };
 });
 
 const App: React.FC = () => {
-  const [currentMedia, setMedia] = React.useState(emptyPlaylistItem);
+  const [currentMedia, setMedia] = React.useState(emptyMedia);
   const [playlist, setPlaylist] = React.useState("Library");
   const [selectedTab, setSelectedTab] = React.useState(0);
   const [prevMedia, setPrevMedia] = React.useState(false);
@@ -84,6 +83,7 @@ const App: React.FC = () => {
     setPrevMedia(false);
     setNextMedia(false);
   }, [currentMedia]);
+
   return (
     <Paper style={{ height: "100vh", overflow: "hidden" }}>
       <div className={classes.appMain}>

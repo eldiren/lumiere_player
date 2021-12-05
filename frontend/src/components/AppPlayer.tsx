@@ -20,7 +20,7 @@ import {
   SkipNext,
   SkipPrevious,
 } from "@material-ui/icons";
-import { PlaylistItem } from "../interfaces/playlist";
+import { Media } from "../interfaces/media";
 
 const useStyles = makeStyles({
   mainContainer: {
@@ -28,9 +28,9 @@ const useStyles = makeStyles({
     height: "100%",
   },
   videoElement: (props: any) => {
+    const kind = props.media.metadata.find((e: any) => e.name === "kind");
     if (props.isFullscreen) return { width: "100%", height: "100vh" };
-    if (props.media.item.kind === "MPEG-4 video file")
-      return { width: "360px" };
+    if (kind?.value === "MPEG-4 video file") return { width: "360px" };
 
     return { width: "0px" };
   },
@@ -63,7 +63,7 @@ const useStyles = makeStyles({
 });
 
 interface ContainerProps {
-  media: PlaylistItem;
+  media: Media;
   onPrev: (v: boolean) => void;
   onNext: (v: boolean) => void;
   style?: any;
@@ -97,15 +97,13 @@ const AppPlayer: React.FC<ContainerProps> = ({
     switch (e.key) {
       case "ArrowLeft":
         e.preventDefault();
-        if (videoEle) 
-          videoEle.currentTime = videoEle.currentTime - 5
+        if (videoEle) videoEle.currentTime = videoEle.currentTime - 5;
 
         break;
       case "ArrowRight":
         e.preventDefault();
-        if (videoEle) 
-          videoEle.currentTime = videoEle.currentTime + 5
-        
+        if (videoEle) videoEle.currentTime = videoEle.currentTime + 5;
+
         break;
     }
   }, []);
@@ -128,7 +126,7 @@ const AppPlayer: React.FC<ContainerProps> = ({
     const videoEle = videoPlayer.current;
     if (videoEle)
       if (accumulatedTime > videoEle.duration * 0.6) {
-        addPlay({ variables: { mediaID: media.item.id } });
+        addPlay({ variables: { mediaID: media.id } });
         setAccumulatedTime(0);
       }
   }, [accumulatedTime]);
@@ -137,7 +135,7 @@ const AppPlayer: React.FC<ContainerProps> = ({
     const videoEle = videoPlayer.current;
     if (videoEle) {
       let mediaRootLoc = process.env.REACT_APP_MEDIA_URL;
-      const mediaUri = mediaRootLoc + "media" + media.item.location;
+      const mediaUri = mediaRootLoc + "media" + media.metadata.find(e => e.name === "location")?.value;
 
       if (videoEle.src !== mediaUri) {
         setCurrentPos(0);
@@ -221,9 +219,15 @@ const AppPlayer: React.FC<ContainerProps> = ({
               <div>
                 {new Date(1000 * currentTime).toISOString().substr(11, 8)}
               </div>
-              <Typography variant="h6">{media.item.name}</Typography>
+              <Typography variant="h6">{media.name}</Typography>
               <div>
-                {new Date(media.item.totalTime).toISOString().substr(11, 8)}
+                {media.metadata.find((e) => e.name === "totalTime")
+                  ? new Date(
+                      media.metadata.find((e) => e.name === "totalTime")?.value
+                    )
+                      .toISOString()
+                      .substr(11, 8)
+                  : 0}
               </div>
             </div>
             <div className={classes.timeTrack}>

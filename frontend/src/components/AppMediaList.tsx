@@ -1,9 +1,4 @@
 import React from "react";
-import {
-  emptyPlaylistItem,
-  Playlist,
-  PlaylistItem,
-} from "../interfaces/playlist";
 import { Waypoint } from "react-waypoint";
 import {
   DragDropContext,
@@ -24,21 +19,13 @@ import { useMutation } from "@apollo/client";
 import { ArrowDropDown, ArrowDropUp, Help } from "@material-ui/icons";
 import AppMediaListItem from "./AppMediaListItem";
 import AppMediaEditDialog from "./AppMediaEditDialog";
-
-const groupBy = (key: string, arr: PlaylistItem[]) =>
-  arr.reduce<Playlist[]>((cache, media) => {
-    const idx = cache.findIndex((obj) => obj.name === media.item[key]);
-    if (idx !== -1) cache[idx].media.push(media);
-    else cache.push({ id: media.id, name: media.item[key], media: [media] });
-
-    return cache;
-  }, []);
+import { emptyMedia, Media } from "../interfaces/media";
 
 interface ContainerProps {
-  media: PlaylistItem[];
+  media: Media[];
   playlist: string;
   albums?: boolean;
-  mediaChange: (item: PlaylistItem) => void;
+  mediaChange: (item: Media) => void;
   onLoadMore: any;
 }
 
@@ -51,8 +38,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
 }) => {
   const [open, setOpen] = React.useState<{ [key: number]: any }>({});
   const [openInfo, setOpenInfo] = React.useState(false);
-  const [infoMedia, setInfoMedia] =
-    React.useState<PlaylistItem>(emptyPlaylistItem);
+  const [infoMedia, setInfoMedia] = React.useState<Media>(emptyMedia);
 
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
   const [changeRating] = useMutation(changeRatingMutation);
@@ -70,7 +56,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
     });
   }
 
-  function handleOpenInfo(item: PlaylistItem) {
+  function handleOpenInfo(item: Media) {
     setInfoMedia(item);
     setOpenInfo(true);
   }
@@ -97,8 +83,6 @@ const AppMediaList: React.FC<ContainerProps> = ({
   }
 
   if (albums) {
-    const mediaAlbums = groupBy("album", media);
-
     return (
       <>
         <AppMediaEditDialog
@@ -106,7 +90,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
           media={infoMedia}
           close={handleClose}
         />
-        {mediaAlbums.map((playlist, i) => {
+        {media.map((playlist, i) => {
           return (
             <List key={playlist.id}>
               <ListItem divider button onClick={() => handleOpen(i)}>
@@ -120,17 +104,19 @@ const AppMediaList: React.FC<ContainerProps> = ({
               </ListItem>
               <Collapse in={open[i]} key={playlist.id}>
                 <List>
-                  {playlist.media.map((m) => {
-                    return (
-                      <AppMediaListItem
-                        key={m.item.id}
-                        mediaChange={mediaChange}
-                        ratingChange={ratingChange}
-                        media={m}
-                        openInfo={handleOpenInfo}
-                      />
-                    );
-                  })}
+                  {playlist.media
+                    ? playlist.media.map((m: Media) => {
+                        return (
+                          <AppMediaListItem
+                            key={m.id}
+                            mediaChange={mediaChange}
+                            ratingChange={ratingChange}
+                            media={m}
+                            openInfo={handleOpenInfo}
+                          />
+                        );
+                      })
+                    : null}
                 </List>
               </Collapse>
             </List>
@@ -160,11 +146,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 .sort((a, b) => a.order - b.order)
                 .map((media, i) => {
                   return (
-                    <Draggable
-                      key={media.item.id}
-                      draggableId={media.item.id}
-                      index={i}
-                    >
+                    <Draggable key={media.id} draggableId={media.id} index={i}>
                       {(provided, snapshot) => (
                         <AppMediaListItem
                           innerRef={provided.innerRef}

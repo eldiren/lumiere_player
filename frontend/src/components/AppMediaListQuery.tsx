@@ -4,12 +4,12 @@ import { useQuery } from "@apollo/client";
 
 import { Box, List, CircularProgress } from "@material-ui/core";
 import AppMediaList from "./AppMediaList";
-import { PlaylistItem } from "../interfaces/playlist";
+import { Media } from "../interfaces/media";
 
 interface ContainerProps {
   playlist: string;
-  currentMedia: PlaylistItem;
-  mediaChange: (item: PlaylistItem) => void;
+  currentMedia: Media;
+  mediaChange: (item: Media) => void;
   prevEvent: boolean;
   nextEvent: boolean;
   style?: any;
@@ -29,18 +29,23 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({
 
   React.useEffect(() => {
     if (prevEvent) {
-      const prevMedia: PlaylistItem = data.getPlaylistMedia.filter(
-        (m: PlaylistItem) => m.order === currentMedia.order - 1
-      )[0];
-
-      if (prevMedia) mediaChange(prevMedia);
+      const mIdx = data.getPlaylistMedia.findIndex(
+        (e: Media) => e.id === currentMedia.id
+      );
+      if (mIdx > 0) {
+        const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
+        if (prevMedia) mediaChange(prevMedia);
+      }
     }
 
     if (nextEvent) {
-      const nextMedia: PlaylistItem = data.getPlaylistMedia.filter(
-        (m: PlaylistItem) => m.order === currentMedia.order + 1
-      )[0];
-      if (nextMedia) mediaChange(nextMedia);
+      const mIdx = data.getPlaylistMedia.findIndex(
+        (e: Media) => e.id === currentMedia.id
+      );
+      if (mIdx < data.getPlaylistMedia.length) {
+        const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
+        if (nextMedia) mediaChange(nextMedia);
+      }
     }
   }, [prevEvent, nextEvent]);
 

@@ -1,5 +1,4 @@
 import React from "react";
-import { PlaylistItem } from "../interfaces/playlist";
 
 import {
   Avatar,
@@ -13,6 +12,7 @@ import {
 
 import { Rating } from "@material-ui/lab";
 import { Help, Info } from "@material-ui/icons";
+import { Media } from "../interfaces/media";
 
 const useStyles = makeStyles({
   listprimary: { width: "80%" },
@@ -20,9 +20,9 @@ const useStyles = makeStyles({
 
 interface ContainerProps {
   innerRef?: any;
-  media: PlaylistItem;
-  mediaChange: (item: PlaylistItem) => void;
-  openInfo: (item: PlaylistItem) => void;
+  media: Media;
+  mediaChange: (item: Media) => void;
+  openInfo: (item: Media) => void;
   ratingChange: (mediaID: string, rating: number) => void;
 }
 
@@ -53,19 +53,19 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       </ListItemAvatar>
       <ListItemText
         classes={{ primary: classes.listprimary }}
-        primary={media.item.name}
-        secondary={media.item.artist}
+        primary={media.name}
+        secondary={media.metadata.find(e => e.name === "artist")?.value}
       />
       <ListItemSecondaryAction>
         <IconButton onClick={() => openInfo(media)}>
           <Info />
         </IconButton>
         <Rating
-          name={`mediaRating${media.item.id}`}
+          name={`mediaRating${media.id}`}
           precision={0.5}
-          value={(media.item.rating / 100) * 5}
+          value={(media.rating / 100) * 5}
           onChange={(e: any, nval: any) => {
-            ratingChange(media.item.id, (nval / 5) * 100);
+            ratingChange(media.id, (nval / 5) * 100);
           }}
         />
       </ListItemSecondaryAction>

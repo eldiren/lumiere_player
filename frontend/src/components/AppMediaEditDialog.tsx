@@ -7,10 +7,9 @@ import {
   TextField,
 } from "@material-ui/core";
 import { emptyMedia, Media } from "../interfaces/media";
-import { PlaylistItem } from "../interfaces/playlist";
 
 interface ContainerProps {
-  media: PlaylistItem;
+  media: Media;
   open: boolean;
   close: () => void;
 }
@@ -35,7 +34,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
 
   React.useEffect(() => {
     if (open)
-      setFormValues(media.item)
+      setFormValues(media)
   }, [open]);
 
   function handleInputChange(e: any) {
@@ -50,7 +49,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
 
   return (
     <Dialog open={open} onClose={close}>
-      <DialogTitle>Editing {media.item.name}</DialogTitle>
+      <DialogTitle>Editing {media.name}</DialogTitle>
       <DialogContent>
         <form style={{ padding: "20px" }} noValidate>
           <h2 style={{ visibility: "hidden" }}>Edit Media Form</h2>

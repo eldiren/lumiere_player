@@ -74,28 +74,27 @@ export const getPlaylistMediaQuery = gql`
   query getPlaylistMedia($playlist: String!, $limit: Int!, $offset: Int) {
     getPlaylistMedia(playlist: $playlist, limit: $limit, offset: $offset) {
       id
-      item {
-        id
-        totalTime
-        mediaCount
-        dateModified
-        dateAdded
-        bitRate
-        sampleRate
-        year
-        mediaNumber
-        playCount
-        playDate
-        rating
-        name
-        artist
-        albumArtist
-        album
-        genre
-        location
-        kind
+      name
+      parents {
+        order
       }
-      order
+      rating
+      metadata {
+        name
+        value
+      }
+      media {
+        id
+        name
+        parents {
+          order
+        }
+        rating
+        metadata {
+          name
+          value
+        }
+      }
     }
   }
 `;
@@ -114,8 +113,10 @@ export const addPlayMutation = gql`
     addPlay(mediaID: $mediaID) {
       id
       name
-      playCount
-      playDate
+      metadata {
+        name
+        value
+      }
     }
   }
 `;
@@ -125,7 +126,10 @@ export const addMediaMutation = gql`
     addMedia(media: $media) {
       id
       name
-      location
+      metadata {
+        name
+        value
+      }
       uploadUrl
     }
   }
