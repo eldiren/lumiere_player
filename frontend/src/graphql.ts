@@ -71,10 +71,11 @@ export const followUserMutation = gql`
 `;
 
 export const getPlaylistMediaQuery = gql`
-  query getPlaylistMedia($playlist: String!, $limit: Int!, $offset: Int) {
+  query getPlaylistMedia($playlist: PlaylistInput!, $limit: Int!, $offset: Int) {
     getPlaylistMedia(playlist: $playlist, limit: $limit, offset: $offset) {
       id
       name
+      mediaType
       parents {
         order
       }
@@ -82,18 +83,6 @@ export const getPlaylistMediaQuery = gql`
       metadata {
         name
         value
-      }
-      media {
-        id
-        name
-        parents {
-          order
-        }
-        rating
-        metadata {
-          name
-          value
-        }
       }
     }
   }
@@ -104,6 +93,7 @@ export const getPlaylistsQuery = gql`
     getPlaylists(limit: $limit, offset: $offset) {
       id
       name
+      mediaType
     }
   }
 `;
@@ -137,7 +127,7 @@ export const addMediaMutation = gql`
 
 export const reorderPlaylistMutation = gql`
   mutation reorderPlaylist(
-    $playlist: String!
+    $playlist: PlaylistInput!
     $startMediaID: String!
     $endMediaID: String!
   ) {

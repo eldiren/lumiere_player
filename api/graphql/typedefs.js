@@ -75,7 +75,14 @@ module.exports = gql`
     metadata: [Metadata]!
     uploadUrl: String
     tags: [String]!
-    media: [Media]
+  }
+  type SearchResult {
+    id: ID!
+    name: String!
+  }
+  input PlaylistInput {
+    name: String!
+    type: Int!
   }
   type Query {
     auth(
@@ -88,8 +95,9 @@ module.exports = gql`
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
     getPlaylists(limit: Int, offset: Int): [Media]!
-    getPlaylistMedia(playlist: String!, limit: Int!, offset: Int): [Media]!
+    getPlaylistMedia(playlist: PlaylistInput!, limit: Int!, offset: Int): [Media]!
     getMedia(limit: Int, offset: Int): [Media]!
+    search(query: String!, limit: Int!): [SearchResult]!
   }
   type Mutation {
     register(registerInput: RegisterInput!): User!
@@ -97,7 +105,7 @@ module.exports = gql`
     addMedia(media: [MediaInput]!): [Media]!
     addPlaylist(name: String!): [Media]!
     reorderPlaylist(
-      playlist: String!
+      playlist: PlaylistInput!
       startMediaID: String!
       endMediaID: String!
     ): [Media]!

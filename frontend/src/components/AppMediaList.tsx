@@ -25,7 +25,7 @@ interface ContainerProps {
   media: Media[];
   albums?: boolean;
   onLoadMore: any;
-  playlist: string;
+  playlist: {name: string, type: number};
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({
@@ -77,54 +77,6 @@ const AppMediaList: React.FC<ContainerProps> = ({
         endMediaID: media[endIdx].id,
       },
     });
-  }
-
-  if (playlist === "Albums") {
-    return (
-      <>
-        <AppMediaEditDialog
-          open={openInfo}
-          media={infoMedia}
-          close={handleClose}
-        />
-        {media.map((playlist, i) => {
-          return (
-            <List key={playlist.id}>
-              <ListItem divider button onClick={() => handleOpen(i)}>
-                <ListItemAvatar>
-                  <Avatar variant="square">
-                    <Help />
-                  </Avatar>
-                </ListItemAvatar>
-                <ListItemText primary={playlist.name} />
-                {open[i] ? <ArrowDropDown /> : <ArrowDropUp />}
-              </ListItem>
-              <Collapse in={open[i]} key={playlist.id}>
-                <List>
-                  {playlist.media
-                    ? playlist.media.map((m: Media) => {
-                        return (
-                          <AppMediaListItem
-                            key={m.id}
-                            ratingChange={ratingChange}
-                            media={m}
-                            openInfo={handleOpenInfo}
-                          />
-                        );
-                      })
-                    : null}
-                </List>
-              </Collapse>
-            </List>
-          );
-        })}
-        <Waypoint
-          onEnter={() => {
-            onLoadMore();
-          }}
-        />
-      </>
-    );
   }
 
   return (

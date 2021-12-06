@@ -187,13 +187,25 @@ const AppPlaylist: React.FC = () => {
           <Typography className={classes.heading} variant="h5">
             Library
           </Typography>
-          <ListItem divider button onClick={(e) => setPlaylist("Library")}>
+          <ListItem
+            divider
+            button
+            onClick={(e) => setPlaylist({ name: "Library", type: 2 })}
+          >
             Library
           </ListItem>
-          <ListItem divider button onClick={(e) => setPlaylist("Albums")}>
+          <ListItem
+            divider
+            button
+            onClick={(e) => setPlaylist({ name: "Albums", type: 2 })}
+          >
             Albums
           </ListItem>
-          <ListItem divider button onClick={(e) => setPlaylist("videos")}>
+          <ListItem
+            divider
+            button
+            onClick={(e) => setPlaylist({ name: "videos", type: 2 })}
+          >
             Videos
           </ListItem>
         </div>
@@ -209,7 +221,9 @@ const AppPlaylist: React.FC = () => {
                 key={playlist.id}
                 divider
                 button
-                onClick={(e) => setPlaylist(playlist.name)}
+                onClick={(e) =>
+                  setPlaylist({ name: playlist.name, type: playlist.mediaType })
+                }
               >
                 <ListItemText primary={playlist.name} />
               </ListItem>

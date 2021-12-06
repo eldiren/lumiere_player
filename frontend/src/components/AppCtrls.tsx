@@ -60,7 +60,8 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
 
-  const { currentMedia, setTogglePrevMedia, setToggleNextMedia } = useMediaState();
+  const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
+    useMediaState();
   const {
     playing,
     setPlaying,
@@ -126,7 +127,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <Typography variant="h6">{currentMedia.name}</Typography>
               <div>
                 <Typography>
-                  {new Date(duration).toISOString().substr(11, 8)}
+                  {new Date(duration*1000).toISOString().substr(11, 8)}
                 </Typography>
               </div>
             </div>

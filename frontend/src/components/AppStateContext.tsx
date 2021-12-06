@@ -53,38 +53,32 @@ export function AppStateProvider({ children }: any) {
 
   return (
     <MediaStateContext.Provider
-      value={React.useMemo(
-        () => ({
-          currentMedia,
-          setCurrentMedia,
-          togglePrevMedia,
-          setTogglePrevMedia,
-          toggleNextMedia,
-          setToggleNextMedia,
-        }),
-        [currentMedia, togglePrevMedia, toggleNextMedia]
-      )}
+      value={{
+        currentMedia,
+        setCurrentMedia,
+        togglePrevMedia,
+        setTogglePrevMedia,
+        toggleNextMedia,
+        setToggleNextMedia,
+      }}
     >
       <PlayerStateContext.Provider
-        value={React.useMemo(
-          () => ({
-            playing,
-            setPlaying,
-            vol,
-            setVol,
-            currentTime,
-            setCurrentTime,
-            currentPos,
-            setCurrentPos,
-            toggleFullscreen,
-            setToggleFullscreen,
-            duration,
-            setDuration,
-            togglePlayPostion,
-            setTogglePlayPosition,
-          }),
-          [vol, playing, toggleFullscreen, duration, togglePlayPostion]
-        )}
+        value={{
+          playing,
+          setPlaying,
+          vol,
+          setVol,
+          currentTime,
+          setCurrentTime,
+          currentPos,
+          setCurrentPos,
+          toggleFullscreen,
+          setToggleFullscreen,
+          duration,
+          setDuration,
+          togglePlayPostion,
+          setTogglePlayPosition,
+        }}
       >
         {children}
       </PlayerStateContext.Provider>

@@ -19,11 +19,11 @@ module.exports = {
     async getPlaylistMedia(_, { playlist, limit, offset }) {
       try {
         limit = limit ? limit : 0;
-        if (playlist === "Library") {
+        if (playlist.name === "Library") {
           const plist = await Media.find({}).limit(limit).skip(offset);
 
           return plist;
-        } else if (playlist === "Albums") {
+        } else if (playlist.name === "Albums") {
           const albums = await Media.aggregate([
             {
               $match: {
@@ -56,9 +56,6 @@ module.exports = {
                 root: {
                   $mergeObjects: "$$ROOT",
                 },
-                media: {
-                  $push: "$$ROOT",
-                },
               },
             },
             {
@@ -77,6 +74,8 @@ module.exports = {
             {
               $set: {
                 id: "$_id",
+                name: "$_id",
+                mediaType: 3,
               },
             },
             {
@@ -85,21 +84,16 @@ module.exports = {
             {
               $limit: limit,
             },
-            {
-              $set: {
-                id: "$_id",
-              },
-            },
           ]).option({ allowDiskUse: true });
 
           return albums;
-        } else {
+        } else if (playlist.type === 2) {
           const plist = await Media.aggregate([
             {
               $match: {
                 $and: [
                   {
-                    name: playlist,
+                    name: playlist.name,
                   },
                   {
                     mediaType: 2,
@@ -169,6 +163,36 @@ module.exports = {
               $set: {
                 parents: ["$parents"],
               },
+            },
+          ]);
+
+          return plist;
+        } else if (playlist.type === 3) {
+          const plist = await Media.aggregate([
+            {
+              $match: {
+                metadata: {
+                  $elemMatch: {
+                    $and: [
+                      {
+                        name: "album",
+                        value: playlist.name,
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              $set: {
+                id: "$_id",
+              },
+            },
+            {
+              $skip: offset,
+            },
+            {
+              $limit: limit,
             },
           ]);
 

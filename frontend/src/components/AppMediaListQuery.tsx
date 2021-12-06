@@ -2,7 +2,7 @@ import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
 import { useQuery } from "@apollo/client";
 
-import { Box, List, CircularProgress } from "@material-ui/core";
+import { Box, List, CircularProgress, Typography } from "@material-ui/core";
 import AppMediaList from "./AppMediaList";
 import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
@@ -45,7 +45,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <>
-      <h3>Media</h3>
+      <Typography variant="h5">{playlist.name}</Typography>
       <Box style={style} flexDirection="column">
         <List>
           {loading ? <CircularProgress /> : null}

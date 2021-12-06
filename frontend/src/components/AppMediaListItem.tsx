@@ -14,6 +14,7 @@ import { Rating } from "@material-ui/lab";
 import { Help, Info } from "@material-ui/icons";
 import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 const useStyles = makeStyles({
   listprimary: { width: "80%" },
@@ -35,6 +36,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
 }) => {
   const classes = useStyles();
   const { setCurrentMedia } = useMediaState();
+  const { setPlaylist } = usePlaylistState();
 
   return (
     <ListItem
@@ -43,7 +45,16 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       divider
       button
       onClick={() => {
-        setCurrentMedia(media);
+        switch (media.mediaType) {
+          case 0:
+          case 1:
+            setCurrentMedia(media);
+            break;
+          case 2:
+          case 3:
+            setPlaylist({ name: media.name, type: media.mediaType });
+            break;
+        }
       }}
     >
       <ListItemAvatar>

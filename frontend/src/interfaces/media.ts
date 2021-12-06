@@ -14,7 +14,6 @@ export interface Media {
     name: string;
     value: any;
   }[];
-  media?: Media[];
   [key: string]: any;
 }
 
