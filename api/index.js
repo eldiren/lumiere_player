@@ -1,5 +1,4 @@
 const { ApolloServer } = require("apollo-server-lambda");
-const gql = require("graphql-tag");
 const mongoose = require("mongoose");
 
 const typeDefs = require("./graphql/typedefs");
@@ -10,7 +9,7 @@ require("dotenv").config();
 const server = new ApolloServer({
   typeDefs,
   resolvers,
-  context: ({ req }) => ({ req }),
+  context: ({ event }) => ({ req: {headers: event.headers} }),
 });
 
 mongoose.connect(process.env.MONGODB, { useNewUrlParser: true }).then(() => {
