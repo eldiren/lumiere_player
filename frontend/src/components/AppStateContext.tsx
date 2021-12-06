@@ -1,0 +1,93 @@
+import React, { useContext } from "react";
+import { emptyMedia, Media } from "../interfaces/media";
+
+const PlayerStateContext = React.createContext({
+  playing: false,
+  setPlaying: (p: boolean) => {},
+  vol: 0,
+  setVol: (v: number) => {},
+  currentTime: 0,
+  setCurrentTime: (c: number) => {},
+  currentPos: 0,
+  setCurrentPos: (c: number) => {},
+  toggleFullscreen: false,
+  setToggleFullscreen: (f: boolean) => {},
+  duration: 0,
+  setDuration: (d: number) => {},
+  togglePlayPostion: false,
+  setTogglePlayPosition: (t: boolean) => {},
+});
+const MediaStateContext = React.createContext({
+  currentMedia: emptyMedia,
+  setCurrentMedia: (m: Media) => {},
+  togglePrevMedia: false,
+  setTogglePrevMedia: (t: boolean) => {},
+  toggleNextMedia: false,
+  setToggleNextMedia: (t: boolean) => {},
+});
+
+export function usePlayerState() {
+  return useContext(PlayerStateContext);
+}
+
+export function useMediaState() {
+  return useContext(MediaStateContext);
+}
+
+export function AppStateProvider({ children }: any) {
+  const [currentMedia, setCurrentMedia] = React.useState(emptyMedia);
+  const [togglePrevMedia, setTogglePrevMedia] = React.useState(false);
+  const [toggleNextMedia, setToggleNextMedia] = React.useState(false);
+  const [togglePlayPostion, setTogglePlayPosition] = React.useState(false);
+  const [playing, setPlaying] = React.useState(false);
+  const [vol, setVol] = React.useState(0.3);
+  const [currentTime, setCurrentTime] = React.useState(0);
+  const [currentPos, setCurrentPos] = React.useState(0);
+  const [toggleFullscreen, setToggleFullscreen] = React.useState(false);
+  const [duration, setDuration] = React.useState(0);
+
+  React.useEffect(() => {
+    setTogglePrevMedia(false);
+    setToggleNextMedia(false);
+  }, [currentMedia]);
+
+  return (
+    <MediaStateContext.Provider
+      value={React.useMemo(
+        () => ({
+          currentMedia,
+          setCurrentMedia,
+          togglePrevMedia,
+          setTogglePrevMedia,
+          toggleNextMedia,
+          setToggleNextMedia,
+        }),
+        [currentMedia, togglePrevMedia, toggleNextMedia]
+      )}
+    >
+      <PlayerStateContext.Provider
+        value={React.useMemo(
+          () => ({
+            playing,
+            setPlaying,
+            vol,
+            setVol,
+            currentTime,
+            setCurrentTime,
+            currentPos,
+            setCurrentPos,
+            toggleFullscreen,
+            setToggleFullscreen,
+            duration,
+            setDuration,
+            togglePlayPostion,
+            setTogglePlayPosition,
+          }),
+          [vol, playing, toggleFullscreen, duration, togglePlayPostion]
+        )}
+      >
+        {children}
+      </PlayerStateContext.Provider>
+    </MediaStateContext.Provider>
+  );
+}

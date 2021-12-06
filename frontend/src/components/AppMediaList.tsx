@@ -23,18 +23,15 @@ import { emptyMedia, Media } from "../interfaces/media";
 
 interface ContainerProps {
   media: Media[];
-  playlist: string;
   albums?: boolean;
-  mediaChange: (item: Media) => void;
   onLoadMore: any;
+  playlist: string;
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({
   media,
-  playlist,
-  mediaChange,
   onLoadMore,
-  albums = false,
+  playlist
 }) => {
   const [open, setOpen] = React.useState<{ [key: number]: any }>({});
   const [openInfo, setOpenInfo] = React.useState(false);
@@ -82,7 +79,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
     });
   }
 
-  if (albums) {
+  if (playlist === "Albums") {
     return (
       <>
         <AppMediaEditDialog
@@ -109,7 +106,6 @@ const AppMediaList: React.FC<ContainerProps> = ({
                         return (
                           <AppMediaListItem
                             key={m.id}
-                            mediaChange={mediaChange}
                             ratingChange={ratingChange}
                             media={m}
                             openInfo={handleOpenInfo}
@@ -152,7 +148,6 @@ const AppMediaList: React.FC<ContainerProps> = ({
                           innerRef={provided.innerRef}
                           {...provided.draggableProps}
                           {...provided.dragHandleProps}
-                          mediaChange={mediaChange}
                           ratingChange={ratingChange}
                           media={media}
                           openInfo={handleOpenInfo}

@@ -13,6 +13,7 @@ import {
 import { Rating } from "@material-ui/lab";
 import { Help, Info } from "@material-ui/icons";
 import { Media } from "../interfaces/media";
+import { useMediaState } from "./AppStateContext";
 
 const useStyles = makeStyles({
   listprimary: { width: "80%" },
@@ -21,7 +22,6 @@ const useStyles = makeStyles({
 interface ContainerProps {
   innerRef?: any;
   media: Media;
-  mediaChange: (item: Media) => void;
   openInfo: (item: Media) => void;
   ratingChange: (mediaID: string, rating: number) => void;
 }
@@ -29,12 +29,12 @@ interface ContainerProps {
 const AppMediaListItem: React.FC<ContainerProps> = ({
   innerRef = null,
   media,
-  mediaChange,
   ratingChange,
   openInfo,
   ...props
 }) => {
   const classes = useStyles();
+  const { setCurrentMedia } = useMediaState();
 
   return (
     <ListItem
@@ -43,7 +43,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       divider
       button
       onClick={() => {
-        mediaChange(media);
+        setCurrentMedia(media);
       }}
     >
       <ListItemAvatar>
@@ -54,7 +54,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       <ListItemText
         classes={{ primary: classes.listprimary }}
         primary={media.name}
-        secondary={media.metadata.find(e => e.name === "artist")?.value}
+        secondary={media.metadata.find((e) => e.name === "artist")?.value}
       />
       <ListItemSecondaryAction>
         <IconButton onClick={() => openInfo(media)}>

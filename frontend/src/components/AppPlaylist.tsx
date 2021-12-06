@@ -14,6 +14,7 @@ import {
   makeStyles,
 } from "@material-ui/core";
 import { Media, MediaInput } from "../interfaces/media";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 const useStyles = makeStyles({
   heading: {
@@ -26,11 +27,8 @@ const useStyles = makeStyles({
   },
 });
 
-interface ContainerProps {
-  playlistEvent: any;
-}
-
-const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
+const AppPlaylist: React.FC = () => {
+  const { setPlaylist } = usePlaylistState();
   const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
   const { error, loading, data } = useQuery(getPlaylistsQuery);
   const [addMedia, { loading: addMediaLoading }] = useMutation(
@@ -168,7 +166,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
             : 0,
         });
       });
-      console.log(uMedia)
+
       setUploadFiles(acceptedFiles);
       addMedia({ variables: { media: uMedia } });
     });
@@ -189,13 +187,13 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
           <Typography className={classes.heading} variant="h5">
             Library
           </Typography>
-          <ListItem divider button onClick={(e) => playlistEvent("Library")}>
+          <ListItem divider button onClick={(e) => setPlaylist("Library")}>
             Library
           </ListItem>
-          <ListItem divider button onClick={(e) => playlistEvent("Albums")}>
+          <ListItem divider button onClick={(e) => setPlaylist("Albums")}>
             Albums
           </ListItem>
-          <ListItem divider button onClick={(e) => playlistEvent("videos")}>
+          <ListItem divider button onClick={(e) => setPlaylist("videos")}>
             Videos
           </ListItem>
         </div>
@@ -211,7 +209,7 @@ const AppPlaylist: React.FC<ContainerProps> = ({ playlistEvent }) => {
                 key={playlist.id}
                 divider
                 button
-                onClick={(e) => playlistEvent(playlist.name)}
+                onClick={(e) => setPlaylist(playlist.name)}
               >
                 <ListItemText primary={playlist.name} />
               </ListItem>

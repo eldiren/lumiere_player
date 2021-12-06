@@ -4,52 +4,11 @@ import App from "./App";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import reportWebVitals from "./reportWebVitals";
 
-import {
-  ApolloClient,
-  InMemoryCache,
-  ApolloProvider,
-  HttpLink,
-  from,
-} from "@apollo/client";
-import { onError } from "@apollo/client/link/error";
-
 import { ThemeProvider, createTheme } from "@material-ui/core";
 import { grey, orange } from "@material-ui/core/colors";
-import { Media } from "./interfaces/media";
-
-const errorLink = onError(({ graphQLErrors, networkError }) => {
-  if (graphQLErrors) {
-    graphQLErrors.map(({ message, locations, path }) => {
-      console.log(`Graphql error ${message}`);
-    });
-  }
-});
-
-const link = from([errorLink, new HttpLink({ uri: process.env.REACT_APP_API_URL })]);
-
-const client = new ApolloClient({
-  cache: new InMemoryCache({
-    typePolicies: {
-      Query: {
-        fields: {
-          getMedia: {
-            keyArgs: false,
-            merge(existing = [], incoming: Media[]) {
-              return [...existing, ...incoming];
-            },
-          },
-          getPlaylistMedia: {
-            keyArgs: ["playlist"],
-            merge(existing = [], incoming: Media[]) {
-              return [...existing, ...incoming];
-            },
-          },
-        },
-      },
-    },
-  }),
-  link: link,
-});
+import { AppStateProvider } from "./components/AppStateContext";
+import { AppPlaylistProvider } from "./components/AppPlaylistContext";
+import { UserStateProvider } from "./components/UserStateContext";
 
 const theme = createTheme({
   palette: {
@@ -61,11 +20,15 @@ const theme = createTheme({
 
 ReactDOM.render(
   <React.StrictMode>
-    <ApolloProvider client={client}>
-      <ThemeProvider theme={theme}>
-        <App />
-      </ThemeProvider>
-    </ApolloProvider>
+    <ThemeProvider theme={theme}>
+      <UserStateProvider>
+        <AppPlaylistProvider>
+          <AppStateProvider>
+            <App />
+          </AppStateProvider>
+        </AppPlaylistProvider>
+      </UserStateProvider>
+    </ThemeProvider>
   </React.StrictMode>,
   document.getElementById("root")
 );

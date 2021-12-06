@@ -5,49 +5,43 @@ import { useQuery } from "@apollo/client";
 import { Box, List, CircularProgress } from "@material-ui/core";
 import AppMediaList from "./AppMediaList";
 import { Media } from "../interfaces/media";
+import { useMediaState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 interface ContainerProps {
-  playlist: string;
-  currentMedia: Media;
-  mediaChange: (item: Media) => void;
-  prevEvent: boolean;
-  nextEvent: boolean;
   style?: any;
 }
 
-const AppMediaListQuery: React.FC<ContainerProps> = ({
-  playlist,
-  mediaChange,
-  currentMedia,
-  prevEvent,
-  nextEvent,
-  style,
-}) => {
+const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
+  const { playlist } = usePlaylistState();
+  const { setCurrentMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
+    useMediaState();
+
   const { error, loading, data, fetchMore } = useQuery(getPlaylistMediaQuery, {
     variables: { playlist, limit: 10, offset: 0 },
   });
 
   React.useEffect(() => {
-    if (prevEvent) {
+    if (togglePrevMedia) {
       const mIdx = data.getPlaylistMedia.findIndex(
         (e: Media) => e.id === currentMedia.id
       );
       if (mIdx > 0) {
         const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-        if (prevMedia) mediaChange(prevMedia);
+        if (prevMedia) setCurrentMedia(prevMedia);
       }
     }
 
-    if (nextEvent) {
+    if (toggleNextMedia) {
       const mIdx = data.getPlaylistMedia.findIndex(
         (e: Media) => e.id === currentMedia.id
       );
       if (mIdx < data.getPlaylistMedia.length) {
         const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-        if (nextMedia) mediaChange(nextMedia);
+        if (nextMedia) setCurrentMedia(nextMedia);
       }
     }
-  }, [prevEvent, nextEvent]);
+  }, [togglePrevMedia, toggleNextMedia]);
 
   return (
     <>
@@ -57,10 +51,8 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({
           {loading ? <CircularProgress /> : null}
           {data ? (
             <AppMediaList
-              albums={playlist === "Albums"}
               playlist={playlist}
               media={data.getPlaylistMedia || []}
-              mediaChange={mediaChange}
               onLoadMore={() =>
                 fetchMore({
                   variables: {
