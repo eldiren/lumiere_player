@@ -30,7 +30,6 @@
     "@types/react-dom": "^16.9.10",
     "@types/react-router": "^5.1.11",
     "@types/react-router-dom": "^5.1.7",
-    "env-cmd": "^10.1.0",
     "graphql": "^15.5.0",
     "jsonwebtoken": "^8.5.1",
     "jwt-decode": "^3.1.2",
@@ -61,9 +60,9 @@
     "workbox-streams": "^5.1.4"
   },
   "scripts": {
-    "start": "env-cmd -e dev react-scripts start",
-    "start:prod": "env-cmd -e prod react-scripts start",
-    "build": "env-cmd -e prod react-scripts build",
+    "start": "react-scripts start",
+    "start:prod": "NODE_ENV=production react-scripts start",
+    "build": "react-scripts build && npx cap copy",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },
