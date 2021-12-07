@@ -1,58 +1,125 @@
 import React from "react";
+import { Help, Search } from "@material-ui/icons";
+import { getSearchResultsQuery } from "../graphql";
+import { useLazyQuery } from "@apollo/client";
 
-import { makeStyles, TextField, Typography } from "@material-ui/core";
+import {
+  Avatar,
+  CircularProgress,
+  ClickAwayListener,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemText,
+  makeStyles,
+  Popper,
+  TextField,
+  Typography,
+} from "@material-ui/core";
+import { Media } from "../interfaces/media";
+import { useMediaState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
 
-import Autocomplete from "@material-ui/lab/Autocomplete";
-import { Search } from "@material-ui/icons";
-
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   mainContainer: {
     display: "grid",
     gridTemplateColumns: "repeat(2, auto)",
     padding: "10px",
     alignItems: "center",
-    backgroundColor: theme.palette.primary.main
+    backgroundColor: theme.palette.primary.main,
   },
   search: {
     display: "flex",
     alignItems: "flex-end",
     justifyContent: "flex-end",
-  }
-}))
-
-interface ContainerProps {}
+  },
+}));
 
 const Nav: React.FC = () => {
   const classes = useStyles();
-  const [searchResults, setSearchResults] = React.useState([]);
+  const { setCurrentMedia } = useMediaState();
+  const { setPlaylist } = usePlaylistState();
+  const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
+  const open = Boolean(anchorEl);
 
-  function searchMedia(event: any, value: any) {
-    console.log(event.target.value);
+  function handleClose() {
+    setAnchorEl(null);
   }
 
-  function changeMedia(event: any, value: any) {
-    console.log("change");
-    console.log(event.target.value);
+  const [getSearchResults, { loading, data }] = useLazyQuery(
+    getSearchResultsQuery
+  );
+
+  function searchMedia(e: any) {
+    const { value } = e.target;
+
+    if (!anchorEl) setAnchorEl(e.currentTarget);
+
+    getSearchResults({
+      variables: { query: value, limit: 10 },
+    });
   }
 
   return (
-      <nav className={classes.mainContainer}>
-          <Typography>Lumiere Player</Typography>
-          <div className={classes.search}
+    <nav className={classes.mainContainer}>
+      <Typography>Lumiere Player</Typography>
+
+      <div className={classes.search}>
+        <div>
+          <Search />
+        </div>
+        <TextField onChange={searchMedia} style={{ width: 200 }} />
+      </div>
+      <Popper open={open} anchorEl={anchorEl} placement="bottom-start">
+        <ClickAwayListener onClickAway={handleClose}>
+          <div
+            style={{
+              backgroundColor: "#333",
+              height: "30vh",
+              overflowY: "scroll",
+            }}
           >
-            <div>
-              <Search />
-            </div>
-            <Autocomplete
-              onChange={changeMedia}
-              onInputChange={searchMedia}
-              options={searchResults}
-              style={{ width: 200 }}
-              renderInput={(params) => (
-                <TextField {...params} label="Search library" />
-              )}
-            />
+            <List>
+              {loading ? <CircularProgress /> : null}
+              {data
+                ? data.search.map((res: Media) => {
+                    return (
+                      <ListItem
+                        divider
+                        button 
+                        onClick={() => {
+                          switch (res.mediaType) {
+                            case 0:
+                            case 1:
+                              setCurrentMedia(res);
+                              break;
+                            case 2:
+                            case 3:
+                              setPlaylist({ name: res.name, type: res.mediaType });
+                              break;
+                          }
+                        }}
+                      >
+                        <ListItemAvatar>
+                          <Avatar variant="square">
+                            <Help />
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={res.name}
+                          secondary={
+                            res.metadata.find((e: any) => e.name === "artist")
+                              ?.value
+                          }
+                        />
+                      </ListItem>
+                    );
+                  })
+                : null}
+            </List>
           </div>
+        </ClickAwayListener>
+      </Popper>
     </nav>
   );
 };

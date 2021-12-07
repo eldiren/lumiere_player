@@ -1,7 +1,16 @@
 const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
+const { Client } = require("@elastic/elasticsearch");
 
 require("dotenv").config();
+
+const client = new Client({
+  node: process.env.ELASTIC_URL,
+  auth: {
+    username: "elastic",
+    password: process.env.ELASTIC_PASSWORD,
+  },
+});
 
 module.exports = {
   Query: {
@@ -14,6 +23,27 @@ module.exports = {
       } catch (err) {
         throw new Error(err);
       }
+    },
+    async search(_, { query, limit }) {
+      const { body } = await client.search({
+        index: "lumiereplayer",
+        body: {
+          query: {
+            simple_query_string: {
+              query: query,
+              fields: [],
+            },
+          },
+        },
+      });
+
+      res = body.hits.hits.map((hit) => {
+        return hit._id;
+      });
+
+      const media = await Media.find({ _id: { $in: res } });
+
+      return media;
     },
   },
   Mutation: {
@@ -37,8 +67,9 @@ module.exports = {
         // Create signed urls for uploads on client side
         element.uploadUrl = s3bucket.getSignedUrl("putObject", {
           Bucket: "media",
-          Key: element.metadata.find(e => e.name === "location").value,
-          ContentType: element.metadata.find(e => e.name === "mediatype").value,
+          Key: element.metadata.find((e) => e.name === "location").value,
+          ContentType: element.metadata.find((e) => e.name === "mediatype")
+            .value,
           Expires: 180,
         });
 
@@ -86,7 +117,11 @@ module.exports = {
       if (!media) {
         await Media.findByIdAndUpdate(
           mediaID,
-          { $push: { metadata: { name: "playDate", value: new Date().toISOString() } } },
+          {
+            $push: {
+              metadata: { name: "playDate", value: new Date().toISOString() },
+            },
+          },
           { new: true }
         );
       }

@@ -1,7 +1,5 @@
 const { model, Schema } = require("mongoose");
 
-require("dotenv").config();
-
 const mediaSchema = new Schema({
   mediaType: Number,
   parents: [{

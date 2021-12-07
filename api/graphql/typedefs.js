@@ -76,10 +76,6 @@ module.exports = gql`
     uploadUrl: String
     tags: [String]!
   }
-  type SearchResult {
-    id: ID!
-    name: String!
-  }
   input PlaylistInput {
     name: String!
     type: Int!
@@ -97,7 +93,7 @@ module.exports = gql`
     getPlaylists(limit: Int, offset: Int): [Media]!
     getPlaylistMedia(playlist: PlaylistInput!, limit: Int!, offset: Int): [Media]!
     getMedia(limit: Int, offset: Int): [Media]!
-    search(query: String!, limit: Int!): [SearchResult]!
+    search(query: String!, limit: Int!): [Media]!
   }
   type Mutation {
     register(registerInput: RegisterInput!): User!
