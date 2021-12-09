@@ -24,67 +24,9 @@ module.exports = {
 
           return plist;
         } else if (playlist.name === "Albums") {
-          const albums = await Media.aggregate([
-            {
-              $match: {
-                metadata: {
-                  $elemMatch: {
-                    name: "album",
-                  },
-                },
-              },
-            },
-            {
-              $addFields: {
-                album: "$metadata",
-                id: "$_id",
-              },
-            },
-            {
-              $unwind: {
-                path: "$album",
-              },
-            },
-            {
-              $match: {
-                "album.name": "album",
-              },
-            },
-            {
-              $group: {
-                _id: "$album.value",
-                root: {
-                  $mergeObjects: "$$ROOT",
-                },
-              },
-            },
-            {
-              $replaceRoot: {
-                newRoot: {
-                  $mergeObjects: ["$root", "$$ROOT"],
-                },
-              },
-            },
-            {
-              $project: {
-                root: 0,
-                album: 0,
-              },
-            },
-            {
-              $set: {
-                id: "$_id",
-                name: "$_id",
-                mediaType: 3,
-              },
-            },
-            {
-              $skip: offset,
-            },
-            {
-              $limit: limit,
-            },
-          ]).option({ allowDiskUse: true });
+          const albums = await Media.find({ mediaType: 3 })
+            .limit(limit)
+            .skip(offset);
 
           return albums;
         } else if (playlist.type === 2) {
@@ -181,6 +123,24 @@ module.exports = {
                     ],
                   },
                 },
+              },
+            },
+            {
+              $addFields: {
+                order: {
+                  $filter: {
+                    input: "$metadata",
+                    as: "m",
+                    cond: {
+                      $eq: ["$$m.name", "mediaNumber"],
+                    },
+                  },
+                },
+              },
+            },
+            {
+              $sort: {
+                "order.value": 1,
               },
             },
             {
