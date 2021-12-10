@@ -47,7 +47,10 @@ const Nav: React.FC = () => {
   }
 
   const [getSearchResults, { loading, data }] = useLazyQuery(
-    getSearchResultsQuery
+    getSearchResultsQuery,
+    {
+      fetchPolicy: "network-only",
+    }
   );
 
   function searchMedia(e: any) {
@@ -86,7 +89,7 @@ const Nav: React.FC = () => {
                     return (
                       <ListItem
                         divider
-                        button 
+                        button
                         onClick={() => {
                           switch (res.mediaType) {
                             case 0:
@@ -95,7 +98,10 @@ const Nav: React.FC = () => {
                               break;
                             case 2:
                             case 3:
-                              setPlaylist({ name: res.name, type: res.mediaType });
+                              setPlaylist({
+                                name: res.name,
+                                type: res.mediaType,
+                              });
                               break;
                           }
                         }}
@@ -107,10 +113,20 @@ const Nav: React.FC = () => {
                         </ListItemAvatar>
                         <ListItemText
                           primary={res.name}
-                          secondary={
-                            res.metadata.find((e: any) => e.name === "artist")
-                              ?.value
-                          }
+                          secondary={(() => {
+                            let artist = res.metadata.find(
+                              (e: any) => e.name === "artist"
+                            )?.value;
+                            artist = artist ? artist + " - " : "";
+                            return `${artist}${
+                              {
+                                0: "Track",
+                                1: "Video",
+                                2: "Collection",
+                                3: "Album",
+                              }[res.mediaType]
+                            }`;
+                          })()}
                         />
                       </ListItem>
                     );
