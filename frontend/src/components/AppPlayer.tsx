@@ -140,11 +140,16 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
-
+    
     if (videoEle) {
       if (videoEle.src) {
         if (!playing) videoEle.pause();
-        else videoEle.play();
+        else {
+          if(currentPos)
+            videoEle.currentTime = currentPos * duration;
+            
+          videoEle.play();
+        }
       } else setPlaying(false);
     }
   }, [playing]);

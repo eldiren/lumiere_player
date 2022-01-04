@@ -14,7 +14,7 @@ import {
   Theme,
 } from "@material-ui/core";
 
-import { MusicNote, PlaylistPlay } from "@material-ui/icons";
+import { MusicNote, PlayArrow, PlaylistPlay } from "@material-ui/icons";
 
 import Nav from "./components/Nav";
 
@@ -47,6 +47,10 @@ const useStyles = makeStyles((theme: Theme) => {
     },
     mobileMedia: {
       display: (props: any) => (props.selectedTab === 0 ? "grid" : "none"),
+      overflow: "hidden",
+    },
+    mobilePlayer: {
+      display: (props: any) => (props.selectedTab === 2 ? "block" : "none"),
       overflow: "hidden",
     },
     webMain: {
@@ -98,7 +102,9 @@ const App: React.FC = () => {
               <div className={classes.mobilePlaylist}>
                 <AppPlaylist />
               </div>
-
+              <div className={classes.mobilePlayer}>
+                <AppPlayer />
+              </div>
               <div className={classes.mobileTabs}>
                 <Tabs
                   centered
@@ -106,8 +112,9 @@ const App: React.FC = () => {
                   value={selectedTab}
                   onChange={(_, newValue: number) => setSelectedTab(newValue)}
                 >
-                  <Tab label="Playing" icon={<MusicNote />} id="playing" />
+                  <Tab label="Media" icon={<MusicNote />} id="playing" />
                   <Tab label="Playlist" icon={<PlaylistPlay />} id="playlist" />
+                  <Tab label="Player" icon={<PlayArrow />} id="play" />
                 </Tabs>
               </div>
             </div>
