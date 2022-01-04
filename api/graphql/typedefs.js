@@ -64,6 +64,10 @@ module.exports = gql`
     name: String!
     value: Anything!
   }
+  type Bookmark {
+    note: String!
+    time: Int!
+  }
   type Media {
     id: ID!
     mediaType: Int!
@@ -75,6 +79,7 @@ module.exports = gql`
     metadata: [Metadata]!
     uploadUrl: String
     tags: [String]!
+    bookmarks: [Bookmark]!
   }
   input PlaylistInput {
     name: String!
@@ -91,7 +96,11 @@ module.exports = gql`
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
     getPlaylists(limit: Int, offset: Int): [Media]!
-    getPlaylistMedia(playlist: PlaylistInput!, limit: Int!, offset: Int): [Media]!
+    getPlaylistMedia(
+      playlist: PlaylistInput!
+      limit: Int!
+      offset: Int
+    ): [Media]!
     getMedia(limit: Int, offset: Int): [Media]!
     search(query: String!, limit: Int!): [Media]!
   }
@@ -107,5 +116,7 @@ module.exports = gql`
     ): [Media]!
     addPlay(mediaID: ID!): Media!
     changeRating(mediaID: ID!, rating: Int!): Media!
+    addBookmark(mediaID: ID!, note: String!, time: Int!): Media!
+    removeBookmark(mediaID: ID!, time: Int!): Media!
   }
 `;

@@ -138,5 +138,23 @@ module.exports = {
 
       throw new Error("Media doesn't exist.");
     },
+    async addBookmark(_, { mediaID, note, time }) {
+      const nMedia = await Media.findByIdAndUpdate(
+        mediaID,
+        { $push: { bookmarks: { note, time } } },
+        { new: true }
+      );
+
+      if (nMedia) return nMedia;
+    },
+    async removeBookmark(_, { mediaID, time }) {
+      const nMedia = await Media.findByIdAndUpdate(
+        mediaID,
+        { $pull: { bookmarks: { time } } },
+        { new: true }
+      );
+
+      if (nMedia) return nMedia;
+    },
   },
 };
