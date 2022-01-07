@@ -1,6 +1,6 @@
 import React from "react";
-
-import { makeStyles, useTheme, useMediaQuery, colors } from "@material-ui/core";
+import { makeStyles } from "@mui/styles";
+import { useTheme, useMediaQuery, colors } from "@mui/material";
 
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
@@ -140,14 +140,13 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
-    
+
     if (videoEle) {
       if (videoEle.src) {
         if (!playing) videoEle.pause();
         else {
-          if(currentPos)
-            videoEle.currentTime = currentPos * duration;
-            
+          if (currentPos) videoEle.currentTime = currentPos * duration;
+
           videoEle.play();
         }
       } else setPlaying(false);

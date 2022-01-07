@@ -2,7 +2,7 @@ import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
 import { useQuery } from "@apollo/client";
 
-import { Box, List, CircularProgress, Typography } from "@material-ui/core";
+import { Box, List, CircularProgress, Typography } from "@mui/material";
 import AppMediaList from "./AppMediaList";
 import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";

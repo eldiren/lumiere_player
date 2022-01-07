@@ -1,21 +1,22 @@
 import React from "react";
-import { Help, Search } from "@material-ui/icons";
+import { Help, Search } from "@mui/icons-material";
 import { getSearchResultsQuery } from "../graphql";
 import { useLazyQuery } from "@apollo/client";
+import { makeStyles } from "@mui/styles";
 
 import {
   Avatar,
   CircularProgress,
   ClickAwayListener,
   List,
-  ListItem,
+  ListItemButton,
   ListItemAvatar,
   ListItemText,
-  makeStyles,
   Popper,
   TextField,
   Typography,
-} from "@material-ui/core";
+} from "@mui/material";
+
 import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
@@ -87,9 +88,9 @@ const Nav: React.FC = () => {
               {data
                 ? data.search.map((res: Media) => {
                     return (
-                      <ListItem
+                      <ListItemButton
+                        key={res.id}
                         divider
-                        button
                         onClick={() => {
                           switch (res.mediaType) {
                             case 0:
@@ -128,7 +129,7 @@ const Nav: React.FC = () => {
                             }`;
                           })()}
                         />
-                      </ListItem>
+                      </ListItemButton>
                     );
                   })
                 : null}

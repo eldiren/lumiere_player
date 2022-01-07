@@ -6,17 +6,10 @@ import {
   Draggable,
   DropResult,
 } from "react-beautiful-dnd";
-import {
-  Avatar,
-  Collapse,
-  List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
-} from "@material-ui/core";
+
+import { List } from "@mui/material";
 import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
-import { ArrowDropDown, ArrowDropUp, Help } from "@material-ui/icons";
 import AppMediaListItem from "./AppMediaListItem";
 import AppMediaEditDialog from "./AppMediaEditDialog";
 import { emptyMedia, Media } from "../interfaces/media";
@@ -25,13 +18,13 @@ interface ContainerProps {
   media: Media[];
   albums?: boolean;
   onLoadMore: any;
-  playlist: {name: string, type: number};
+  playlist: { name: string; type: number };
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({
   media,
   onLoadMore,
-  playlist
+  playlist,
 }) => {
   const [open, setOpen] = React.useState<{ [key: number]: any }>({});
   const [openInfo, setOpenInfo] = React.useState(false);
@@ -89,7 +82,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
               media={infoMedia}
               close={handleClose}
             />
-            <List innerRef={provided.innerRef} {...provided.droppableProps}>
+            <List ref={provided.innerRef} {...provided.droppableProps}>
               {[...media]
                 .sort((a, b) => a.order - b.order)
                 .map((media, i) => {

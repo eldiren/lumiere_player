@@ -1,17 +1,17 @@
 import React from "react";
+import { makeStyles } from "@mui/styles";
 
 import {
   Avatar,
   IconButton,
-  ListItem,
+  ListItemButton,
   ListItemAvatar,
   ListItemSecondaryAction,
   ListItemText,
-  makeStyles,
-} from "@material-ui/core";
+  Rating
+} from "@mui/material";
 
-import { Rating } from "@material-ui/lab";
-import { Help, Info } from "@material-ui/icons";
+import { ArrowDownward, Help, Info } from "@mui/icons-material";
 import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
@@ -39,11 +39,10 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   const { setPlaylist } = usePlaylistState();
 
   return (
-    <ListItem
-      innerRef={innerRef}
+    <ListItemButton
+      ref={innerRef}
       {...props}
       divider
-      button
       onClick={() => {
         switch (media.mediaType) {
           case 0:
@@ -80,7 +79,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
           }}
         />
       </ListItemSecondaryAction>
-    </ListItem>
+    </ListItemButton>
   );
 };
 

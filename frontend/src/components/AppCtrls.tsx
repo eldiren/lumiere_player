@@ -1,14 +1,14 @@
 import React from "react";
+import { makeStyles } from "@mui/styles";
 
 import {
   Slider,
   Button,
-  makeStyles,
   useTheme,
   useMediaQuery,
   colors,
   Typography,
-} from "@material-ui/core";
+} from "@mui/material";
 
 import {
   Fullscreen,
@@ -16,7 +16,7 @@ import {
   PlayCircleFilled,
   SkipNext,
   SkipPrevious,
-} from "@material-ui/icons";
+} from "@mui/icons-material";
 import { useMediaState, usePlayerState } from "./AppStateContext";
 
 const useStyles = makeStyles({
@@ -127,7 +127,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <Typography variant="h6">{currentMedia.name}</Typography>
               <div>
                 <Typography>
-                  {new Date(duration*1000).toISOString().substr(11, 8)}
+                  {new Date(duration * 1000).toISOString().substr(11, 8)}
                 </Typography>
               </div>
             </div>
@@ -149,21 +149,21 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <Button
                 startIcon={<SkipPrevious />}
                 onClick={() => setTogglePrevMedia(true)}
-              ></Button>
+              />
               <Button
                 startIcon={playing ? <Pause /> : <PlayCircleFilled />}
                 onClick={() => {
                   setPlaying(!playing);
                 }}
-              ></Button>
+              />
               <Button
                 startIcon={<SkipNext />}
                 onClick={() => setToggleNextMedia(true)}
-              ></Button>
+              />
               <Button
                 startIcon={<Fullscreen />}
                 onClick={() => setToggleFullscreen(true)}
-              ></Button>
+              />
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import AppPlayer from "./components/AppPlayer";
 import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
 import AppCtrls from "./components/AppCtrls";
+import { makeStyles } from "@mui/styles";
 
 import {
   Paper,
@@ -10,11 +11,10 @@ import {
   useMediaQuery,
   Tabs,
   Tab,
-  makeStyles,
   Theme,
-} from "@material-ui/core";
+} from "@mui/material";
 
-import { MusicNote, PlayArrow, PlaylistPlay } from "@material-ui/icons";
+import { MusicNote, PlayArrow, PlaylistPlay } from "@mui/icons-material";
 
 import Nav from "./components/Nav";
 

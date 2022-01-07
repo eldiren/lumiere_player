@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogTitle,
   TextField,
-} from "@material-ui/core";
+} from "@mui/material";
 import { emptyMedia, Media } from "../interfaces/media";
 
 interface ContainerProps {

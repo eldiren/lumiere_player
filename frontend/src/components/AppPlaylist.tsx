@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@apollo/client";
 import React from "react";
 import { useDropzone } from "react-dropzone";
 import * as mmb from "music-metadata-browser";
+import { makeStyles } from "@mui/styles";
 
 import {
   Box,
@@ -11,8 +12,7 @@ import {
   CircularProgress,
   ListItemText,
   Typography,
-  makeStyles,
-} from "@material-ui/core";
+} from "@mui/material";
 import { Media, MediaInput } from "../interfaces/media";
 import { usePlaylistState } from "./AppPlaylistContext";
 

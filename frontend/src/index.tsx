@@ -4,17 +4,28 @@ import App from "./App";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import reportWebVitals from "./reportWebVitals";
 
-import { ThemeProvider, createTheme } from "@material-ui/core";
-import { grey, orange } from "@material-ui/core/colors";
+import { Theme, ThemeProvider, createTheme } from "@mui/material/styles";
+import { grey, orange } from "@mui/material/colors";
 import { AppStateProvider } from "./components/AppStateContext";
 import { AppPlaylistProvider } from "./components/AppPlaylistContext";
 import { UserStateProvider } from "./components/UserStateContext";
 
+declare module "@mui/styles/defaultTheme" {
+  interface DefaultTheme extends Theme {}
+}
+
 const theme = createTheme({
   palette: {
-    type: "dark",
+    mode: "dark",
     primary: grey,
     secondary: orange,
+  },
+  components: {
+    MuiTextField: {
+      defaultProps: {
+        variant: 'standard',
+      },
+    },
   },
 });
 
