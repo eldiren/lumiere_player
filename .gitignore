@@ -68,6 +68,7 @@ Thumbs.db
 *.env*
 .editorconfig
 .browserslistrc
+frontend/src/config.js
 
 # testing
 /coverage
@@ -76,14 +77,10 @@ Thumbs.db
 */build
 .serverless
 .webpack
+
 # Optional eslint cache
 .eslintcache
 
 # Others
 notes.txt
 export.json
-
-
-
-
-

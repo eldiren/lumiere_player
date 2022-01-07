@@ -6,6 +6,7 @@ import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
+import config from "../config";
 
 const useStyles = makeStyles({
   videoElement: (props: any) => {
@@ -121,7 +122,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
     if (videoEle) {
-      let mediaRootLoc = process.env.REACT_APP_MEDIA_URL;
+      let mediaRootLoc = config.REACT_APP_MEDIA_URL;
       const mediaUri =
         mediaRootLoc +
         "media" +
