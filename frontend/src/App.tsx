@@ -56,7 +56,7 @@ const useStyles = makeStyles((theme: Theme) => {
     webMain: {
       display: "grid",
       height: "100%",
-      gridTemplateColumns: "1fr 3fr",
+      gridTemplateColumns: "30% 1fr",
     },
     lsection: {
       display: "grid",
@@ -79,7 +79,7 @@ const App: React.FC = () => {
   const [selectedTab, setSelectedTab] = React.useState(0);
 
   const theme = useTheme();
-  const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
+  const xsDown = useMediaQuery(theme.breakpoints.down("sm"));
   const classes = useStyles({ xsDown, selectedTab });
 
   return (

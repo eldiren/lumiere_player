@@ -45,10 +45,17 @@ const useStyles = makeStyles({
   },
   vol: {
     display: "flex",
+    minWidth: "65px",
     padding: "20px",
     justifyContent: "center",
     alignItems: "center",
     gridArea: "vol",
+  },
+  title: {
+    width: "30vw",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textAlign: "center"
   },
 });
 
@@ -124,7 +131,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <div>
                 {new Date(1000 * currentTime).toISOString().substr(11, 8)}
               </div>
-              <Typography variant="h6">{currentMedia.name}</Typography>
+              <Typography className={classes.title} variant="h6">{currentMedia.name}</Typography>
               <div>
                 <Typography>
                   {new Date(duration * 1000).toISOString().substr(11, 8)}

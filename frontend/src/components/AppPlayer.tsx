@@ -75,10 +75,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [isFullscreen] = useFullScreen(videoRoot);
 
-  const theme = useTheme();
-  const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
-
-  const classes = useStyles({ isFullscreen, currentMedia, xsDown });
+  const classes = useStyles({ isFullscreen, currentMedia });
 
   const keyCheck = React.useCallback((e) => {
     const videoEle = videoPlayer.current;
