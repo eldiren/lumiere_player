@@ -12,7 +12,8 @@
     "electron:build-mac": "npm run build && electron-builder build --mac"
   },
   "dependencies": {
-    "@capacitor-community/electron": "^3.0.1"
+    "@capacitor-community/electron": "^3.0.1",
+    "mime-types": "^2.1.34"
   },
   "devDependencies": {
     "electron": "~10.3.1",

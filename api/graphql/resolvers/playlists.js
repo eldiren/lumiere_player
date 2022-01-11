@@ -1,4 +1,5 @@
 const Media = require("../../models/Media");
+const mediautils = require("../../util/media");
 
 require("dotenv").config();
 
@@ -22,7 +23,7 @@ module.exports = {
         if (playlist.name === "Library") {
           const plist = await Media.find({}).limit(limit).skip(offset);
 
-          return plist;
+          return mediautils.addLocation(plist);
         } else if (playlist.name === "Albums") {
           const albums = await Media.find({ mediaType: 3 })
             .limit(limit)
@@ -108,7 +109,7 @@ module.exports = {
             },
           ]);
 
-          return plist;
+          return mediautils.addLocation(plist);
         } else if (playlist.type === 3) {
           const plist = await Media.aggregate([
             {
@@ -156,7 +157,7 @@ module.exports = {
             },
           ]);
 
-          return plist;
+          return mediautils.addLocation(plist);
         }
       } catch (err) {
         throw new Error(err);

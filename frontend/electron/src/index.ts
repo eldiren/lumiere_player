@@ -1,3 +1,6 @@
+import * as fs from "fs";
+import * as mime from "mime-types"
+
 import {
   app,
   BrowserWindow,
@@ -5,6 +8,8 @@ import {
   MenuItem,
   nativeImage,
   Tray,
+  dialog,
+  protocol,
 } from "electron";
 import { join } from "path";
 import electronIsDev from "electron-is-dev";
@@ -27,7 +32,27 @@ const AppMenuBarMenuTemplate = [
   {
     label: isMac ? "Lumiere Player" : "File",
     submenu: [
-      { label: "Open" },
+      {
+        label: "Open",
+        click: () => {
+          const focusedWindow = BrowserWindow.getFocusedWindow();
+
+          dialog
+            .showOpenDialog({ properties: ["openFile"] })
+            .then((res) => {
+              if (!res.canceled) {
+                const fType = mime.lookup(res.filePaths[0]);
+                fs.readFile(res.filePaths[0], (err, data) => {
+                  focusedWindow.webContents.send("open-file", {
+                    name: "lofile://" + res.filePaths[0],
+                    data: data.toString("base64"),
+                    contentType: fType,
+                  });
+                });
+              }
+            });
+        },
+      },
       { type: "separator" },
       { label: "Open Recent..."},
       { type: "separator" },
@@ -216,3 +241,17 @@ app.on("activate", async function () {
 });
 
 // Place all ipc or other electron api calls and custom functionality under this line
+
+app.on('ready', async () => {
+  const protocolName = "lofile"
+
+  protocol.registerFileProtocol(protocolName, (request, callback) => {
+    const url = request.url.replace(`${protocolName}://`, "")
+    try {
+      return callback(decodeURIComponent(url))
+    }
+    catch (error) {
+      console.error(error)
+    }
+  })
+});

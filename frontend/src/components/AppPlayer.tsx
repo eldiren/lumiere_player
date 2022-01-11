@@ -122,11 +122,9 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
     if (videoEle) {
-      let mediaRootLoc = config.REACT_APP_MEDIA_URL;
-      const mediaUri =
-        mediaRootLoc +
-        "media" +
-        currentMedia.metadata.find((e: any) => e.name === "location")?.value;
+      const mediaUri = currentMedia.metadata.find(
+        (e: any) => e.name === "location"
+      )?.value;
 
       if (videoEle.src !== mediaUri) {
         setCurrentPos(0);

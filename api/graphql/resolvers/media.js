@@ -1,6 +1,7 @@
 const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
+const mediautils = require("../../util/media");
 
 require("dotenv").config();
 
@@ -19,7 +20,7 @@ module.exports = {
         limit = limit ? limit : 0;
         const media = await Media.find().limit(limit).skip(offset);
 
-        return media;
+        return mediautils.addLocation(media);
       } catch (err) {
         throw new Error(err);
       }
@@ -43,7 +44,7 @@ module.exports = {
 
       const media = await Media.find({ _id: { $in: res } });
 
-      return media;
+      return mediautils.addLocation(media);
     },
   },
   Mutation: {
