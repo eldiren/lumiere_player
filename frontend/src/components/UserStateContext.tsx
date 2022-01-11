@@ -67,14 +67,17 @@ export function UserStateProvider({ children }: any) {
   const client = new ApolloClient({
     cache: new InMemoryCache({
       typePolicies: {
-        Query: {
+        Media: {
           fields: {
-            getMedia: {
-              keyArgs: false,
-              merge(existing = [], incoming: Media[]) {
-                return [...existing, ...incoming];
+            bookmarks: {
+              merge(_existing = [], incoming) {
+                return incoming;
               },
             },
+          },
+        },
+        Query: {
+          fields: {
             getPlaylistMedia: {
               keyArgs: ["playlist"],
               merge(existing = [], incoming: Media[]) {

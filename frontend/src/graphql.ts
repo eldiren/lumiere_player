@@ -70,6 +70,28 @@ export const followUserMutation = gql`
   }
 `;
 
+export const getMediaQuery = gql`
+  query getMedia($mediaID: ID!) {
+    getMedia(mediaID: $mediaID) {
+      id
+      name
+      mediaType
+      parents {
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+      bookmarks {
+        time
+        note
+      }
+    }
+  }
+`;
+
 export const getPlaylistMediaQuery = gql`
   query getPlaylistMedia(
     $playlist: PlaylistInput!
@@ -87,6 +109,10 @@ export const getPlaylistMediaQuery = gql`
       metadata {
         name
         value
+      }
+      bookmarks {
+        time
+        note
       }
     }
   }
@@ -106,7 +132,6 @@ export const addPlayMutation = gql`
   mutation addPlay($mediaID: ID!) {
     addPlay(mediaID: $mediaID) {
       id
-      name
       metadata {
         name
         value
@@ -168,6 +193,34 @@ export const getSearchResultsQuery = gql`
       metadata {
         name
         value
+      }
+      bookmarks {
+        time
+        note
+      }
+    }
+  }
+`;
+
+export const addBookmarkMutation = gql`
+  mutation addBookmark($mediaID: ID!, $note: String!, $time: Float!) {
+    addBookmark(mediaID: $mediaID, note: $note, time: $time) {
+      id
+      bookmarks {
+        time
+        note
+      }
+    }
+  }
+`;
+
+export const removeBookmarkMutation = gql`
+  mutation removeBookmark($mediaID: ID!, $time: Float!) {
+    removeBookmark(mediaID: $mediaID, time: $time) {
+      id
+      bookmarks {
+        time
+        note
       }
     }
   }

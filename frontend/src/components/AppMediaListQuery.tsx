@@ -14,7 +14,7 @@ interface ContainerProps {
 
 const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
   const { playlist } = usePlaylistState();
-  const { setCurrentMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
+  const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
     useMediaState();
 
   const { error, loading, data, fetchMore } = useQuery(getPlaylistMediaQuery, {
@@ -28,7 +28,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
       );
       if (mIdx > 0) {
         const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-        if (prevMedia) setCurrentMedia(prevMedia);
+        if (prevMedia) getMedia(prevMedia.id);
       }
     }
 
@@ -38,7 +38,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
       );
       if (mIdx < data.getPlaylistMedia.length) {
         const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-        if (nextMedia) setCurrentMedia(nextMedia);
+        if (nextMedia) getMedia(nextMedia.id);
       }
     }
   }, [togglePrevMedia, toggleNextMedia]);

@@ -1,6 +1,8 @@
 import React, { useContext } from "react";
 import { emptyMedia, Media } from "../interfaces/media";
 import * as mmb from "music-metadata-browser";
+import { getMediaQuery } from "../graphql";
+import { useLazyQuery, useQuery } from "@apollo/client";
 
 const PlayerStateContext = React.createContext({
   playing: false,
@@ -25,6 +27,7 @@ const MediaStateContext = React.createContext({
   setTogglePrevMedia: (t: boolean) => {},
   toggleNextMedia: false,
   setToggleNextMedia: (t: boolean) => {},
+  getMedia: (i: string) => {},
 });
 
 export function usePlayerState() {
@@ -62,6 +65,19 @@ export function AppStateProvider({ children }: any) {
   const [currentPos, setCurrentPos] = React.useState(0);
   const [toggleFullscreen, setToggleFullscreen] = React.useState(false);
   const [duration, setDuration] = React.useState(0);
+
+  const [getMedia, { data, refetch }] = useLazyQuery(getMediaQuery);
+
+  const getMediaItem = (mediaID: string) => {
+    if (data) refetch({ mediaID });
+    else getMedia({ variables: { mediaID } });
+  };
+
+  React.useEffect(() => {
+    if (data) {
+      setCurrentMedia(data.getMedia);
+    }
+  }, [data]);
 
   if (typeof window.require !== "undefined") {
     const { ipcRenderer } = window.require("electron");
@@ -198,6 +214,7 @@ export function AppStateProvider({ children }: any) {
         setTogglePrevMedia,
         toggleNextMedia,
         setToggleNextMedia,
+        getMedia: getMediaItem,
       }}
     >
       <PlayerStateContext.Provider

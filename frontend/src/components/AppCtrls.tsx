@@ -3,21 +3,35 @@ import { makeStyles } from "@mui/styles";
 
 import {
   Slider,
+  SliderMarkLabel,
   Button,
   useTheme,
   useMediaQuery,
   colors,
   Typography,
+  Tooltip,
+  TextField,
+  Popover,
+  List,
+  ListItemButton,
+  ListItemText,
+  ListItemSecondaryAction,
+  IconButton,
 } from "@mui/material";
 
 import {
+  Bookmark,
+  BookmarkAdd,
   Fullscreen,
   Pause,
   PlayCircleFilled,
   SkipNext,
   SkipPrevious,
+  Delete,
 } from "@mui/icons-material";
 import { useMediaState, usePlayerState } from "./AppStateContext";
+import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
+import { useMutation } from "@apollo/client";
 
 const useStyles = makeStyles({
   mainContainer: {
@@ -64,8 +78,17 @@ interface ContainerProps {
 }
 
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
+  const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
+  const [noteValue, setNoteValue] = React.useState("");
+  const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(
+    null
+  );
+
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
+
+  const [addBookmark] = useMutation(addBookmarkMutation);
+  const [removeBookmark] = useMutation(removeBookmarkMutation);
 
   const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
     useMediaState();
@@ -111,6 +134,54 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     };
   }, []);
 
+  const handleBookmarkEditClose = () => {
+    setAnchorEl(null);
+    setBookmarkEditOpen(false);
+    setNoteValue("");
+  };
+
+  const handleBookmarkEditOpen = (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    setAnchorEl(event.currentTarget);
+    setBookmarkEditOpen(true);
+  };
+
+  const handleAddBookmark = (time: number, note: string) => {
+    addBookmark({
+      variables: {
+        mediaID: currentMedia.id,
+        time,
+        note,
+      },
+    });
+
+    handleBookmarkEditClose();
+  };
+
+  const handleRemoveBookmark = (time: number) => {
+    removeBookmark({
+      variables: {
+        mediaID: currentMedia.id,
+        time,
+      },
+    });
+  };
+
+  const MarkComponent: typeof SliderMarkLabel = (props) => {
+    const { children, ...other } = props;
+    let note = "";
+    if (children) note = children?.toString();
+
+    return (
+      <Tooltip key={note} disableFocusListener placement="right" title={note}>
+        <SliderMarkLabel key={note} {...other}>
+          <Bookmark />
+        </SliderMarkLabel>
+      </Tooltip>
+    );
+  };
+
   return (
     <div ref={videoRoot}>
       <div className={classes.mainContainer} style={style}>
@@ -143,6 +214,13 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 min={0}
                 max={1}
                 step={0.01}
+                marks={currentMedia.bookmarks.map((bookmark) => {
+                  return {
+                    label: bookmark.note,
+                    value: bookmark.time / duration,
+                  };
+                })}
+                components={{ MarkLabel: MarkComponent }}
                 value={currentPos}
                 onChange={(e, v) => {
                   if (typeof v === "number") {
@@ -153,6 +231,46 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               />
             </div>
             <div className={classes.playerCtrls}>
+              <Button
+                startIcon={<BookmarkAdd />}
+                onClick={handleBookmarkEditOpen}
+              />
+              <Popover
+                onClose={handleBookmarkEditClose}
+                open={bookmarkEditOpen}
+                anchorEl={anchorEl}
+              >
+                <>
+                  <TextField
+                    value={noteValue}
+                    onChange={(e: any) => {
+                      setNoteValue(e.target.value);
+                    }}
+                  />
+                  <Button
+                    onClick={() => handleAddBookmark(currentTime, noteValue)}
+                  >
+                    Add
+                  </Button>
+                  <List>
+                    {currentMedia.bookmarks.map((bookmark) => (
+                      <ListItemButton key={bookmark.time}>
+                        <ListItemText
+                          primary={bookmark.time}
+                          secondary={bookmark.note}
+                        />
+                        <ListItemSecondaryAction>
+                          <IconButton
+                            onClick={() => handleRemoveBookmark(bookmark.time)}
+                          >
+                            <Delete />
+                          </IconButton>
+                        </ListItemSecondaryAction>
+                      </ListItemButton>
+                    ))}
+                  </List>
+                </>
+              </Popover>
               <Button
                 startIcon={<SkipPrevious />}
                 onClick={() => setTogglePrevMedia(true)}

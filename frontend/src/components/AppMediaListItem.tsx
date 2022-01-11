@@ -35,7 +35,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   ...props
 }) => {
   const classes = useStyles();
-  const { setCurrentMedia } = useMediaState();
+  const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
 
   return (
@@ -47,7 +47,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
         switch (media.mediaType) {
           case 0:
           case 1:
-            setCurrentMedia(media);
+            getMedia(media.id);
             break;
           case 2:
           case 3:

@@ -14,6 +14,10 @@ export interface Media {
     name: string;
     value: any;
   }[];
+  bookmarks: {
+    note: string;
+    time: number;
+  }[];
   [key: string]: any;
 }
 
@@ -41,5 +45,6 @@ export const emptyMedia: Media = {
   rating: 0,
   tags: [],
   metadata: [],
-  parents: []
+  parents: [],
+  bookmarks: []
 };

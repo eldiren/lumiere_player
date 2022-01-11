@@ -66,7 +66,7 @@ module.exports = gql`
   }
   type Bookmark {
     note: String!
-    time: Int!
+    time: Float!
   }
   type Media {
     id: ID!
@@ -101,7 +101,7 @@ module.exports = gql`
       limit: Int!
       offset: Int
     ): [Media]!
-    getMedia(limit: Int, offset: Int): [Media]!
+    getMedia(mediaID: ID!): Media!
     search(query: String!, limit: Int!): [Media]!
   }
   type Mutation {
@@ -116,7 +116,7 @@ module.exports = gql`
     ): [Media]!
     addPlay(mediaID: ID!): Media!
     changeRating(mediaID: ID!, rating: Int!): Media!
-    addBookmark(mediaID: ID!, note: String!, time: Int!): Media!
-    removeBookmark(mediaID: ID!, time: Int!): Media!
+    addBookmark(mediaID: ID!, note: String!, time: Float!): Media!
+    removeBookmark(mediaID: ID!, time: Float!): Media!
   }
 `;

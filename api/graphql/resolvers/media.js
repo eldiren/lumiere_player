@@ -2,6 +2,7 @@ const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
 const mediautils = require("../../util/media");
+const { addLocation } = require("../../util/media");
 
 require("dotenv").config();
 
@@ -15,12 +16,11 @@ const client = new Client({
 
 module.exports = {
   Query: {
-    async getMedia(_, { limit, offset }) {
+    async getMedia(_, { mediaID }) {
       try {
-        limit = limit ? limit : 0;
-        const media = await Media.find().limit(limit).skip(offset);
+        const media = await Media.findById(mediaID);
 
-        return mediautils.addLocation(media);
+        return mediautils.addLocation([media])[0];
       } catch (err) {
         throw new Error(err);
       }
@@ -126,7 +126,7 @@ module.exports = {
           { new: true }
         );
       }
-      return media;
+      return addLocation([media])[0];
     },
     async changeRating(_, { mediaID, rating }) {
       const nMedia = await Media.findByIdAndUpdate(

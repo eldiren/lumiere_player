@@ -38,7 +38,7 @@ const useStyles = makeStyles((theme) => ({
 
 const Nav: React.FC = () => {
   const classes = useStyles();
-  const { setCurrentMedia } = useMediaState();
+  const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -95,7 +95,7 @@ const Nav: React.FC = () => {
                           switch (res.mediaType) {
                             case 0:
                             case 1:
-                              setCurrentMedia(res);
+                              getMedia(res.id);
                               break;
                             case 2:
                             case 3:
