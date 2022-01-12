@@ -1,111 +1,117 @@
 import React from "react";
+import { styled } from "@mui/system";
 import AppPlayer from "./components/AppPlayer";
 import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
 import AppCtrls from "./components/AppCtrls";
-import { makeStyles } from "@mui/styles";
-
-import {
-  Paper,
-  useTheme,
-  useMediaQuery,
-  Tabs,
-  Tab,
-  Theme,
-} from "@mui/material";
-
-import { MusicNote, PlayArrow, PlaylistPlay } from "@mui/icons-material";
-
 import Nav from "./components/Nav";
 
-const useStyles = makeStyles((theme: Theme) => {
-  const navHeight = 68;
-  const playerHeight = 114;
-  return {
-    appMain: {
-      display: "grid",
-      height: "100vh",
-      gridTemplateRows: "repeat(2, auto)",
-      overflow: "hidden",
-    },
-    nav: {
-      height: `${navHeight}px`,
-    },
-    mobileMain: {
-      display: "grid",
-      height: "100%",
-      overflow: "hidden",
-      gridAutoRows: `calc((100vh - ${navHeight}px) - 72px) 72px`,
-    },
-    mobileMediaList: {
-      overflowY: "scroll",
-    },
-    mobileTabs: {},
-    mobilePlaylist: {
-      display: (props: any) => (props.selectedTab === 1 ? "block" : "none"),
-      overflowY: "scroll",
-    },
-    mobileMedia: {
-      display: (props: any) => (props.selectedTab === 0 ? "grid" : "none"),
-      overflow: "hidden",
-    },
-    mobilePlayer: {
-      display: (props: any) => (props.selectedTab === 2 ? "block" : "none"),
-      overflow: "hidden",
-    },
-    webMain: {
-      display: "grid",
-      height: "100%",
-      gridTemplateColumns: "30% 1fr",
-    },
-    lsection: {
-      display: "grid",
-      height: `calc(100vh - ${navHeight}px)`,
-    },
-    webPlaylist: {
-      overflowY: "scroll",
-    },
-    webMedia: {
-      overflowY: "scroll",
-    },
-    rSection: {
-      display: "grid",
-      height: `calc(100vh - ${navHeight}px)`,
-    },
-  };
-});
+import { useTheme, Paper, useMediaQuery, Tabs, Tab } from "@mui/material";
+import { MusicNote, PlayArrow, PlaylistPlay } from "@mui/icons-material";
+
+interface ComponentProps {
+  selectedTab: number;
+}
+
+const navHeight = 68;
+const playerHeight = 114;
+const AppMain = styled("div")(() => ({
+  display: "grid",
+  height: "100vh",
+  gridTemplateRows: "repeat(2, auto)",
+  overflow: "hidden",
+}));
+
+const NavContainer = styled("div")(() => ({
+  height: `${navHeight}px`,
+}));
+
+const MobileMain = styled("div")(() => ({
+  display: "grid",
+  height: "100%",
+  overflow: "hidden",
+  gridAutoRows: `calc((100vh - ${navHeight}px) - 72px) 72px`,
+}));
+
+const MobileMediaList = styled("div")(() => ({
+  overflowY: "scroll",
+}));
+
+const MobilePlaylist = styled("div", {
+  shouldForwardProp: (props) => props !== "selectedTab",
+})<ComponentProps>(({ selectedTab }) => ({
+  display: selectedTab === 1 ? "block" : "none",
+  overflowY: "scroll",
+}));
+
+const MobileMedia = styled("div", {
+  shouldForwardProp: (props) => props !== "selectedTab",
+})<ComponentProps>(({ selectedTab }) => ({
+  display: selectedTab === 0 ? "grid" : "none",
+  overflow: "hidden",
+}));
+
+const MobilePlayer = styled("div", {
+  shouldForwardProp: () => true,
+})<ComponentProps>(({ selectedTab }) => ({
+  display: selectedTab === 2 ? "block" : "none",
+  overflow: "hidden",
+}));
+
+const WebMain = styled("div")(() => ({
+  display: "grid",
+  height: "100%",
+  gridTemplateColumns: "1fr 3fr",
+}));
+
+const LeftSection = styled("section")(() => ({
+  display: "grid",
+  height: `calc(100vh - ${navHeight}px)`,
+}));
+
+const WebPlaylist = styled("div")(() => ({
+  overflowY: "scroll",
+}));
+
+const WebMedia = styled("div")(() => ({
+  overflowY: "scroll",
+}));
+
+const RightSection = styled("section")(() => ({
+  display: "grid",
+  height: `calc(100vh - ${navHeight}px)`,
+}));
 
 const App: React.FC = () => {
   const [selectedTab, setSelectedTab] = React.useState(0);
 
   const theme = useTheme();
   const xsDown = useMediaQuery(theme.breakpoints.down("sm"));
-  const classes = useStyles({ xsDown, selectedTab });
 
   return (
     <Paper style={{ height: "100vh", overflow: "hidden" }}>
-      <div className={classes.appMain}>
-        <div className={classes.nav}>
+      <AppMain>
+        <NavContainer>
           <Nav />
-        </div>
+        </NavContainer>
         {xsDown ? (
           <>
-            <div className={classes.mobileMain}>
-              <div className={classes.mobileMedia}>
-                <div className={classes.mobileMediaList}>
+            <MobileMain>
+              <MobileMedia selectedTab={selectedTab}>
+                <MobileMediaList>
                   <AppMediaListQuery />
-                </div>
+                </MobileMediaList>
                 <div>
                   <AppCtrls />
                 </div>
-              </div>
-              <div className={classes.mobilePlaylist}>
+              </MobileMedia>
+              <MobilePlaylist selectedTab={selectedTab}>
                 <AppPlaylist />
-              </div>
-              <div className={classes.mobilePlayer}>
+              </MobilePlaylist>
+              <MobilePlayer selectedTab={selectedTab}>
                 <AppPlayer />
-              </div>
-              <div className={classes.mobileTabs}>
+              </MobilePlayer>
+              <div>
                 <Tabs
                   centered
                   variant="fullWidth"
@@ -117,29 +123,29 @@ const App: React.FC = () => {
                   <Tab label="Player" icon={<PlayArrow />} id="play" />
                 </Tabs>
               </div>
-            </div>
+            </MobileMain>
           </>
         ) : (
-          <div className={classes.webMain}>
-            <section className={classes.lsection}>
-              <div className={classes.webPlaylist}>
+          <WebMain>
+            <LeftSection>
+              <WebPlaylist>
                 <AppPlaylist />
-              </div>
+              </WebPlaylist>
               <div>
                 <AppPlayer />
               </div>
-            </section>
-            <section className={classes.rSection}>
-              <div className={classes.webMedia}>
+            </LeftSection>
+            <RightSection>
+              <WebMedia>
                 <AppMediaListQuery />
-              </div>
+              </WebMedia>
               <div>
                 <AppCtrls />
               </div>
-            </section>
-          </div>
+            </RightSection>
+          </WebMain>
         )}
-      </div>
+      </AppMain>
     </Paper>
   );
 };

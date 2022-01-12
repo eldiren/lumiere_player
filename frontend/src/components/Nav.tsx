@@ -2,7 +2,7 @@ import React from "react";
 import { Help, Search } from "@mui/icons-material";
 import { getSearchResultsQuery } from "../graphql";
 import { useLazyQuery } from "@apollo/client";
-import { makeStyles } from "@mui/styles";
+import { styled } from "@mui/system";
 
 import {
   Avatar,
@@ -21,23 +21,21 @@ import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 
-const useStyles = makeStyles((theme) => ({
-  mainContainer: {
-    display: "grid",
-    gridTemplateColumns: "repeat(2, auto)",
-    padding: "10px",
-    alignItems: "center",
-    backgroundColor: theme.palette.primary.main,
-  },
-  search: {
-    display: "flex",
-    alignItems: "flex-end",
-    justifyContent: "flex-end",
-  },
+const MainContainer = styled("nav")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, auto)",
+  padding: "10px",
+  alignItems: "center",
+  backgroundColor: theme.palette.primary.main,
+}));
+
+const SearchContainer = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "flex-end",
+  justifyContent: "flex-end",
 }));
 
 const Nav: React.FC = () => {
-  const classes = useStyles();
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
@@ -65,15 +63,15 @@ const Nav: React.FC = () => {
   }
 
   return (
-    <nav className={classes.mainContainer}>
+    <MainContainer>
       <Typography>Lumiere Player</Typography>
 
-      <div className={classes.search}>
+      <SearchContainer>
         <div>
           <Search />
         </div>
         <TextField onChange={searchMedia} style={{ width: 200 }} />
-      </div>
+      </SearchContainer>
       <Popper open={open} anchorEl={anchorEl} placement="bottom-start">
         <ClickAwayListener onClickAway={handleClose}>
           <div
@@ -137,7 +135,7 @@ const Nav: React.FC = () => {
           </div>
         </ClickAwayListener>
       </Popper>
-    </nav>
+    </MainContainer>
   );
 };
 

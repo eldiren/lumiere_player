@@ -1,5 +1,4 @@
 import React from "react";
-import { makeStyles } from "@mui/styles";
 
 import {
   Avatar,
@@ -8,7 +7,7 @@ import {
   ListItemAvatar,
   ListItemSecondaryAction,
   ListItemText,
-  Rating
+  Rating,
 } from "@mui/material";
 
 import { ArrowDownward, Help, Info } from "@mui/icons-material";
@@ -16,9 +15,6 @@ import { Media } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 
-const useStyles = makeStyles({
-  listprimary: { width: "80%" },
-});
 
 interface ContainerProps {
   innerRef?: any;
@@ -34,7 +30,6 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   openInfo,
   ...props
 }) => {
-  const classes = useStyles();
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
 
@@ -62,7 +57,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
         </Avatar>
       </ListItemAvatar>
       <ListItemText
-        classes={{ primary: classes.listprimary }}
+        classes={{ primary: "{ width: '80%' }" }}
         primary={media.name}
         secondary={media.metadata.find((e) => e.name === "artist")?.value}
       />

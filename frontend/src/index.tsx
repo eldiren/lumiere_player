@@ -2,15 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom";
 import App from "./App";
 
-import { Theme, ThemeProvider, createTheme } from "@mui/material/styles";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { grey, orange } from "@mui/material/colors";
 import { AppStateProvider } from "./components/AppStateContext";
 import { AppPlaylistProvider } from "./components/AppPlaylistContext";
 import { UserStateProvider } from "./components/UserStateContext";
-
-declare module "@mui/styles/defaultTheme" {
-  interface DefaultTheme extends Theme {}
-}
 
 const theme = createTheme({
   palette: {

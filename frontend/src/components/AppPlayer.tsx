@@ -1,50 +1,25 @@
 import React from "react";
-import { makeStyles } from "@mui/styles";
-import { useTheme, useMediaQuery, colors } from "@mui/material";
-
+import { styled } from "@mui/system";
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
-import config from "../config";
+import { Media } from "../interfaces/media";
 
-const useStyles = makeStyles({
-  videoElement: (props: any) => {
-    const kind = props.currentMedia.metadata.find(
-      (e: any) => e.name === "kind"
-    );
-    if (props.isFullscreen) return { width: "100%", height: "100vh" };
-    if (kind?.value === "MPEG-4 video file")
-      return { width: "100%", height: "240px" };
+interface VideoElementProps {
+  isFullscreen: boolean | (() => void);
+  media: Media;
+}
 
-    return { width: "0px", height: "0px" };
-  },
-  playerCtrls: {
-    display: "flex",
-    gridArea: "ctrls",
-    justifyContent: "center",
-  },
-  playerCtrlContainer: {
-    display: "grid",
-    gridTemplate: '"vol time" 1fr "vol track" 1fr  "vol ctrls" 1fr / 1fr 3fr',
-    backgroundColor: colors.grey[600],
-  },
-  timesContainer: {
-    display: "flex",
-    justifyContent: "space-around",
-    alignItems: "center",
-    gridArea: "time",
-  },
-  timeTrack: {
-    gridArea: "track",
-  },
-  vol: {
-    display: "flex",
-    padding: "20px",
-    justifyContent: "center",
-    alignItems: "center",
-    gridArea: "vol",
-  },
+const VideoElement = styled("video", {
+  shouldForwardProp: (props) => props !== "isFullscreen",
+})<VideoElementProps>(({ media, isFullscreen }) => {
+  const kind = media.metadata.find((e: any) => e.name === "kind");
+  if (isFullscreen) return { width: "100%", height: "100vh" };
+  if (kind?.value === "MPEG-4 video file")
+    return { width: "100%", height: "240px" };
+
+  return { width: "0px", height: "0px" };
 });
 
 interface ContainerProps {
@@ -74,8 +49,6 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   const [addPlay] = useMutation(addPlayMutation);
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [isFullscreen] = useFullScreen(videoRoot);
-
-  const classes = useStyles({ isFullscreen, currentMedia });
 
   const keyCheck = React.useCallback((e) => {
     const videoEle = videoPlayer.current;
@@ -182,8 +155,9 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   return (
     <div ref={videoRoot}>
       <div style={style}>
-        <video
-          className={classes.videoElement}
+        <VideoElement
+          isFullscreen={isFullscreen}
+          media={currentMedia}
           playsInline
           ref={videoPlayer}
           onLoadedData={(e) => {

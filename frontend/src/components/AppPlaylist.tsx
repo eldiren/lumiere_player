@@ -1,9 +1,12 @@
-import { addMediaMutation, getPlaylistsQuery } from "../graphql";
-import { useMutation, useQuery } from "@apollo/client";
 import React from "react";
 import { useDropzone } from "react-dropzone";
 import * as mmb from "music-metadata-browser";
-import { makeStyles } from "@mui/styles";
+import axios from "axios";
+import { styled } from "@mui/system";
+import { addMediaMutation, getPlaylistsQuery } from "../graphql";
+import { useMutation, useQuery } from "@apollo/client";
+import { Media, MediaInput } from "../interfaces/media";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 import {
   Box,
@@ -13,19 +16,21 @@ import {
   ListItemText,
   Typography,
 } from "@mui/material";
-import { Media, MediaInput } from "../interfaces/media";
-import { usePlaylistState } from "./AppPlaylistContext";
 
-const useStyles = makeStyles({
-  heading: {
-    padding: "10px 0px 10px 20px",
-    variant: "h5",
-  },
-  dropzone: {
-    backgroundColor: (props: any) =>
-      props.isDragActive ? "rgba(150,0,0,.2)" : "",
-  },
-});
+const Heading = styled(Typography)(() => ({
+  padding: "10px 0px 10px 20px",
+  variant: "h5",
+}));
+
+interface DropzoneProps {
+  isDragActive: boolean;
+}
+
+const Dropzone = styled("div", {
+  shouldForwardProp: (props) => props !== "isDragActive",
+})<DropzoneProps>(({ isDragActive }) => ({
+  backgroundColor: isDragActive ? "rgba(150,0,0,.2)" : "",
+}));
 
 const AppPlaylist: React.FC = () => {
   const { setPlaylist } = usePlaylistState();
@@ -177,16 +182,12 @@ const AppPlaylist: React.FC = () => {
     noClick: true,
   });
 
-  const classes = useStyles({ isDragActive });
-
   return (
     <Box flexDirection="column">
       <List>
-        <div className={classes.dropzone} {...getRootProps()}>
+        <Dropzone {...getRootProps({isDragActive})}>
           <input {...getInputProps()} />
-          <Typography className={classes.heading} variant="h5">
-            Library
-          </Typography>
+          <Heading variant="h5">Library</Heading>
           <ListItem
             divider
             button
@@ -208,10 +209,8 @@ const AppPlaylist: React.FC = () => {
           >
             Videos
           </ListItem>
-        </div>
-        <Typography className={classes.heading} variant="h5">
-          Playlists
-        </Typography>
+        </Dropzone>
+        <Heading variant="h5">Playlists</Heading>
         {loading ? (
           <CircularProgress />
         ) : data ? (

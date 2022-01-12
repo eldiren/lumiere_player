@@ -1,12 +1,9 @@
 import React from "react";
-import { makeStyles } from "@mui/styles";
 
 import {
   Slider,
   SliderMarkLabel,
   Button,
-  useTheme,
-  useMediaQuery,
   colors,
   Typography,
   Tooltip,
@@ -32,46 +29,50 @@ import {
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
+import { styled } from "@mui/system";
 
-const useStyles = makeStyles({
-  mainContainer: {
-    width: "100%",
-    height: "100%",
-  },
-  playerCtrls: {
-    display: "flex",
-    gridArea: "ctrls",
-    justifyContent: "center",
-  },
-  playerCtrlContainer: {
-    display: "grid",
-    gridTemplate: '"vol time" 1fr "vol track" 1fr  "vol ctrls" 1fr / 1fr 3fr',
-    backgroundColor: colors.grey[600],
-  },
-  timesContainer: {
-    display: "flex",
-    justifyContent: "space-around",
-    alignItems: "center",
-    gridArea: "time",
-  },
-  timeTrack: {
-    gridArea: "track",
-  },
-  vol: {
-    display: "flex",
-    minWidth: "65px",
-    padding: "20px",
-    justifyContent: "center",
-    alignItems: "center",
-    gridArea: "vol",
-  },
-  title: {
-    width: "30vw",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textAlign: "center"
-  },
-});
+const TrackTitle = styled(Typography)(() => ({
+  width: "30vw",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textAlign: "center",
+}));
+
+const MainContainer = styled("div")(() => ({
+  width: "100%",
+  height: "100%",
+}));
+
+const PlayerCtrls = styled("div")(() => ({
+  display: "flex",
+  gridArea: "ctrls",
+  justifyContent: "center",
+}));
+
+const PlayerCtrlContainer = styled("div")(() => ({
+  display: "grid",
+  gridTemplate: '"vol time" 1fr "vol track" 1fr  "vol ctrls" 1fr / 1fr 3fr',
+  backgroundColor: colors.grey[600],
+}));
+
+const TimesContainer = styled("div")(() => ({
+  display: "flex",
+  justifyContent: "space-around",
+  alignItems: "center",
+  gridArea: "time",
+}));
+
+const TimeTrack = styled("div")(() => ({
+  gridArea: "track",
+}));
+
+const Vol = styled("div")(() => ({
+  display: "flex",
+  padding: "20px",
+  justifyContent: "center",
+  alignItems: "center",
+  gridArea: "vol",
+}));
 
 interface ContainerProps {
   style?: any;
@@ -104,11 +105,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     setToggleFullscreen,
     duration,
   } = usePlayerState();
-
-  const theme = useTheme();
-  const xsDown = useMediaQuery(theme.breakpoints.down("xs"));
-
-  const classes = useStyles({ xsDown });
 
   const keyCheck = React.useCallback((e) => {
     const videoEle = videoPlayer.current;
@@ -184,10 +180,10 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <div ref={videoRoot}>
-      <div className={classes.mainContainer} style={style}>
+      <MainContainer style={style}>
         <div>
-          <div className={classes.playerCtrlContainer}>
-            <div className={classes.vol}>
+          <PlayerCtrlContainer>
+            <Vol>
               <Slider
                 min={0}
                 max={1}
@@ -197,19 +193,21 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                   if (typeof v === "number") setVol(v);
                 }}
               />
-            </div>
-            <div className={classes.timesContainer}>
+            </Vol>
+            <TimesContainer>
               <div>
                 {new Date(1000 * currentTime).toISOString().substr(11, 8)}
               </div>
-              <Typography className={classes.title} variant="h6">{currentMedia.name}</Typography>
+              <TrackTitle variant="h6">
+                {currentMedia.name}
+              </TrackTitle>
               <div>
                 <Typography>
                   {new Date(duration * 1000).toISOString().substr(11, 8)}
                 </Typography>
               </div>
-            </div>
-            <div className={classes.timeTrack}>
+            </TimesContainer>
+            <TimeTrack>
               <Slider
                 min={0}
                 max={1}
@@ -229,8 +227,8 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                   }
                 }}
               />
-            </div>
-            <div className={classes.playerCtrls}>
+            </TimeTrack>
+            <PlayerCtrls>
               <Button
                 startIcon={<BookmarkAdd />}
                 onClick={handleBookmarkEditOpen}
@@ -289,10 +287,10 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 startIcon={<Fullscreen />}
                 onClick={() => setToggleFullscreen(true)}
               />
-            </div>
-          </div>
+            </PlayerCtrls>
+          </PlayerCtrlContainer>
         </div>
-      </div>
+      </MainContainer>
     </div>
   );
 };
