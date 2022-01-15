@@ -110,6 +110,8 @@ export function AppStateProvider({ children }: any) {
               dateAdded: new Date(),
               dateModified: new Date(),
               bookmarks: [],
+              smart: false,
+              smartQuery: ""
             };
 
             if (metadata.format.duration)

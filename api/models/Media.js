@@ -25,6 +25,8 @@ const mediaSchema = new Schema({
       time: Number,
     },
   ],
+  smart: Boolean,
+  smartQuery: String
 });
 
 module.exports = model("Media", mediaSchema, "media");

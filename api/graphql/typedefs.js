@@ -55,6 +55,8 @@ module.exports = gql`
     metadata: [MetadataInput]!
     tags: [String]!
     parents: [MediaParentInput]!
+    smart: Boolean!
+    smartQuery: String
   }
   type MediaParent {
     id: ID!
@@ -80,6 +82,8 @@ module.exports = gql`
     uploadUrl: String
     tags: [String]!
     bookmarks: [Bookmark]!
+    smart: Boolean
+    smartQuery: String
   }
   input PlaylistInput {
     name: String!

@@ -18,6 +18,8 @@ export interface Media {
     note: string;
     time: number;
   }[];
+  smart: boolean;
+  smartQuery: string;
   [key: string]: any;
 }
 
@@ -34,6 +36,8 @@ export interface MediaInput {
     value: any;
   }[];
   tags: string[];
+  smart: boolean;
+  smartQuery: string;
 }
 
 export const emptyMedia: Media = {
@@ -46,5 +50,7 @@ export const emptyMedia: Media = {
   tags: [],
   metadata: [],
   parents: [],
-  bookmarks: []
+  bookmarks: [],
+  smart: false,
+  smartQuery: ""
 };

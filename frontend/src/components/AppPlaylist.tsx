@@ -160,6 +160,8 @@ const AppPlaylist: React.FC = () => {
           name: metadata.common.title ? metadata.common.title : "",
           parents: [],
           tags: [],
+          smart: false,
+          smartQuery: "",
           metadata: JSON.parse(JSON.stringify(metadataInput)),
           mediaType: ((): number => {
             if (acceptedFiles[i].name.endsWith("mp4")) return 1;

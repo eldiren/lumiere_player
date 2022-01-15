@@ -31,85 +31,144 @@ module.exports = {
 
           return albums;
         } else if (playlist.type === 2) {
-          const plist = await Media.aggregate([
-            {
-              $match: {
-                $and: [
-                  {
-                    name: playlist.name,
-                  },
-                  {
-                    mediaType: 2,
-                  },
-                ],
-              },
-            },
-            {
-              $lookup: {
-                from: "media",
-                localField: "_id",
-                foreignField: "parents._id",
-                as: "media",
-              },
-            },
-            {
-              $unwind: {
-                path: "$media",
-              },
-            },
-            {
-              $addFields: {
-                parents: {
-                  $filter: {
-                    input: "$$ROOT.media.parents",
-                    as: "p",
-                    cond: {
-                      $eq: ["$$p._id", "$_id"],
+          const plistType = await Media.findOne({ name: playlist.name });
+
+          if (plistType.smart) {
+            const smartQuery = JSON.parse(plistType.smartQuery);
+            let finalQuery = {};
+            if (smartQuery["sort"]) {
+              finalQuery["$sort"] = smartQuery["sort"];
+            }
+            if (smartQuery["match"]) {
+              finalQuery["$match"] = smartQuery["match"];
+            }
+
+            const plist = await Media.aggregate([
+              {
+                $addFields: {
+                  metadataflat: {
+                    $arrayToObject: {
+                      $reduce: {
+                        input: "$metadata",
+                        initialValue: [],
+                        in: {
+                          $concatArrays: [
+                            "$$value",
+                            [
+                              {
+                                k: "$$this.name",
+                                v: "$$this.value",
+                              },
+                            ],
+                          ],
+                        },
+                      },
                     },
                   },
                 },
               },
-            },
-            {
-              $replaceRoot: {
-                newRoot: {
-                  $mergeObjects: [
-                    "$media",
+              {
+                $replaceRoot: {
+                  newRoot: {
+                    $mergeObjects: ["$$ROOT", "$metadataflat"],
+                  },
+                },
+              },
+              finalQuery,
+              { $skip: offset },
+              {
+                $limit: limit,
+              },
+              {
+                $set: {
+                  id: "$_id",
+                  "parents.id": "$parents._id",
+                },
+              },
+            ]);
+
+            return mediautils.addLocation(plist);
+          } else {
+            const plist = await Media.aggregate([
+              {
+                $match: {
+                  $and: [
                     {
-                      parents: "$$ROOT.parents",
+                      name: playlist.name,
+                    },
+                    {
+                      mediaType: 2,
                     },
                   ],
                 },
               },
-            },
-            {
-              $sort: {
-                "parents.order": 1,
+              {
+                $lookup: {
+                  from: "media",
+                  localField: "_id",
+                  foreignField: "parents._id",
+                  as: "media",
+                },
               },
-            },
-            { $skip: offset },
-            {
-              $limit: limit,
-            },
-            {
-              $unwind: {
-                path: "$parents",
+              {
+                $unwind: {
+                  path: "$media",
+                },
               },
-            },
-            {
-              $set: {
-                id: "$_id",
-                "parents.id": "$parents._id",
+              {
+                $addFields: {
+                  parents: {
+                    $filter: {
+                      input: "$$ROOT.media.parents",
+                      as: "p",
+                      cond: {
+                        $eq: ["$$p._id", "$_id"],
+                      },
+                    },
+                  },
+                },
               },
-            },
-            {
-              $set: {
-                parents: ["$parents"],
+              {
+                $replaceRoot: {
+                  newRoot: {
+                    $mergeObjects: [
+                      "$media",
+                      {
+                        parents: "$$ROOT.parents",
+                      },
+                    ],
+                  },
+                },
               },
-            },
-          ]);
+              {
+                $sort: {
+                  "parents.order": 1,
+                },
+              },
+              { $skip: offset },
+              {
+                $limit: limit,
+              },
+              {
+                $unwind: {
+                  path: "$parents",
+                },
+              },
+              {
+                $set: {
+                  id: "$_id",
+                  "parents.id": "$parents._id",
+                },
+              },
+              {
+                $set: {
+                  parents: ["$parents"],
+                },
+              },
+            ]);
 
-          return mediautils.addLocation(plist);
+            return mediautils.addLocation(plist);
+          }
         } else if (playlist.type === 3) {
           const plist = await Media.aggregate([
             {
