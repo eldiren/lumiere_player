@@ -63,18 +63,12 @@
     "workbox-streams": "^5.1.4"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "start:local": "REACT_APP_STAGE=local react-scripts start",
-    "start:prod": "REACT_APP_STAGE=prod react-scripts start",
-    "build": "react-scripts build && npx cap copy",
+    "start": "env-cmd -e dev react-scripts start",
+    "start:local": "env-cmd -e local react-scripts start",
+    "start:prod": "env-cmd -e prod react-scripts start",
+    "build": "env-cmd -e prod react-scripts build && npx cap copy",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
   },
   "browserslist": {
     "production": [
@@ -90,6 +84,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "2.4.7",
-    "@types/react-beautiful-dnd": "^13.1.1"
+    "@types/react-beautiful-dnd": "^13.1.1",
+    "env-cmd": "^10.1.0"
   }
 }

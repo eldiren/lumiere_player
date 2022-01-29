@@ -10,7 +10,6 @@ import {
 import { onError } from "@apollo/client/link/error";
 import { setContext } from "@apollo/client/link/context";
 import { emptyMedia, Media } from "../interfaces/media";
-import config from "../config";
 
 const UserStateContext = React.createContext({} as any);
 
@@ -91,7 +90,7 @@ export function UserStateProvider({ children }: any) {
     link: from([
       errorLink,
       authLink,
-      new HttpLink({ uri: config.REACT_APP_API_URL }),
+      new HttpLink({ uri: process.env.REACT_APP_API_URL }),
     ]),
   });
 
