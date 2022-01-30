@@ -48,6 +48,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   const [addPlay] = useMutation(addPlayMutation);
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
+  const [addedPlay, setAddedPlay] = React.useState(false);
   const [isFullscreen] = useFullScreen(videoRoot);
 
   const keyCheck = React.useCallback((e) => {
@@ -85,9 +86,12 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
     if (videoEle)
-      if (accumulatedTime > videoEle.duration * 0.6) {
-        addPlay({ variables: { mediaID: currentMedia.id } });
-        setAccumulatedTime(0);
+      if (!addedPlay) {
+        if (accumulatedTime > 60 || accumulatedTime > videoEle.duration * 0.4) {
+          setAddedPlay(true);
+          setAccumulatedTime(0);
+          addPlay({ variables: { mediaID: currentMedia.id } });
+        }
       }
   }, [accumulatedTime]);
 
@@ -102,6 +106,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         setCurrentPos(0);
         setCurrentTime(0);
         setAccumulatedTime(0);
+        setAddedPlay(false);
         videoEle.src = mediaUri;
         videoEle.load();
         if (playing) videoEle.play();
