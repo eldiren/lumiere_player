@@ -65,10 +65,16 @@ module.exports = {
       });
 
       for (const [i, element] of media.entries()) {
+        element.metadata.forEach((v, i) => {
+          if (v.name === "location")
+            element.metadata[i].value = "/newfiles/" + v.value;
+        });
         // Create signed urls for uploads on client side
         element.uploadUrl = s3bucket.getSignedUrl("putObject", {
           Bucket: "media",
-          Key: element.metadata.find((e) => e.name === "location").value,
+          Key: element.metadata
+            .find((e) => e.name === "location")
+            .value.substring(1),
           ContentType: element.metadata.find((e) => e.name === "mediatype")
             .value,
           Expires: 180,
@@ -83,6 +89,7 @@ module.exports = {
           metadata: element.metadata,
           tags: element.tags,
           parents: element.parents,
+          bookmarks: [],
           uploadUrl: element.uploadUrl,
         });
 
@@ -112,7 +119,7 @@ module.exports = {
           _id: mediaID,
           "metadata.name": "playDate",
         },
-        { "metadata.$.value": new Date().toISOString() },
+        { "metadata.$.value": new Date() },
         { new: true }
       );
       if (!media) {
@@ -120,7 +127,7 @@ module.exports = {
           mediaID,
           {
             $push: {
-              metadata: { name: "playDate", value: new Date().toISOString() },
+              metadata: { name: "playDate", value: new Date() },
             },
           },
           { new: true }
