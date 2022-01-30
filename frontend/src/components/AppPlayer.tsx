@@ -52,17 +52,19 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   const keyCheck = React.useCallback((e) => {
     const videoEle = videoPlayer.current;
-    switch (e.key) {
-      case "ArrowLeft":
-        e.preventDefault();
-        if (videoEle) videoEle.currentTime = videoEle.currentTime - 5;
+    if (e.target.tagName !== "INPUT") {
+      switch (e.key) {
+        case "ArrowLeft":
+          e.preventDefault();
+          if (videoEle) videoEle.currentTime = videoEle.currentTime - 5;
 
-        break;
-      case "ArrowRight":
-        e.preventDefault();
-        if (videoEle) videoEle.currentTime = videoEle.currentTime + 5;
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          if (videoEle) videoEle.currentTime = videoEle.currentTime + 5;
 
-        break;
+          break;
+      }
     }
   }, []);
 

@@ -106,30 +106,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     duration,
   } = usePlayerState();
 
-  const keyCheck = React.useCallback((e) => {
-    const videoEle = videoPlayer.current;
-    switch (e.key) {
-      case "ArrowLeft":
-        e.preventDefault();
-        if (videoEle) videoEle.currentTime = videoEle.currentTime - 5;
-
-        break;
-      case "ArrowRight":
-        e.preventDefault();
-        if (videoEle) videoEle.currentTime = videoEle.currentTime + 5;
-
-        break;
-    }
-  }, []);
-
-  React.useEffect(() => {
-    document.addEventListener("keydown", keyCheck, false);
-
-    return () => {
-      document.removeEventListener("keydown", keyCheck, false);
-    };
-  }, []);
-
   const handleBookmarkEditClose = () => {
     setAnchorEl(null);
     setBookmarkEditOpen(false);
