@@ -69,7 +69,7 @@ export function AppStateProvider({ children }: any) {
   const [getMedia, { data, refetch }] = useLazyQuery(getMediaQuery);
 
   const getMediaItem = (mediaID: string) => {
-    if (data) refetch({ mediaID });
+    if (data && refetch) refetch({ mediaID });
     else getMedia({ variables: { mediaID } });
   };
 
