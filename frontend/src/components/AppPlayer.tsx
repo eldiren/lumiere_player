@@ -1,5 +1,5 @@
 import React from "react";
-import { styled } from "@mui/system";
+import { styled } from "@mui/material";
 import { useMutation } from "@apollo/client";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";

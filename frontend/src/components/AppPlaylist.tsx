@@ -2,7 +2,6 @@ import React from "react";
 import { useDropzone } from "react-dropzone";
 import * as mmb from "music-metadata-browser";
 import axios from "axios";
-import { styled } from "@mui/system";
 import { addMediaMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "@apollo/client";
 import { Media, MediaInput } from "../interfaces/media";
@@ -15,6 +14,7 @@ import {
   CircularProgress,
   ListItemText,
   Typography,
+  styled
 } from "@mui/material";
 
 const Heading = styled(Typography)(() => ({

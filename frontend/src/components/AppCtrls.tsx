@@ -14,6 +14,7 @@ import {
   ListItemText,
   ListItemSecondaryAction,
   IconButton,
+  styled
 } from "@mui/material";
 
 import {
@@ -29,7 +30,6 @@ import {
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
-import { styled } from "@mui/system";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",

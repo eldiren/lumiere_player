@@ -1,12 +1,18 @@
 import React from "react";
-import { styled } from "@mui/system";
 import AppPlayer from "./components/AppPlayer";
 import AppMediaListQuery from "./components/AppMediaListQuery";
 import AppPlaylist from "./components/AppPlaylist";
 import AppCtrls from "./components/AppCtrls";
 import Nav from "./components/Nav";
 
-import { useTheme, Paper, useMediaQuery, Tabs, Tab } from "@mui/material";
+import {
+  useTheme,
+  Paper,
+  useMediaQuery,
+  Tabs,
+  Tab,
+  styled,
+} from "@mui/material";
 import { MusicNote, PlayArrow, PlaylistPlay } from "@mui/icons-material";
 
 interface ComponentProps {

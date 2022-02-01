@@ -2,7 +2,6 @@ import React from "react";
 import { Help, Search } from "@mui/icons-material";
 import { getSearchResultsQuery } from "../graphql";
 import { useLazyQuery } from "@apollo/client";
-import { styled } from "@mui/system";
 
 import {
   Avatar,
@@ -15,6 +14,7 @@ import {
   Popper,
   TextField,
   Typography,
+  styled
 } from "@mui/material";
 
 import { Media } from "../interfaces/media";
