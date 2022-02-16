@@ -1,20 +1,20 @@
 import React from "react";
+import { ArrowDownward, Help, Info } from "@mui/icons-material";
+import { Media } from "../interfaces/media";
+import { useMediaState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 import {
   Avatar,
   IconButton,
   ListItemButton,
   ListItemAvatar,
-  ListItemSecondaryAction,
   ListItemText,
   Rating,
+  ListItem,
+  styled,
+  Typography,
 } from "@mui/material";
-
-import { ArrowDownward, Help, Info } from "@mui/icons-material";
-import { Media } from "../interfaces/media";
-import { useMediaState } from "./AppStateContext";
-import { usePlaylistState } from "./AppPlaylistContext";
-
 
 interface ContainerProps {
   innerRef?: any;
@@ -34,47 +34,52 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   const { setPlaylist } = usePlaylistState();
 
   return (
-    <ListItemButton
+    <ListItem
       ref={innerRef}
       {...props}
       divider
-      onClick={() => {
-        switch (media.mediaType) {
-          case 0:
-          case 1:
-            getMedia(media.id);
-            break;
-          case 2:
-          case 3:
-            setPlaylist({ name: media.name, type: media.mediaType });
-            break;
-        }
-      }}
+      disablePadding
+      secondaryAction={
+        <>
+          <IconButton onClick={() => openInfo(media)}>
+            <Info />
+          </IconButton>
+          <Rating
+            name={`mediaRating${media.id}`}
+            precision={0.5}
+            value={(media.rating / 100) * 5}
+            onChange={(e: any, nval: any) => {
+              ratingChange(media.id, (nval / 5) * 100);
+            }}
+          />
+        </>
+      }
     >
-      <ListItemAvatar>
-        <Avatar variant="square">
-          <Help />
-        </Avatar>
-      </ListItemAvatar>
-      <ListItemText
-        classes={{ primary: "{ width: '80%' }" }}
-        primary={media.name}
-        secondary={media.metadata.find((e) => e.name === "artist")?.value}
-      />
-      <ListItemSecondaryAction>
-        <IconButton onClick={() => openInfo(media)}>
-          <Info />
-        </IconButton>
-        <Rating
-          name={`mediaRating${media.id}`}
-          precision={0.5}
-          value={(media.rating / 100) * 5}
-          onChange={(e: any, nval: any) => {
-            ratingChange(media.id, (nval / 5) * 100);
-          }}
+      <ListItemButton
+        onClick={() => {
+          switch (media.mediaType) {
+            case 0:
+            case 1:
+              getMedia(media.id);
+              break;
+            case 2:
+            case 3:
+              setPlaylist({ name: media.name, type: media.mediaType });
+              break;
+          }
+        }}
+      >
+        <ListItemAvatar>
+          <Avatar variant="square">
+            <Help />
+          </Avatar>
+        </ListItemAvatar>
+        <ListItemText
+          primary={media.name}
+          secondary={media.metadata.find((e) => e.name === "artist")?.value}
         />
-      </ListItemSecondaryAction>
-    </ListItemButton>
+      </ListItemButton>
+    </ListItem>
   );
 };
 
