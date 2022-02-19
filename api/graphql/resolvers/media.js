@@ -48,9 +48,9 @@ module.exports = {
     },
   },
   Mutation: {
-    async addMedia(_, { media }, context) {
-      let nMedia = [];
-      let s3bucket = new AWS.S3({
+    async createMediaUrls(_, { fileNames }, context) {
+      let pUrls = [];
+      const s3bucket = new AWS.S3({
         endpoint: process.env.S3_ENDPOINT,
         credentials: {
           accessKeyId: process.env.S3_ACCESS_KEY_ID,
@@ -64,39 +64,18 @@ module.exports = {
         },
       });
 
-      for (const [i, element] of media.entries()) {
-        element.metadata.forEach((v, i) => {
-          if (v.name === "location")
-            element.metadata[i].value = "/newfiles/" + v.value;
-        });
-        // Create signed urls for uploads on client side
-        element.uploadUrl = s3bucket.getSignedUrl("putObject", {
-          Bucket: "media",
-          Key: element.metadata
-            .find((e) => e.name === "location")
-            .value.substring(1),
-          ContentType: element.metadata.find((e) => e.name === "mediatype")
-            .value,
-          Expires: 180,
-        });
-
-        const insertRes = await Media.collection.insertOne({
-          dateModified: new Date(),
-          dateAdded: new Date(),
-          mediaType: element.mediaType,
-          rating: element.rating,
-          name: element.name,
-          metadata: element.metadata,
-          tags: element.tags,
-          parents: element.parents,
-          bookmarks: [],
-          uploadUrl: element.uploadUrl,
-        });
-
-        nMedia.push({ ...insertRes.ops[0], id: insertRes.ops[0]._id });
+      for (const f of fileNames) {
+        pUrls.push(
+          s3bucket.getSignedUrl("putObject", {
+            Bucket: "media",
+            Key: "newfiles/" + f,
+            ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
+            Expires: 180,
+          })
+        );
       }
 
-      return nMedia;
+      return pUrls;
     },
     async addPlay(_, { mediaID }) {
       let media = await Media.findOneAndUpdate(

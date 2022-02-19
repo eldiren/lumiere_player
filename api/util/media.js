@@ -1,3 +1,10 @@
+const Media = require("../models/Media");
+const mm = require("music-metadata");
+const { makeTokenizer } = require("@tokenizer/http");
+const https = require("https");
+
+require("dotenv").config();
+
 module.exports = {
   addLocation(mediaList) {
     const media = mediaList.map((m) => {
@@ -5,11 +12,118 @@ module.exports = {
         if (m.metadata[i].name === "location")
           m.metadata[
             i
-          ].value = `https://storage.example.com/media${m.metadata[i].value}`;
+          ].value = `${process.env.S3_ENDPOINT}/media${m.metadata[i].value}`;
       }
       return m;
     });
 
     return media;
+  },
+  async addMediaPost(req, res) {
+    const mediaUrl = `${process.env.S3_ENDPOINT}/${req.body.Key}`;
+    const location = req.body.Key.split('/').slice(1).join('/');
+    const fileName = location.split("/").slice(-1)[0];
+
+    const headers = await new Promise((resolve) => {
+      https.get(mediaUrl, (res) => {
+        resolve({
+          contentType: res.headers["content-type"],
+          contentLength: res.headers["content-length"],
+        });
+      });
+    });
+
+    const httpTokenizer = await makeTokenizer(mediaUrl);
+    const metadata = await mm.parseFromTokenizer(httpTokenizer);
+
+    let metadataInput = [];
+
+    if (metadata.format.duration)
+      metadataInput.push({
+        name: "totalTime",
+        value: Math.floor(metadata.format.duration * 1000),
+      });
+    if (metadata.format.bitrate)
+      metadataInput.push({
+        name: "bitrate",
+        value: Math.floor(metadata.format.bitrate / 1000),
+      });
+    if (metadata.format.sampleRate)
+      metadataInput.push({
+        name: "sampleRate",
+        value: metadata.format.sampleRate,
+      });
+    if (metadata.common.artist)
+      metadataInput.push({
+        name: "artist",
+        value: metadata.common.artist,
+      });
+    if (metadata.common.albumartist)
+      metadataInput.push({
+        name: "albumArtist",
+        value: metadata.common.albumartist,
+      });
+    if (metadata.common.album)
+      metadataInput.push({
+        name: "album",
+        value: metadata.common.album,
+      });
+    if (metadata.common.genre)
+      metadataInput.push({
+        name: "genre",
+        value: metadata.common.genre[0],
+      });
+    if (metadata.common.year)
+      metadataInput.push({ name: "year", value: metadata.common.year });
+    if (metadata.common.track.no)
+      metadataInput.push({
+        name: "mediaNumber",
+        value: metadata.common.track.no,
+      });
+    if (metadata.common.track.of)
+      metadataInput.push({
+        name: "mediaCount",
+        value: metadata.common.track.of,
+      });
+    if (metadata.common.picture)
+      metadataInput.push({
+        name: "artworkCount",
+        value: metadata.common.picture.length,
+      });
+    metadataInput.push({
+      name: "mediatype",
+      value: headers.contentType,
+    });
+    metadataInput.push({
+      name: "size",
+      value: parseInt(headers.contentLength),
+    });
+    metadataInput.push({
+      name: "location",
+      value: `/${location}`,
+    });
+
+    metadataInput.push({
+      name: "kind",
+      value: (() => {
+        if (req.body.Key.endsWith("mp4")) return "MPEG-4 video file";
+        if (req.body.Key.endsWith("mp3")) return "MPEG audio file";
+        return "";
+      })(),
+    });
+
+    await Media.collection.insertOne({
+      dateModified: new Date(),
+      dateAdded: new Date(),
+      mediaType: req.body.Key.endsWith("mp3") ? 0 : 1,
+      rating: 0,
+      name: metadata.common.title
+        ? metadata.common.title
+        : fileName.split(".")[0],
+      metadata: metadataInput,
+      tags: [],
+      parents: [],
+      bookmarks: [],
+    });
   },
 };

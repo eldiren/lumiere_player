@@ -140,17 +140,9 @@ export const addPlayMutation = gql`
   }
 `;
 
-export const addMediaMutation = gql`
-  mutation addMedia($media: [MediaInput]!) {
-    addMedia(media: $media) {
-      id
-      name
-      metadata {
-        name
-        value
-      }
-      uploadUrl
-    }
+export const createMediaUrlsMutation = gql`
+  mutation createMediaUrls($fileNames: [String]!) {
+    createMediaUrls(fileNames: $fileNames)
   }
 `;
 

@@ -1,5 +1,7 @@
 const { ApolloServer } = require("apollo-server-lambda");
 const mongoose = require("mongoose");
+const express = require("express");
+const { addMediaPost } = require("./util/media");
 
 const typeDefs = require("./graphql/typedefs");
 const resolvers = require("./graphql/resolvers");
@@ -9,7 +11,7 @@ require("dotenv").config();
 const server = new ApolloServer({
   typeDefs,
   resolvers,
-  context: ({ event }) => ({ req: {headers: event.headers} }),
+  context: ({ event }) => ({ req: { headers: event.headers } }),
 });
 
 mongoose.connect(process.env.MONGODB, { useNewUrlParser: true }).then(() => {
@@ -25,8 +27,18 @@ mongoose.connection.on("disconnected", (err) => {
 });
 
 exports.graphqlHandler = server.createHandler({
-  cors: {
-    origin: "*",
-    credentials: true,
+  expressGetMiddlewareOptions: {
+    cors: {
+      origin: "*",
+      credentials: true,
+    },
+  },
+  expressAppFromMiddleware(middleware) {
+    const app = express();
+
+    app.post("/upload", express.json(), addMediaPost);
+    app.use(middleware);
+
+    return app;
   },
 });

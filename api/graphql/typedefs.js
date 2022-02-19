@@ -79,7 +79,6 @@ module.exports = gql`
     name: String!
     rating: Int!
     metadata: [Metadata]!
-    uploadUrl: String
     tags: [String]!
     bookmarks: [Bookmark]!
     smart: Boolean
@@ -122,5 +121,6 @@ module.exports = gql`
     changeRating(mediaID: ID!, rating: Int!): Media!
     addBookmark(mediaID: ID!, note: String!, time: Float!): Media!
     removeBookmark(mediaID: ID!, time: Float!): Media!
+    createMediaUrls(fileNames: [String]!): [String]!
   }
 `;

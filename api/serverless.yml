@@ -19,6 +19,10 @@ functions:
       S3_ACCESS_SECRET_KEY: ${env:S3_ACCESS_SECRET_KEY}
     events:
       - http:
+          path: upload
+          method: post
+          cors: true
+      - http:
           path: graphql
           method: post
           cors: true

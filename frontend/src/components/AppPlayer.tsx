@@ -129,11 +129,11 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     }
   }, [playing]);
 
-  function handleEnd() {
+  const handleEnd = () => {
     setCurrentPos(0);
     setCurrentTime(0);
     setToggleNextMedia(true);
-  }
+  };
 
   React.useEffect(() => {
     if (togglePlayPostion) {
