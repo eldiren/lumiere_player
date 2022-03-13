@@ -18,7 +18,7 @@ interface ContainerProps {
   media: Media[];
   albums?: boolean;
   onLoadMore: any;
-  playlist: { name: string; type: number };
+  playlist: { id: string, name: string; mediaType: number };
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({
@@ -33,29 +33,30 @@ const AppMediaList: React.FC<ContainerProps> = ({
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
   const [changeRating] = useMutation(changeRatingMutation);
 
-  function handleOpen(index: number) {
+  const handleOpen = (index: number) => {
     setOpen({ [index]: true });
-  }
+  };
 
-  function ratingChange(mediaID: string, rating: number) {
+  const ratingChange = (mediaID: string, rating: number) => {
     changeRating({
       variables: {
         mediaID,
         rating,
       },
     });
-  }
+  };
 
-  function handleOpenInfo(item: Media) {
+  const handleOpenInfo = (item: Media) => {
     setInfoMedia(item);
     setOpenInfo(true);
-  }
+  };
 
-  function handleClose() {
+
+  const handleClose = () => {
     setOpenInfo(false);
-  }
+  };
 
-  function handleOnDragEnd(result: DropResult) {
+  const handleOnDragEnd = (result: DropResult) => {
     if (!result.destination) {
       return;
     }
@@ -70,7 +71,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
         endMediaID: media[endIdx].id,
       },
     });
-  }
+  };
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>

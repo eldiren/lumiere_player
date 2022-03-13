@@ -1,19 +1,24 @@
 import React, { useContext } from "react";
 const PlaylistStateContext = React.createContext({
-  playlist: { name: "Library", type: 2 },
-  setPlaylist: (p: { name: string; type: number }) => {},
+  playlist: { id: "", name: "Library", mediaType: 2, offset: 0 },
+  setPlaylist: (p: { id: string; name: string; mediaType: number; offset: number }) => {},
 });
 
-export function usePlaylistState() {
+export const usePlaylistState = () => {
   return useContext(PlaylistStateContext);
-}
+};
 
-export function AppPlaylistProvider({ children }: any) {
-  const [playlist, setPlaylist] = React.useState({ name: "Library", type: 2 });
+export const AppPlaylistProvider = ({ children }: any) => {
+  const [playlist, setPlaylist] = React.useState({
+    id: "",
+    name: "Library",
+    mediaType: 2,
+    offset: 0
+  });
 
   return (
     <PlaylistStateContext.Provider value={{ playlist, setPlaylist }}>
       {children}
     </PlaylistStateContext.Provider>
   );
-}
+};

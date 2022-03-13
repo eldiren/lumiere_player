@@ -1,6 +1,6 @@
 import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
-import { useQuery } from "@apollo/client";
+import { useLazyQuery } from "@apollo/client";
 
 import { Box, List, CircularProgress, Typography } from "@mui/material";
 import AppMediaList from "./AppMediaList";
@@ -17,28 +17,57 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
   const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
     useMediaState();
 
-  const { error, loading, data, fetchMore } = useQuery(getPlaylistMediaQuery, {
-    variables: { playlist, limit: 10, offset: 0 },
-  });
+  const [getPlaylistMedia, { loading, data, fetchMore, networkStatus }] =
+    useLazyQuery(getPlaylistMediaQuery);
 
   React.useEffect(() => {
-    if (togglePrevMedia) {
-      const mIdx = data.getPlaylistMedia.findIndex(
-        (e: Media) => e.id === currentMedia.id
-      );
-      if (mIdx > 0) {
-        const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-        if (prevMedia) getMedia(prevMedia.id);
-      }
-    }
+    getPlaylistMedia({
+      variables: {
+        playlist: {
+          id: playlist.id,
+          name: playlist.name,
+          mediaType: playlist.mediaType,
+        },
+        limit: 10,
+        offset: playlist.offset,
+      },
+    });
+  }, []);
 
-    if (toggleNextMedia) {
-      const mIdx = data.getPlaylistMedia.findIndex(
-        (e: Media) => e.id === currentMedia.id
-      );
-      if (mIdx < data.getPlaylistMedia.length) {
-        const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-        if (nextMedia) getMedia(nextMedia.id);
+  React.useEffect(() => {
+    getPlaylistMedia({
+      variables: {
+        playlist: {
+          id: playlist.id,
+          name: playlist.name,
+          mediaType: playlist.mediaType,
+        },
+        limit: 10,
+        offset: playlist.offset,
+      },
+    });
+  }, [playlist]);
+
+  React.useEffect(() => {
+    if (data) {
+      if (togglePrevMedia) {
+        const mIdx = data.getPlaylistMedia.findIndex(
+          (e: Media) => e.id === currentMedia.id
+        );
+        if (mIdx > 0) {
+          const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
+          if (prevMedia) getMedia(prevMedia.id);
+        }
+      }
+
+      if (toggleNextMedia) {
+        const mIdx = data.getPlaylistMedia.findIndex(
+          (e: Media) => e.id === currentMedia.id
+        );
+        if (mIdx < data.getPlaylistMedia.length) {
+          const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
+          if (nextMedia) getMedia(nextMedia.id);
+        }
       }
     }
   }, [togglePrevMedia, toggleNextMedia]);
@@ -48,20 +77,31 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
       <Typography variant="h5">{playlist.name}</Typography>
       <Box style={style} flexDirection="column">
         <List>
-          {loading ? <CircularProgress /> : null}
-          {data ? (
+          {loading || networkStatus === 4 ? (
+            <CircularProgress />
+          ) : data ? (
             <AppMediaList
               playlist={playlist}
               media={data.getPlaylistMedia || []}
-              onLoadMore={() =>
+              onLoadMore={() => {
+                const lastItemParent = data.getPlaylistMedia
+                  .slice(-1)[0]
+                  .parents.filter((p) => p.parent.id === playlist.id)[0];
+
                 fetchMore({
                   variables: {
-                    playlist,
+                    playlist: {
+                      id: playlist.id,
+                      name: playlist.name,
+                      mediaType: playlist.mediaType,
+                    },
                     limit: 10,
-                    offset: data.getPlaylistMedia.length,
+                    offset: lastItemParent
+                      ? lastItemParent.order
+                      : data.getPlaylistMedia.length,
                   },
-                })
-              }
+                });
+              }}
             />
           ) : (
             <p>No Media</p>

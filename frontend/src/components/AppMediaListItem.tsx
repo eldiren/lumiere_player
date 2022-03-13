@@ -64,7 +64,12 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
               break;
             case 2:
             case 3:
-              setPlaylist({ name: media.name, type: media.mediaType });
+              setPlaylist({
+                id: media.id,
+                name: media.name,
+                mediaType: media.mediaType,
+                offset: 0,
+              });
               break;
           }
         }}

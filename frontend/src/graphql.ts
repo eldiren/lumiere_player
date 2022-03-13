@@ -77,6 +77,10 @@ export const getMediaQuery = gql`
       name
       mediaType
       parents {
+        parent {
+          id
+          name
+        }
         order
       }
       rating
@@ -103,6 +107,10 @@ export const getPlaylistMediaQuery = gql`
       name
       mediaType
       parents {
+        parent {
+          id
+          name
+        }
         order
       }
       rating

@@ -2,7 +2,7 @@ export interface Media {
   id: string;
   mediaType: number;
   parents: {
-    id: string;
+    parent: Media;
     order: number;
   }[];
   dateModified: Date;
@@ -26,7 +26,7 @@ export interface Media {
 export interface MediaInput {
   name: string;
   parents: {
-    id: string;
+    parent: string;
     order: number;
   }[];
   rating: number;

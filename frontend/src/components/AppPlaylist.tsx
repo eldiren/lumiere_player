@@ -81,21 +81,27 @@ const AppPlaylist: React.FC = () => {
           <ListItem
             divider
             button
-            onClick={(e) => setPlaylist({ name: "Library", type: 2 })}
+            onClick={(e) =>
+              setPlaylist({ id: "", name: "Library", mediaType: 2, offset: 0 })
+            }
           >
             Library
           </ListItem>
           <ListItem
             divider
             button
-            onClick={(e) => setPlaylist({ name: "Albums", type: 2 })}
+            onClick={(e) =>
+              setPlaylist({ id: "", name: "Albums", mediaType: 2, offset: 0 })
+            }
           >
             Albums
           </ListItem>
           <ListItem
             divider
             button
-            onClick={(e) => setPlaylist({ name: "videos", type: 2 })}
+            onClick={(e) =>
+              setPlaylist({ id: "", name: "videos", mediaType: 2, offset: 0 })
+            }
           >
             Videos
           </ListItem>
@@ -111,7 +117,12 @@ const AppPlaylist: React.FC = () => {
                 divider
                 button
                 onClick={(e) =>
-                  setPlaylist({ name: playlist.name, type: playlist.mediaType })
+                  setPlaylist({
+                    id: playlist.id,
+                    name: playlist.name,
+                    mediaType: playlist.mediaType,
+                    offset: 0,
+                  })
                 }
               >
                 <ListItemText primary={playlist.name} />

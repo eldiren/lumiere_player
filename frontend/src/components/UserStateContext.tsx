@@ -73,6 +73,11 @@ export function UserStateProvider({ children }: any) {
                 return incoming;
               },
             },
+            parents: {
+              merge(_existing = [], incoming) {
+                return incoming;
+              },
+            },
           },
         },
         Query: {

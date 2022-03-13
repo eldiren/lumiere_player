@@ -14,7 +14,10 @@ import {
   ListItemText,
   ListItemSecondaryAction,
   IconButton,
-  styled
+  styled,
+  Rating,
+  ListItem,
+  Collapse,
 } from "@mui/material";
 
 import {
@@ -26,10 +29,17 @@ import {
   SkipNext,
   SkipPrevious,
   Delete,
+  Menu,
+  ChevronRight,
 } from "@mui/icons-material";
 import { useMediaState, usePlayerState } from "./AppStateContext";
-import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
+import {
+  addBookmarkMutation,
+  changeRatingMutation,
+  removeBookmarkMutation,
+} from "../graphql";
 import { useMutation } from "@apollo/client";
+import { usePlaylistState } from "./AppPlaylistContext";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",
@@ -80,16 +90,20 @@ interface ContainerProps {
 
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
+  const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
+  const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [noteValue, setNoteValue] = React.useState("");
   const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(
     null
   );
+  const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
+    React.useState<HTMLButtonElement | null>(null);
 
-  let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
 
   const [addBookmark] = useMutation(addBookmarkMutation);
   const [removeBookmark] = useMutation(removeBookmarkMutation);
+  const [changeRating] = useMutation(changeRatingMutation);
 
   const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
     useMediaState();
@@ -105,6 +119,18 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     setToggleFullscreen,
     duration,
   } = usePlayerState();
+
+  const { setPlaylist } = usePlaylistState();
+
+  const handleMediaMenuClose = () => {
+    setMediaMenuAnchorEl(null);
+    setMediaMenuOpen(false);
+  };
+
+  const handleMediaMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setMediaMenuAnchorEl(event.currentTarget);
+    setMediaMenuOpen(true);
+  };
 
   const handleBookmarkEditClose = () => {
     setAnchorEl(null);
@@ -174,9 +200,84 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <div>
                 {new Date(1000 * currentTime).toISOString().substr(11, 8)}
               </div>
-              <TrackTitle variant="h6">
-                {currentMedia.name}
-              </TrackTitle>
+              <div style={{ display: "flex", flexDirection: "row" }}>
+                <TrackTitle variant="h6">{currentMedia.name}</TrackTitle>
+                <IconButton onClick={handleMediaMenuOpen}>
+                  <Menu />
+                </IconButton>
+                <Popover
+                  onClose={handleMediaMenuClose}
+                  open={mediaMenuOpen}
+                  anchorEl={mediaMenuAnchorEl}
+                >
+                  <List>
+                    <ListItem>
+                      <Rating
+                        name={`mediaRating${currentMedia.id}`}
+                        precision={0.5}
+                        value={(currentMedia.rating / 100) * 5}
+                        onChange={(_e: any, nval: any) => {
+                          changeRating({
+                            variables: {
+                              mediaID: currentMedia.id,
+                              rating: (nval / 5) * 100,
+                            },
+                          });
+                        }}
+                      />
+                    </ListItem>
+                    <ListItemButton
+                      onClick={() => {
+                        const albumData = currentMedia.metadata.filter(
+                          (m) => m.name === "album"
+                        );
+                        if (albumData)
+                          setPlaylist({
+                            id: "",
+                            name: albumData[0].value,
+                            mediaType: 3,
+                            offset: 0
+                          });
+                        handleMediaMenuClose();
+                      }}
+                    >
+                      <ListItemText primary="Go to Album" />
+                    </ListItemButton>
+                    <ListItemButton
+                      onClick={() => setCollectionMenuOpen(!collectionMenuOpen)}
+                    >
+                      <ListItemText primary="Show in Collection" />
+                      <ChevronRight />
+                    </ListItemButton>
+                    <Collapse
+                      in={collectionMenuOpen}
+                      timeout="auto"
+                      unmountOnExit
+                    >
+                      <List component="div" disablePadding>
+                        {currentMedia.parents.map((p) => (
+                          <ListItemButton
+                            key={p.parent.id}
+                            onClick={() => {
+                              setPlaylist({
+                                id: p.parent.id,
+                                name: p.parent.name,
+                                mediaType: 2,
+                                offset: p.order > 0 ? p.order : 0
+                              });
+
+                              setCollectionMenuOpen(false);
+                              handleMediaMenuClose();
+                            }}
+                          >
+                            <ListItemText primary={p.parent.name} />
+                          </ListItemButton>
+                        ))}
+                      </List>
+                    </Collapse>
+                  </List>
+                </Popover>
+              </div>
               <div>
                 <Typography>
                   {new Date(duration * 1000).toISOString().substr(11, 8)}

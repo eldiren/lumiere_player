@@ -98,8 +98,10 @@ const Nav: React.FC = () => {
                             case 2:
                             case 3:
                               setPlaylist({
+                                id: res.id,
                                 name: res.name,
-                                type: res.mediaType,
+                                mediaType: res.mediaType,
+                                offset: 0,
                               });
                               break;
                           }
