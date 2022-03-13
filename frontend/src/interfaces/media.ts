@@ -40,6 +40,37 @@ export interface MediaInput {
   smartQuery: string;
 }
 
+export interface GetPlaylistMediaData {
+  getPlaylistMedia: Media[];
+}
+
+export interface GetPlaylistMediaVars {
+  playlist: {
+    id: string;
+    name: string;
+    mediaType: number;
+  };
+  limit: number;
+  offset: number;
+}
+
+export interface GetMediaQueryData {
+  getMedia: Media;
+}
+
+export interface GetMediaQueryVars {
+  mediaID: string;
+}
+
+export interface GetSearchResultsQueryData {
+  search: Media[];
+}
+
+export interface GetSearchResultsQueryVars {
+  query: string;
+  limit: number;
+}
+
 export const emptyMedia: Media = {
   id: '',
   mediaType: 0,

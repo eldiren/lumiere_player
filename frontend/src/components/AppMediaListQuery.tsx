@@ -4,7 +4,11 @@ import { useLazyQuery } from "@apollo/client";
 
 import { Box, List, CircularProgress, Typography } from "@mui/material";
 import AppMediaList from "./AppMediaList";
-import { Media } from "../interfaces/media";
+import {
+  GetPlaylistMediaData,
+  GetPlaylistMediaVars,
+  Media,
+} from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 
@@ -18,7 +22,9 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
     useMediaState();
 
   const [getPlaylistMedia, { loading, data, fetchMore, networkStatus }] =
-    useLazyQuery(getPlaylistMediaQuery);
+    useLazyQuery<GetPlaylistMediaData, GetPlaylistMediaVars>(
+      getPlaylistMediaQuery
+    );
 
   React.useEffect(() => {
     getPlaylistMedia({
