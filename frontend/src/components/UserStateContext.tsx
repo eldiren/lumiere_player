@@ -90,7 +90,7 @@ export function UserStateProvider({ children }: any) {
     link: from([
       errorLink,
       authLink,
-      new HttpLink({ uri: process.env.REACT_APP_API_URL }),
+      new HttpLink({ uri: import.meta.env.VITE_APP_API_URL }),
     ]),
   });
 
