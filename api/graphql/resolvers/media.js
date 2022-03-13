@@ -18,7 +18,7 @@ module.exports = {
   Query: {
     async getMedia(_, { mediaID }) {
       try {
-        const media = await Media.findById(mediaID);
+        const media = await Media.findById(mediaID).populate("parents.parent");
 
         return mediautils.addLocation([media])[0];
       } catch (err) {
@@ -42,7 +42,9 @@ module.exports = {
         return hit._id;
       });
 
-      const media = await Media.find({ _id: { $in: res } });
+      const media = await Media.find({ _id: { $in: res } }).populate(
+        "parents.parent"
+      );
 
       return mediautils.addLocation(media);
     },

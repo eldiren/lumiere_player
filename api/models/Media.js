@@ -4,7 +4,7 @@ const mediaSchema = new Schema({
   mediaType: Number,
   parents: [
     {
-      id: Schema.Types.ObjectId,
+      parent: { type: Schema.Types.ObjectId, ref: "Media" },
       order: Number,
     },
   ],
@@ -26,7 +26,7 @@ const mediaSchema = new Schema({
     },
   ],
   smart: Boolean,
-  smartQuery: String
+  smartQuery: String,
 });
 
 module.exports = model("Media", mediaSchema, "media");

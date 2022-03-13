@@ -45,7 +45,7 @@ module.exports = gql`
     value: Anything!
   }
   input MediaParentInput {
-    id: ID!
+    parent: ID!
     order: Int!
   }
   input MediaInput {
@@ -55,11 +55,11 @@ module.exports = gql`
     metadata: [MetadataInput]!
     tags: [String]!
     parents: [MediaParentInput]!
-    smart: Boolean!
+    smart: Boolean
     smartQuery: String
   }
   type MediaParent {
-    id: ID!
+    parent: Media!
     order: Int!
   }
   type Metadata {
@@ -85,8 +85,9 @@ module.exports = gql`
     smartQuery: String
   }
   input PlaylistInput {
+    id: ID
     name: String!
-    type: Int!
+    mediaType: Int!
   }
   type Query {
     auth(
@@ -121,6 +122,7 @@ module.exports = gql`
     changeRating(mediaID: ID!, rating: Int!): Media!
     addBookmark(mediaID: ID!, note: String!, time: Float!): Media!
     removeBookmark(mediaID: ID!, time: Float!): Media!
+    updateMedia(mediaID: ID!, media: MediaInput!): Media!
     createMediaUrls(fileNames: [String]!): [String]!
   }
 `;
