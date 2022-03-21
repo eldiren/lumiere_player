@@ -71,6 +71,15 @@ export interface GetSearchResultsQueryVars {
   limit: number;
 }
 
+export interface UpdateMediaMutationData {
+  updateMedia: Media;
+}
+
+export interface UpdateMediaMutationVars {
+  mediaID: string;
+  media: MediaInput;
+}
+
 export const emptyMedia: Media = {
   id: '',
   mediaType: 0,

@@ -145,5 +145,40 @@ module.exports = {
 
       if (nMedia) return nMedia;
     },
+    async updateMedia(_, { mediaID, media }) {
+      const frozenMeta = [
+        "location",
+        "playDate",
+        "playCount",
+        "size",
+        "totalTime",
+        "kind",
+      ];
+      const oMedia = await Media.findById(mediaID);
+
+      const nMedia = await Media.findByIdAndUpdate(
+        mediaID,
+        {
+          name: media.name,
+          dateModified: new Date(),
+          metadata: [
+            ...oMedia.metadata.filter((m) => frozenMeta.includes(m.name)),
+            ...media.metadata
+              .filter((m) => !frozenMeta.includes(m.name))
+              .map((m) => {
+                if (m.value === "") m.value = m.value;
+                else if (!isNaN(m.value)) m.value = parseInt(m.value);
+                else if (Date.parse(m.value)) m.value = new Date(m.value);
+
+                return m;
+              }),
+          ],
+          tags: media.tags,
+        },
+        { new: true, populate: { path: "parents.parent" } }
+      );
+
+      if (nMedia) return nMedia;
+    },
   },
 };

@@ -4,6 +4,7 @@ const mediaSchema = new Schema({
   mediaType: Number,
   parents: [
     {
+      _id: false,
       parent: { type: Schema.Types.ObjectId, ref: "Media" },
       order: Number,
     },
@@ -15,12 +16,14 @@ const mediaSchema = new Schema({
   tags: [String],
   metadata: [
     {
+      _id: false,
       name: String,
       value: Schema.Types.Mixed,
     },
   ],
   bookmarks: [
     {
+      _id: false,
       note: String,
       time: Number,
     },

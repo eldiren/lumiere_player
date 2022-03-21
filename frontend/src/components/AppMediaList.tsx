@@ -1,18 +1,18 @@
 import React from "react";
 import { Waypoint } from "react-waypoint";
-import {
-  DragDropContext,
-  Droppable,
-  Draggable,
-  DropResult,
-} from "react-beautiful-dnd";
-
 import { List } from "@mui/material";
 import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import AppMediaListItem from "./AppMediaListItem";
 import AppMediaEditDialog from "./AppMediaEditDialog";
 import { emptyMedia, Media } from "../interfaces/media";
+
+import {
+  DragDropContext,
+  Droppable,
+  Draggable,
+  DropResult,
+} from "react-beautiful-dnd";
 
 interface ContainerProps {
   media: Media[];

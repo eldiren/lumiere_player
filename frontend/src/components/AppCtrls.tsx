@@ -1,4 +1,8 @@
 import React from "react";
+import { useMediaState, usePlayerState } from "./AppStateContext";
+import { useMutation } from "@apollo/client";
+import { usePlaylistState } from "./AppPlaylistContext";
+import AppMediaEditDialog from "./AppMediaEditDialog";
 
 import {
   Slider,
@@ -32,14 +36,12 @@ import {
   Menu,
   ChevronRight,
 } from "@mui/icons-material";
-import { useMediaState, usePlayerState } from "./AppStateContext";
+
 import {
   addBookmarkMutation,
   changeRatingMutation,
   removeBookmarkMutation,
 } from "../graphql";
-import { useMutation } from "@apollo/client";
-import { usePlaylistState } from "./AppPlaylistContext";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",
@@ -90,6 +92,7 @@ interface ContainerProps {
 
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
+  const [openInfo, setOpenInfo] = React.useState(false);
   const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [noteValue, setNoteValue] = React.useState("");
@@ -182,6 +185,11 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <div ref={videoRoot}>
+      <AppMediaEditDialog
+        open={openInfo}
+        media={currentMedia}
+        close={() => setOpenInfo(false)}
+      />
       <MainContainer style={style}>
         <div>
           <PlayerCtrlContainer>
@@ -226,6 +234,9 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                         }}
                       />
                     </ListItem>
+                    <ListItemButton onClick={() => setOpenInfo(true)}>
+                      <ListItemText primary="Info" />
+                    </ListItemButton>
                     <ListItemButton
                       onClick={() => {
                         const albumData = currentMedia.metadata.filter(
@@ -236,7 +247,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                             id: "",
                             name: albumData[0].value,
                             mediaType: 3,
-                            offset: 0
+                            offset: 0,
                           });
                         handleMediaMenuClose();
                       }}
@@ -263,7 +274,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                                 id: p.parent.id,
                                 name: p.parent.name,
                                 mediaType: 2,
-                                offset: p.order > 0 ? p.order : 0
+                                offset: p.order > 0 ? p.order : 0,
                               });
 
                               setCollectionMenuOpen(false);

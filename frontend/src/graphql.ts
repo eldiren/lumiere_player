@@ -76,6 +76,7 @@ export const getMediaQuery = gql`
       id
       name
       mediaType
+      tags
       parents {
         parent {
           id
@@ -106,6 +107,7 @@ export const getPlaylistMediaQuery = gql`
       id
       name
       mediaType
+      tags
       parents {
         parent {
           id
@@ -186,6 +188,7 @@ export const getSearchResultsQuery = gql`
       id
       name
       mediaType
+      tags
       parents {
         order
       }
@@ -218,6 +221,36 @@ export const removeBookmarkMutation = gql`
   mutation removeBookmark($mediaID: ID!, $time: Float!) {
     removeBookmark(mediaID: $mediaID, time: $time) {
       id
+      bookmarks {
+        time
+        note
+      }
+    }
+  }
+`;
+
+export const updateMediaMutation = gql`
+  mutation updateMedia(
+    $mediaID: ID!
+    $media: MediaInput!
+  ) {
+    updateMedia(mediaID: $mediaID, media: $media) {
+      id
+      name
+      mediaType
+      tags
+      parents {
+        parent {
+          id
+          name
+        }
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
       bookmarks {
         time
         note
