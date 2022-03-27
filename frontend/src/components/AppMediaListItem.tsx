@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowDownward, Help, Info } from "@mui/icons-material";
-import { Media } from "../interfaces/media";
+import { Media, MediaType } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 
@@ -58,12 +58,13 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       <ListItemButton
         onClick={() => {
           switch (media.mediaType) {
-            case 0:
-            case 1:
+            case MediaType.AudioTrack:
+            case MediaType.VideoTrack:
               getMedia(media.id);
               break;
-            case 2:
-            case 3:
+            case MediaType.Playlist:
+            case MediaType.Album:
+            case MediaType.Collection:
               setPlaylist({
                 id: media.id,
                 name: media.name,

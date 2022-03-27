@@ -6,6 +6,8 @@ module.exports = gql`
   enum MediaType {
     TRACK
     VIDEO
+    PLAYLIST
+    ALBUM
     COLLECTION
   }
   type User {

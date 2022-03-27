@@ -6,6 +6,13 @@ const https = require("https");
 require("dotenv").config();
 
 module.exports = {
+  MediaType: {
+    TRACK: 0,
+    VIDEO: 1,
+    PLAYLIST: 2,
+    ALBUM: 3,
+    COLLECTION: 4
+  },
   addLocation(mediaList) {
     const media = mediaList.map((m) => {
       for (let i = 0; i < m.metadata.length; i++) {

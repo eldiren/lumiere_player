@@ -3,7 +3,7 @@ import { useDropzone } from "react-dropzone";
 import axios from "axios";
 import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "@apollo/client";
-import { Media } from "../interfaces/media";
+import { Media, MediaType } from "../interfaces/media";
 import { usePlaylistState } from "./AppPlaylistContext";
 
 import {
@@ -82,7 +82,12 @@ const AppPlaylist: React.FC = () => {
             divider
             button
             onClick={(e) =>
-              setPlaylist({ id: "", name: "Library", mediaType: 2, offset: 0 })
+              setPlaylist({
+                id: "",
+                name: "Library",
+                mediaType: MediaType.Playlist,
+                offset: 0,
+              })
             }
           >
             Library
@@ -91,7 +96,12 @@ const AppPlaylist: React.FC = () => {
             divider
             button
             onClick={(e) =>
-              setPlaylist({ id: "", name: "Albums", mediaType: 2, offset: 0 })
+              setPlaylist({
+                id: "",
+                name: "Albums",
+                mediaType: MediaType.Playlist,
+                offset: 0,
+              })
             }
           >
             Albums
@@ -100,7 +110,12 @@ const AppPlaylist: React.FC = () => {
             divider
             button
             onClick={(e) =>
-              setPlaylist({ id: "", name: "videos", mediaType: 2, offset: 0 })
+              setPlaylist({
+                id: "",
+                name: "videos",
+                mediaType: MediaType.Playlist,
+                offset: 0,
+              })
             }
           >
             Videos

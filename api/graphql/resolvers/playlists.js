@@ -1,5 +1,5 @@
 const Media = require("../../models/Media");
-const mediautils = require("../../util/media");
+const { addLocation, MediaType }  = require("../../util/media");
 const mongoose = require("mongoose");
 
 require("dotenv").config();
@@ -27,8 +27,12 @@ module.exports = {
         if (playlist.name === "Library") {
           // nothing has to be done fetch everything
         } else if (playlist.name === "Albums") {
-          finalQuery.push({ $match: { mediaType: 3 } });
-        } else if (playlist.mediaType === 2) {
+          finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
+        } else if (
+          [MediaType.PLAYLIST, MediaType.COLLECTION].includes(
+            playlist.mediaType
+          )
+        ) {
           const plistType = await Media.findById(playlist.id);
 
           if (plistType.smart) {
@@ -66,7 +70,7 @@ module.exports = {
               },
             });
           }
-        } else if (playlist.mediaType === 3) {
+        } else if (playlist.mediaType === MediaType.ALBUM) {
           finalQuery.push({
             $match: { album: playlist.name },
           });
@@ -132,7 +136,7 @@ module.exports = {
 
         const media = await Media.populate(plist, { path: "parents.parent" });
 
-        return mediautils.addLocation(media);
+        return addLocation(media);
       } catch (err) {
         throw new Error(err);
       }

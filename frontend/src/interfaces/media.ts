@@ -1,6 +1,14 @@
+export enum MediaType {
+  AudioTrack = 0,
+  VideoTrack,
+  Playlist,
+  Album,
+  Collection
+}
+
 export interface Media {
   id: string;
-  mediaType: number;
+  mediaType: MediaType;
   parents: {
     parent: Media;
     order: number;
@@ -30,7 +38,7 @@ export interface MediaInput {
     order: number;
   }[];
   rating: number;
-  mediaType: number;
+  mediaType: MediaType;
   metadata: {
     name: string;
     value: any;
@@ -48,7 +56,7 @@ export interface GetPlaylistMediaVars {
   playlist: {
     id: string;
     name: string;
-    mediaType: number;
+    mediaType: MediaType;
   };
   limit: number;
   offset: number;
@@ -82,7 +90,7 @@ export interface UpdateMediaMutationVars {
 
 export const emptyMedia: Media = {
   id: '',
-  mediaType: 0,
+  mediaType: MediaType.AudioTrack,
   dateModified: new Date(),
   dateAdded: new Date(),
   name: '',
