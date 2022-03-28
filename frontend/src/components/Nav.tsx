@@ -1,7 +1,17 @@
 import React from "react";
-import { Help, Search } from "@mui/icons-material";
-import { getSearchResultsQuery } from "../graphql";
-import { useLazyQuery } from "@apollo/client";
+import { addPlaylistMutation, getSearchResultsQuery } from "../graphql";
+import { useLazyQuery, useMutation } from "@apollo/client";
+import { styled } from "@mui/system";
+import { useMediaState, useNavNotificationState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
+
+import {
+  ChevronLeft,
+  ChevronRight,
+  Help,
+  PlaylistAdd,
+  Search,
+} from "@mui/icons-material";
 
 import {
   Avatar,
@@ -14,12 +24,23 @@ import {
   Popper,
   TextField,
   Typography,
-  styled
+  LinearProgress,
+  IconButton,
+  Popover,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Button,
 } from "@mui/material";
 
-import { Media } from "../interfaces/media";
-import { useMediaState } from "./AppStateContext";
-import { usePlaylistState } from "./AppPlaylistContext";
+import {
+  AddPlaylistMutationData,
+  AddPlaylistMutationVars,
+  GetSearchResultsQueryData,
+  GetSearchResultsQueryVars,
+  MediaType,
+} from "../interfaces/media";
 
 const MainContainer = styled("nav")(({ theme }) => ({
   display: "grid",
@@ -29,7 +50,13 @@ const MainContainer = styled("nav")(({ theme }) => ({
   backgroundColor: theme.palette.primary.main,
 }));
 
-const SearchContainer = styled("div")(({ theme }) => ({
+const LogoContainer = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexDirection: "row",
+  alignItems: "center",
+}));
+
+const SearchContainer = styled("div")(() => ({
   display: "flex",
   alignItems: "flex-end",
   justifyContent: "flex-end",
@@ -38,12 +65,18 @@ const SearchContainer = styled("div")(({ theme }) => ({
 const Nav: React.FC = () => {
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
-  const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
-  const open = Boolean(anchorEl);
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
+  const [searchAnchorEl, setSearchAnchorEl] =
+    React.useState<null | HTMLElement>(null);
+  const [playlistType, setPlaylistType] = React.useState(2);
+  const [playlistName, setPlaylistName] = React.useState("");
+  const [playlistAddAnchorEl, setPlaylistAddAnchorEl] =
+    React.useState<HTMLButtonElement | null>(null);
+  const searchOpen = Boolean(searchAnchorEl);
+  const playlistAddOpen = Boolean(playlistAddAnchorEl);
+  const [addPlaylist] = useMutation<
+    AddPlaylistMutationData,
+    AddPlaylistMutationVars
+  >(addPlaylistMutation);
 
   const [getSearchResults, { loading, data }] = useLazyQuery<
     GetSearchResultsQueryData,
@@ -55,25 +88,85 @@ const Nav: React.FC = () => {
   const searchMedia = (e: any) => {
     const { value } = e.target;
 
-    if (!anchorEl) setAnchorEl(e.currentTarget);
+    if (!searchAnchorEl) setSearchAnchorEl(e.currentTarget);
 
     getSearchResults({
       variables: { query: value, limit: 10 },
     });
   };
 
+  const handleAddPlaylist = () => {
+    setPlaylistAddAnchorEl(null);
+    addPlaylist({
+      variables: {
+        name: playlistName,
+        type: playlistType,
+      },
+    });
+  };
+
   return (
     <MainContainer>
-      <Typography>Lumiere Player</Typography>
-
+      <LogoContainer>
+        <Typography>Lumiere Player</Typography>
+        <IconButton
+          onClick={(e) => {
+            setPlaylistAddAnchorEl(e.currentTarget);
+          }}
+        >
+          <PlaylistAdd />
+        </IconButton>
+        <Popover
+          onClose={() => setPlaylistAddAnchorEl(null)}
+          open={playlistAddOpen}
+          anchorEl={playlistAddAnchorEl}
+        >
+          <div style={{ padding: "10px" }}>
+            <FormControl fullWidth>
+              <InputLabel id="playlistType">Type</InputLabel>
+              <Select
+                labelId="playlistType"
+                id="playlistTypeSelect"
+                value={playlistType}
+                label="Type"
+                onChange={(e) => setPlaylistType(Number(e.target.value))}
+              >
+                <MenuItem value={2}>Playlist</MenuItem>
+                <MenuItem value={4}>Collection</MenuItem>
+              </Select>
+            </FormControl>
+            <TextField
+              fullWidth
+              name="playlistName"
+              label="Name"
+              onChange={(e: any) => setPlaylistName(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              style={{ marginTop: "5px" }}
+              onClick={handleAddPlaylist}
+            >
+              Add
+            </Button>
+          </div>
+        </Popover>
+      </LogoContainer>
       <SearchContainer>
         <div>
           <Search />
         </div>
-        <TextField onChange={searchMedia} style={{ width: 200 }} />
+        <TextField
+          onClick={searchMedia}
+          onChange={searchMedia}
+          style={{ width: 200 }}
+        />
       </SearchContainer>
-      <Popper open={open} anchorEl={anchorEl} placement="bottom-start">
-        <ClickAwayListener onClickAway={handleClose}>
+      <Popper
+        open={searchOpen}
+        anchorEl={searchAnchorEl}
+        placement="bottom-start"
+      >
+        <ClickAwayListener onClickAway={() => setSearchAnchorEl(null)}>
           <div
             style={{
               backgroundColor: "#333",
@@ -122,10 +215,11 @@ const Nav: React.FC = () => {
                           artist = artist ? artist + " - " : "";
                           return `${artist}${
                             {
-                              0: "Track",
-                              1: "Video",
-                              2: "Collection",
-                              3: "Album",
+                              [MediaType.AudioTrack]: "Track",
+                              [MediaType.VideoTrack]: "Video",
+                              [MediaType.Playlist]: "Playlist",
+                              [MediaType.Album]: "Album",
+                              [MediaType.Collection]: "Collection",
                             }[res.mediaType]
                           }`;
                         })()}

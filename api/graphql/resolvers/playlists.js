@@ -1,5 +1,5 @@
 const Media = require("../../models/Media");
-const { addLocation, MediaType }  = require("../../util/media");
+const { addLocation, MediaType } = require("../../util/media");
 const mongoose = require("mongoose");
 
 require("dotenv").config();
@@ -143,8 +143,20 @@ module.exports = {
     },
   },
   Mutation: {
-    async addPlaylist(_, { name }, context) {
-      return;
+    async addPlaylist(_, { name, type }) {
+      const insertRes = await Media.collection.insertOne({
+        dateModified: new Date(),
+        dateAdded: new Date(),
+        mediaType: type,
+        rating: 0,
+        name,
+        metadata: [],
+        tags: [],
+        parents: [],
+        bookmarks: [],
+      });
+
+      return { ...insertRes.ops[0], id: insertRes.ops[0]._id };
     },
     async reorderPlaylist(_, { playlist, startMediaID, endMediaID }) {
       const plist = await Playlist.findOne({ name: playlist });

@@ -114,7 +114,7 @@ module.exports = gql`
     register(registerInput: RegisterInput!): User!
     followUser(username: String!): Boolean!
     addMedia(media: [MediaInput]!): [Media]!
-    addPlaylist(name: String!): [Media]!
+    addPlaylist(name: String!, type: Int!): Media!
     reorderPlaylist(
       playlist: PlaylistInput!
       startMediaID: String!

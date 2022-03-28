@@ -258,3 +258,25 @@ export const updateMediaMutation = gql`
     }
   }
 `;
+export const addPlaylistMutation = gql`
+  mutation addPlaylist($name: String!, $type: Int!) {
+    addPlaylist(name: $name, type: $type) {
+      id
+      name
+      mediaType
+      tags
+      parents {
+        parent {
+          id
+          name
+        }
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+    }
+  }
+`;

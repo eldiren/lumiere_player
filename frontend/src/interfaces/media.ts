@@ -88,6 +88,15 @@ export interface UpdateMediaMutationVars {
   media: MediaInput;
 }
 
+export interface AddPlaylistMutationData {
+  addPlaylist: Media;
+}
+
+export interface AddPlaylistMutationVars {
+  name: string;
+  type: number;
+}
+
 export const emptyMedia: Media = {
   id: '',
   mediaType: MediaType.AudioTrack,
