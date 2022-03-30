@@ -120,6 +120,16 @@ const addMediaPost = async (req, res) => {
       name: "mediaCount",
       value: metadata.common.track.of,
     });
+  if (metadata.common.disk.no)
+    metadataInput.push({
+      name: "diskNumber",
+      value: metadata.common.disk.no,
+    });
+  if (metadata.common.disk.of)
+    metadataInput.push({
+      name: "diskCount",
+      value: metadata.common.disk.of,
+    });
   if (metadata.common.picture)
     metadataInput.push({
       name: "artworkCount",
