@@ -2,7 +2,7 @@ const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
 const mediautils = require("../../util/media");
-const { addLocation } = require("../../util/media");
+const { addLocation, addAlbum } = require("../../util/media");
 
 require("dotenv").config();
 
@@ -178,7 +178,11 @@ module.exports = {
         { new: true, populate: { path: "parents.parent" } }
       );
 
-      if (nMedia) return nMedia;
+      if (nMedia) {
+        addAlbum(nMedia);
+
+        return nMedia;
+      }
     },
   },
 };
