@@ -102,8 +102,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
 
-  let videoRoot = React.useRef<HTMLDivElement>(null);
-
   const [addBookmark] = useMutation(addBookmarkMutation);
   const [removeBookmark] = useMutation(removeBookmarkMutation);
   const [changeRating] = useMutation(changeRatingMutation);
@@ -184,7 +182,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   };
 
   return (
-    <div ref={videoRoot}>
+    <div onClick={(e) => e.stopPropagation()}>
       <AppMediaEditDialog
         open={openInfo}
         media={currentMedia}

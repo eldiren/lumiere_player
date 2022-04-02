@@ -5,21 +5,52 @@ import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { Media } from "../interfaces/media";
+import AppCtrls from "./AppCtrls";
 
 interface VideoElementProps {
   isFullscreen: boolean | (() => void);
   media: Media;
 }
 
+interface CtrlsContainerProps {
+  displayCtrls: boolean | (() => void);
+}
+
+const VideoContainer = styled("div")(() => ({
+  display: "grid",
+}));
+
+const CtrlsContainer = styled("div")<CtrlsContainerProps>(
+  ({ displayCtrls }) => ({
+    display: displayCtrls ? "grid" : "none",
+    width: "100%",
+    gridRow: "1",
+    gridColumn: "1",
+    zIndex: "1",
+    alignItems: "end",
+  })
+);
+
 const VideoElement = styled("video", {
   shouldForwardProp: (props) => props !== "isFullscreen",
 })<VideoElementProps>(({ media, isFullscreen }) => {
   const kind = media.metadata.find((e: any) => e.name === "kind");
-  if (isFullscreen) return { width: "100%", height: "100vh" };
-  if (kind?.value === "MPEG-4 video file")
-    return { width: "100%", height: "240px" };
+  let value = {
+    gridRow: "1",
+    gridColumn: "1",
+    width: "0px",
+    height: "0px",
+  };
 
-  return { width: "0px", height: "0px" };
+  if (isFullscreen) {
+    value["width"] = "100%";
+    value["height"] = "100vh";
+  } else if (kind?.value === "MPEG-4 video file") {
+    value["width"] = "100%";
+    value["height"] = "240px";
+  }
+
+  return value;
 });
 
 interface ContainerProps {
@@ -50,6 +81,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [addedPlay, setAddedPlay] = React.useState(false);
   const [isFullscreen] = useFullScreen(videoRoot);
+  const [ctrlsActive, setCtrlsActive] = React.useState(false);
 
   const keyCheck = React.useCallback((e) => {
     const videoEle = videoPlayer.current;
@@ -135,6 +167,11 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     setToggleNextMedia(true);
   };
 
+  const handleCtrls = () => {
+    if (isFullscreen) setCtrlsActive(!ctrlsActive);
+    else setCtrlsActive(false);
+  };
+
   React.useEffect(() => {
     if (togglePlayPostion) {
       const videoEle = videoPlayer.current;
@@ -159,9 +196,13 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     }
   }, [toggleFullscreen]);
 
+  React.useEffect(() => {
+    setCtrlsActive(false);
+  }, [isFullscreen]);
+
   return (
     <div ref={videoRoot}>
-      <div style={style}>
+      <VideoContainer style={style} onClick={handleCtrls}>
         <VideoElement
           isFullscreen={isFullscreen}
           media={currentMedia}
@@ -177,7 +218,10 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
           }}
           onEnded={handleEnd}
         />
-      </div>
+        <CtrlsContainer displayCtrls={ctrlsActive}>
+          <AppCtrls />
+        </CtrlsContainer>
+      </VideoContainer>
     </div>
   );
 };
