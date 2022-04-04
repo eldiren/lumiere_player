@@ -16,6 +16,12 @@ import {
   Typography,
 } from "@mui/material";
 
+const TrackTitle = styled(Typography)(() => ({
+  width: "30vw",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+}));
+
 interface ContainerProps {
   innerRef?: any;
   media: Media;
@@ -81,7 +87,8 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
           </Avatar>
         </ListItemAvatar>
         <ListItemText
-          primary={media.name}
+
+          primary={<TrackTitle>{media.name}</TrackTitle>}
           secondary={media.metadata.find((e) => e.name === "artist")?.value}
         />
       </ListItemButton>
