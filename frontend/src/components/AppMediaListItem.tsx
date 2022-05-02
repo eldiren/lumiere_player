@@ -14,6 +14,8 @@ import {
   ListItem,
   styled,
   Typography,
+  ListItemIcon,
+  Checkbox,
 } from "@mui/material";
 
 const TrackTitle = styled(Typography)(() => ({
@@ -25,8 +27,11 @@ const TrackTitle = styled(Typography)(() => ({
 interface ContainerProps {
   innerRef?: any;
   media: Media;
-  openInfo: (item: Media) => void;
+  openInfo: (item: Media[]) => void;
   ratingChange: (mediaID: string, rating: number) => void;
+  showSelect: boolean;
+  selected: boolean;
+  onSelect: () => void;
 }
 
 const AppMediaListItem: React.FC<ContainerProps> = ({
@@ -34,6 +39,9 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   media,
   ratingChange,
   openInfo,
+  selected,
+  onSelect,
+  showSelect = false,
   ...props
 }) => {
   const { getMedia } = useMediaState();
@@ -47,7 +55,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       disablePadding
       secondaryAction={
         <>
-          <IconButton onClick={() => openInfo(media)}>
+          <IconButton onClick={() => openInfo([media])}>
             <Info />
           </IconButton>
           <Rating
@@ -61,6 +69,16 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
         </>
       }
     >
+      {showSelect ? (
+        <ListItemIcon>
+          <Checkbox
+            edge="start"
+            checked={selected}
+            onChange={onSelect}
+            disableRipple
+          />
+        </ListItemIcon>
+      ) : null}
       <ListItemButton
         onClick={() => {
           switch (media.mediaType) {
@@ -87,7 +105,6 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
           </Avatar>
         </ListItemAvatar>
         <ListItemText
-
           primary={<TrackTitle>{media.name}</TrackTitle>}
           secondary={media.metadata.find((e) => e.name === "artist")?.value}
         />

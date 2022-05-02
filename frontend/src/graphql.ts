@@ -231,10 +231,10 @@ export const removeBookmarkMutation = gql`
 
 export const updateMediaMutation = gql`
   mutation updateMedia(
-    $mediaID: ID!
-    $media: MediaInput!
+    $mediaID: [ID]!
+    $updates: [MediaUpdateInput]!
   ) {
-    updateMedia(mediaID: $mediaID, media: $media) {
+    updateMedia(mediaID: $mediaID, updates: $updates) {
       id
       name
       mediaType
@@ -258,6 +258,7 @@ export const updateMediaMutation = gql`
     }
   }
 `;
+
 export const addPlaylistMutation = gql`
   mutation addPlaylist($name: String!, $type: Int!) {
     addPlaylist(name: $name, type: $type) {

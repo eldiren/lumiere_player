@@ -1,17 +1,10 @@
 import React from "react";
 import { addPlaylistMutation, getSearchResultsQuery } from "../graphql";
 import { useLazyQuery, useMutation } from "@apollo/client";
-import { styled } from "@mui/system";
-import { useMediaState, useNavNotificationState } from "./AppStateContext";
+import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Help,
-  PlaylistAdd,
-  Search,
-} from "@mui/icons-material";
+import { Help, PlaylistAdd, Search } from "@mui/icons-material";
 
 import {
   Avatar,
@@ -24,7 +17,6 @@ import {
   Popper,
   TextField,
   Typography,
-  LinearProgress,
   IconButton,
   Popover,
   FormControl,
@@ -32,6 +24,7 @@ import {
   Select,
   MenuItem,
   Button,
+  styled,
 } from "@mui/material";
 
 import {
@@ -50,7 +43,7 @@ const MainContainer = styled("nav")(({ theme }) => ({
   backgroundColor: theme.palette.primary.main,
 }));
 
-const LogoContainer = styled("div")(({ theme }) => ({
+const LogoContainer = styled("div")(() => ({
   display: "flex",
   flexDirection: "row",
   alignItems: "center",
@@ -165,6 +158,7 @@ const Nav: React.FC = () => {
         open={searchOpen}
         anchorEl={searchAnchorEl}
         placement="bottom-start"
+        style={{ zIndex: 2 }}
       >
         <ClickAwayListener onClickAway={() => setSearchAnchorEl(null)}>
           <div
@@ -199,6 +193,8 @@ const Nav: React.FC = () => {
                             });
                             break;
                         }
+
+                        setSearchAnchorEl(null);
                       }}
                     >
                       <ListItemAvatar>

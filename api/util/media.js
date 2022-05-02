@@ -10,8 +10,14 @@ const MediaType = {
   VIDEO: 1,
   PLAYLIST: 2,
   ALBUM: 3,
-  COLLECTION: 4
-}
+  COLLECTION: 4,
+};
+
+const MediaUpdateType = {
+  ADD: 0,
+  EDIT: 1,
+  DELETE: 2,
+};
 
 const addLocation = (mediaList) => {
   const media = mediaList.map((m) => {
@@ -25,38 +31,40 @@ const addLocation = (mediaList) => {
   });
 
   return media;
-}
+};
 
 const addAlbum = async (media) => {
-  const album = media.metadata.filter((m) => m.name === "album").pop();
+  for (let i = 0; i < media.length; i++) {
+    const album = media[i].metadata.filter((m) => m.name === "album").pop();
 
-  if (album) {
-    const albumMedia = await Media.findOne({
-      name: album.value,
-      mediaType: MediaType.ALBUM,
-    });
-
-    if (!albumMedia) {
-      await Media.collection.insertOne({
-        dateModified: new Date(),
-        dateAdded: new Date(),
-        mediaType: MediaType.ALBUM,
-        rating: 0,
+    if (album) {
+      const albumMedia = await Media.findOne({
         name: album.value,
-        metadata: media.metadata.filter((m) =>
-          ["artist", "artworkCount", "year"].includes(m.name)
-        ),
-        tags: [],
-        parents: [],
-        bookmarks: [],
+        mediaType: MediaType.ALBUM,
       });
+
+      if (!albumMedia) {
+        await Media.collection.insertOne({
+          dateModified: new Date(),
+          dateAdded: new Date(),
+          mediaType: MediaType.ALBUM,
+          rating: 0,
+          name: album.value,
+          metadata: media[i].metadata.filter((m) =>
+            ["artist", "artworkCount", "year"].includes(m.name)
+          ),
+          tags: [],
+          parents: [],
+          bookmarks: [],
+        });
+      }
     }
   }
-}
+};
 
 const addMediaPost = async (req, res) => {
   const mediaUrl = `${process.env.S3_ENDPOINT}/${req.body.Key}`;
-  const location = req.body.Key.split('/').slice(1).join('/');
+  const location = req.body.Key.split("/").slice(1).join("/");
   const fileName = location.split("/").slice(-1)[0];
 
   const headers = await new Promise((resolve) => {
@@ -171,14 +179,15 @@ const addMediaPost = async (req, res) => {
     bookmarks: [],
   });
 
-  if(insertRes.ops[0]) {
-    addAlbum(insertRes.ops[0])
+  if (insertRes.ops[0]) {
+    addAlbum([insertRes.ops[0]]);
   }
-}
+};
 
 module.exports = {
   MediaType,
+  MediaUpdateType,
   addLocation,
   addAlbum,
-  addMediaPost
+  addMediaPost,
 };

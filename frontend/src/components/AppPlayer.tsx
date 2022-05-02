@@ -20,16 +20,16 @@ const VideoContainer = styled("div")(() => ({
   display: "grid",
 }));
 
-const CtrlsContainer = styled("div")<CtrlsContainerProps>(
-  ({ displayCtrls }) => ({
-    display: displayCtrls ? "grid" : "none",
-    width: "100%",
-    gridRow: "1",
-    gridColumn: "1",
-    zIndex: "1",
-    alignItems: "end",
-  })
-);
+const CtrlsContainer = styled("div", {
+  shouldForwardProp: (props) => props !== "displayCtrls",
+})<CtrlsContainerProps>(({ displayCtrls }) => ({
+  display: displayCtrls ? "grid" : "none",
+  width: "100%",
+  gridRow: "1",
+  gridColumn: "1",
+  zIndex: "1",
+  alignItems: "end",
+}));
 
 const VideoElement = styled("video", {
   shouldForwardProp: (props) => props !== "isFullscreen",

@@ -1,6 +1,6 @@
 import React from "react";
 import { Waypoint } from "react-waypoint";
-import { List } from "@mui/material";
+import { Button, IconButton, List, ListSubheader } from "@mui/material";
 import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import AppMediaListItem from "./AppMediaListItem";
@@ -13,12 +13,13 @@ import {
   Draggable,
   DropResult,
 } from "react-beautiful-dnd";
+import { MoreVert } from "@mui/icons-material";
 
 interface ContainerProps {
   media: Media[];
   albums?: boolean;
   onLoadMore: any;
-  playlist: { id: string, name: string; mediaType: number };
+  playlist: { id: string; name: string; mediaType: number };
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({
@@ -26,16 +27,12 @@ const AppMediaList: React.FC<ContainerProps> = ({
   onLoadMore,
   playlist,
 }) => {
-  const [open, setOpen] = React.useState<{ [key: number]: any }>({});
   const [openInfo, setOpenInfo] = React.useState(false);
-  const [infoMedia, setInfoMedia] = React.useState<Media>(emptyMedia);
+  const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
+  const [showSelect, setShowSelect] = React.useState(false);
 
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
   const [changeRating] = useMutation(changeRatingMutation);
-
-  const handleOpen = (index: number) => {
-    setOpen({ [index]: true });
-  };
 
   const ratingChange = (mediaID: string, rating: number) => {
     changeRating({
@@ -46,7 +43,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
     });
   };
 
-  const handleOpenInfo = (item: Media) => {
+  const handleOpenInfo = (item: Media[]) => {
     setInfoMedia(item);
     setOpenInfo(true);
   };
@@ -73,23 +70,60 @@ const AppMediaList: React.FC<ContainerProps> = ({
     });
   };
 
+  const handleSelect = (media: Media) => {
+    let mSelected = infoMedia.slice();
+    const mIdx = mSelected.findIndex((m) => m.id === media.id);
+
+    if (mIdx > -1) mSelected = mSelected.filter((m) => m.id !== media.id);
+    else mSelected.push(media);
+
+    setInfoMedia(mSelected);
+  };
+
+  React.useEffect(() => {
+    if (!showSelect) setInfoMedia([]);
+  }, [showSelect]);
+
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
       <Droppable droppableId="mediaDroppable">
-        {(provided, snapshot) => (
+        {(provided, _snapshot) => (
           <>
             <AppMediaEditDialog
               open={openInfo}
-              media={infoMedia}
+              media={infoMedia.length > 0 ? infoMedia : [emptyMedia]}
               close={handleClose}
             />
-            <List ref={provided.innerRef} {...provided.droppableProps}>
+            <List
+              subheader={
+                <ListSubheader
+                  style={{ display: "flex", justifyContent: "space-between" }}
+                >
+                  <div>{playlist.name}</div>
+                  <div style={{ display: "flex", alignItems: "center" }}>
+                    <Button
+                      variant="contained"
+                      onClick={() => setShowSelect(!showSelect)}
+                    >
+                      {showSelect ? <>Cancel</> : <>Select</>}
+                    </Button>
+                    {showSelect ? (
+                      <IconButton onClick={() => handleOpenInfo(infoMedia)}>
+                        <MoreVert />
+                      </IconButton>
+                    ) : null}
+                  </div>
+                </ListSubheader>
+              }
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+            >
               {[...media]
                 .sort((a, b) => a.order - b.order)
                 .map((media, i) => {
                   return (
                     <Draggable key={media.id} draggableId={media.id} index={i}>
-                      {(provided, snapshot) => (
+                      {(provided, _snapshot) => (
                         <AppMediaListItem
                           innerRef={provided.innerRef}
                           {...provided.draggableProps}
@@ -97,6 +131,11 @@ const AppMediaList: React.FC<ContainerProps> = ({
                           ratingChange={ratingChange}
                           media={media}
                           openInfo={handleOpenInfo}
+                          selected={
+                            infoMedia.findIndex((m) => m.id === media.id) > -1
+                          }
+                          onSelect={() => handleSelect(media)}
+                          showSelect={showSelect}
                         />
                       )}
                     </Draggable>

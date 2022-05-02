@@ -6,6 +6,12 @@ export enum MediaType {
   Collection
 }
 
+export enum MediaUpdateType {
+  Add = 0,
+  Edit,
+  Delete,
+}
+
 export interface Media {
   id: string;
   mediaType: MediaType;
@@ -48,6 +54,12 @@ export interface MediaInput {
   smartQuery: string;
 }
 
+export interface MediaUpdateInput {
+  name: string;
+  value: any;
+  edit: number;
+}
+
 export interface GetPlaylistMediaData {
   getPlaylistMedia: Media[];
 }
@@ -84,8 +96,8 @@ export interface UpdateMediaMutationData {
 }
 
 export interface UpdateMediaMutationVars {
-  mediaID: string;
-  media: MediaInput;
+  mediaID: string[];
+  updates: MediaUpdateInput[];
 }
 
 export interface AddPlaylistMutationData {

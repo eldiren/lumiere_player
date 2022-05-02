@@ -185,7 +185,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     <div onClick={(e) => e.stopPropagation()}>
       <AppMediaEditDialog
         open={openInfo}
-        media={currentMedia}
+        media={[currentMedia]}
         close={() => setOpenInfo(false)}
       />
       <MainContainer style={style}>

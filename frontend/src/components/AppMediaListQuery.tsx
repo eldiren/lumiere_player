@@ -1,16 +1,16 @@
 import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
 import { useLazyQuery } from "@apollo/client";
-
-import { Box, List, CircularProgress, Typography } from "@mui/material";
+import { Box, List, CircularProgress } from "@mui/material";
 import AppMediaList from "./AppMediaList";
+import { useMediaState } from "./AppStateContext";
+import { usePlaylistState } from "./AppPlaylistContext";
+
 import {
   GetPlaylistMediaData,
   GetPlaylistMediaVars,
   Media,
 } from "../interfaces/media";
-import { useMediaState } from "./AppStateContext";
-import { usePlaylistState } from "./AppPlaylistContext";
 
 interface ContainerProps {
   style?: any;
@@ -80,7 +80,6 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <>
-      <Typography variant="h5">{playlist.name}</Typography>
       <Box style={style} flexDirection="column">
         <List>
           {loading || networkStatus === 4 ? (

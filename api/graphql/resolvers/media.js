@@ -1,8 +1,7 @@
 const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
-const mediautils = require("../../util/media");
-const { addLocation, addAlbum } = require("../../util/media");
+const { addLocation, addAlbum, MediaUpdateType } = require("../../util/media");
 
 require("dotenv").config();
 
@@ -14,13 +13,21 @@ const client = new Client({
   },
 });
 
+const parseVal = (val) => {
+  if (val === "") val = val;
+  else if (!isNaN(val)) val = parseInt(val);
+  else if (Date.parse(val)) val = new Date(val);
+
+  return val;
+};
+
 module.exports = {
   Query: {
     async getMedia(_, { mediaID }) {
       try {
         const media = await Media.findById(mediaID).populate("parents.parent");
 
-        return mediautils.addLocation([media])[0];
+        return addLocation([media])[0];
       } catch (err) {
         throw new Error(err);
       }
@@ -46,7 +53,7 @@ module.exports = {
         "parents.parent"
       );
 
-      return mediautils.addLocation(media);
+      return addLocation(media);
     },
   },
   Mutation: {
@@ -145,38 +152,64 @@ module.exports = {
 
       if (nMedia) return nMedia;
     },
-    async updateMedia(_, { mediaID, media }) {
-      const frozenMeta = [
-        "location",
-        "playDate",
-        "playCount",
-        "size",
-        "totalTime",
-        "kind",
-      ];
-      const oMedia = await Media.findById(mediaID);
+    async updateMedia(_, { mediaID, updates }) {
+      const oMedia = await Media.find({ _id: { $in: mediaID } });
 
-      const nMedia = await Media.findByIdAndUpdate(
-        mediaID,
-        {
-          name: media.name,
-          dateModified: new Date(),
-          metadata: [
-            ...oMedia.metadata.filter((m) => frozenMeta.includes(m.name)),
-            ...media.metadata
-              .filter((m) => !frozenMeta.includes(m.name))
-              .map((m) => {
-                if (m.value === "") m.value = m.value;
-                else if (!isNaN(m.value)) m.value = parseInt(m.value);
-                else if (Date.parse(m.value)) m.value = new Date(m.value);
+      let nMedia = [];
 
-                return m;
-              }),
-          ],
-          tags: media.tags,
-        },
-        { new: true, populate: { path: "parents.parent" } }
-      );
+      const nameIdx = updates.findIndex((d) => d.name === "name");
+      const tagsIdx = updates.findIndex((d) => d.name === "tags");
+
+      for (i = 0; i < oMedia.length; i++) {
+        let nMeta = oMedia[i].metadata.slice();
+
+        for (j = 0; j < updates.length; j++) {
+          let metaVal = { name: updates[j].name, value: updates[j].value };
+
+          if (
+            [
+              "name",
+              "tags",
+              "location",
+              "playDate",
+              "playCount",
+              "size",
+              "totalTime",
+              "kind",
+            ].includes(metaVal.name)
+          )
+            continue;
+
+          switch (updates[j].edit) {
+            case MediaUpdateType.ADD:
+            case MediaUpdateType.EDIT:
+              const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
+              if (mIdx > -1) nMeta[mIdx].value = metaVal.value;
+              else {
+                metaVal.value = parseVal(metaVal.value);
+
+                nMeta.unshift(metaVal);
+              }
+              break;
+            case MediaUpdateType.DELETE:
+              nMeta = nMeta.filter((d) => d.name !== metaVal.name);
+              break;
+          }
+        }
+
+        const uMedia = await Media.findByIdAndUpdate(
+          oMedia[i].id,
+          {
+            name: nameIdx > -1 ? updates[nameIdx].value : oMedia[i].name,
+            dateModified: new Date(),
+            metadata: nMeta,
+            tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
+          },
+          { new: true, populate: { path: "parents.parent" } }
+        );
+
+        nMedia.push(uMedia);
+      }
 
       if (nMedia) {
         addAlbum(nMedia);

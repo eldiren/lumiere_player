@@ -9,7 +9,15 @@ module.exports = {
     async getPlaylists(_, { limit, offset }) {
       try {
         limit = limit ? limit : 0;
-        const playlists = await Media.find({ mediaType: 2 })
+        const playlists = await Media.find({ mediaType: MediaType.PLAYLIST })
+          .limit(limit)
+          .skip(offset);
+
+        return playlists;
+      } catch (err) {
+        throw new Error(err);
+      }
+    },
           .limit(limit)
           .skip(offset);
 

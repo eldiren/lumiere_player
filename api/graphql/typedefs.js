@@ -60,6 +60,11 @@ module.exports = gql`
     smart: Boolean
     smartQuery: String
   }
+  input MediaUpdateInput {
+    name: String!
+    value: Anything!
+    edit: Int!
+  }
   type MediaParent {
     parent: Media!
     order: Int!
@@ -124,7 +129,7 @@ module.exports = gql`
     changeRating(mediaID: ID!, rating: Int!): Media!
     addBookmark(mediaID: ID!, note: String!, time: Float!): Media!
     removeBookmark(mediaID: ID!, time: Float!): Media!
-    updateMedia(mediaID: ID!, media: MediaInput!): Media!
+    updateMedia(mediaID: [ID]!, updates: [MediaUpdateInput]!): [Media]!
     createMediaUrls(fileNames: [String]!): [String]!
   }
 `;
