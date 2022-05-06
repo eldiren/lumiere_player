@@ -85,6 +85,7 @@ module.exports = {
 
           finalSort.push({
             $sort: {
+              diskNumber: 1,
               mediaNumber: 1,
             },
           });
@@ -122,11 +123,6 @@ module.exports = {
             },
           },
           ...finalQuery,
-          {
-            $set: {
-              id: "$_id",
-            },
-          },
           {
             $set: {
               id: "$_id",

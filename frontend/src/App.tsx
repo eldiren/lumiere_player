@@ -19,7 +19,7 @@ interface ComponentProps {
   selectedTab: number;
 }
 
-const navHeight = 68;
+const navHeight = 60;
 const playerHeight = 114;
 const AppMain = styled("div")(() => ({
   display: "grid",

@@ -94,28 +94,70 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     setFormValues(nData);
   };
 
-  const editSubmit = () => {
-    updateMedia({
-      variables: {
-        mediaID: media.map((m) => m.id),
-        updates: formValues,
-      },
-    });
+  const handleArrayInputDrag = (e: {
+    target: { name: string; value: any };
+  }) => {
+    const { name, value } = e.target;
+
+    let nData = formValues.slice();
+    const dataIdx = nData.findIndex((d) => d.name === name);
+
+    if (dataIdx > -1) {
+      nData[dataIdx].value.splice(value.currPos, 1);
+      nData[dataIdx].value.splice(value.newPos, 0, value.tag.text);
+      if (nData[dataIdx].edit !== MediaUpdateType.Add)
+        nData[dataIdx].edit = MediaUpdateType.Edit;
+    } else {
+      let nVal: string[] = [];
+      const mTags = media[0].metadata.filter((m) => m.name === name);
+
+      if (name === "tags") {
+        nVal = media[0].tags.slice();
+        nVal.splice(value.currPos, 1);
+        nVal.splice(value.newPos, 0, value.tag.text);
+      } else {
+        nVal = mTags[0].value.slice();
+        nVal.splice(value.currPos, 1);
+        nVal.splice(value.newPos, 0, value.tag.text);
+      }
+
+      nData.push({
+        name,
+        value: nVal,
+        edit: MediaUpdateType.Edit,
+      });
+    }
+
+    setFormValues(nData);
   };
 
-  const handleTagDelete = (i: number) => {
+  const handleArrayInputDelete = (e: {
+    target: { name: string; value: any };
+  }) => {
+    const { name, value } = e.target;
+
     let nData = formValues.slice();
-    const dataIdx = nData.findIndex((d) => d.name === "tags");
+    const dataIdx = nData.findIndex((d) => d.name === name);
 
     if (dataIdx > -1) {
       nData[dataIdx].value = nData[dataIdx].value.filter(
-        (_tag: string, index: number) => index !== i
+        (_tag: string, index: number) => index !== value
       );
-      nData[dataIdx].edit = MediaUpdateType.Edit;
+      if (nData[dataIdx].edit !== MediaUpdateType.Add)
+        nData[dataIdx].edit = MediaUpdateType.Edit;
     } else {
+      const mTags = media[0].metadata.filter((m) => m.name === name);
+      let nVal: string[] = [];
+      if (name === "tags")
+        nVal = media[0].tags.filter((_tag, index) => index !== value);
+      else
+        nVal = mTags[0].value.filter(
+          (_tag: string, index: number) => index !== value
+        );
+
       nData.push({
-        name: "tags",
-        value: media[0].tags.filter((_tag, index) => index !== i),
+        name,
+        value: nVal,
         edit: MediaUpdateType.Edit,
       });
     }
@@ -123,74 +165,71 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     setFormValues(nData);
   };
 
-  const handleTagAddition = (tag: { id: string; text: string }) => {
+  const handleArrayInputAddition = (e: {
+    target: { name: string; value: any };
+  }) => {
+    const { name, value } = e.target;
+
     let nData = formValues.slice();
-    const dataIdx = nData.findIndex((d) => d.name === "tags");
+    const dataIdx = nData.findIndex((d) => d.name === name);
 
     if (dataIdx > -1) {
-      nData[dataIdx].value.push(tag.text);
-      nData[dataIdx].edit = MediaUpdateType.Edit;
+      nData[dataIdx].value.push(value.text);
+      if (nData[dataIdx].edit !== MediaUpdateType.Add)
+        nData[dataIdx].edit = MediaUpdateType.Edit;
     } else {
+      const mTags = media[0].metadata.filter((m) => m.name === name);
+      let nVal = [];
+      if (name === "tags") nVal = [...media[0].tags, value.text];
+      else nVal = [...mTags[0].value, value.text];
+
       nData.push({
-        name: "tags",
-        value: [...media[0].tags, tag.text],
+        name,
+        value: nVal,
         edit: MediaUpdateType.Edit,
       });
     }
 
     setFormValues(nData);
-  };
-
-  const handleTagDrag = (
-    tag: { id: string; text: string },
-    currPos: number,
-    newPos: number
-  ) => {
-    let nData = formValues.slice();
-    const dataIdx = nData.findIndex((d) => d.name === "tags");
-
-    if (dataIdx > -1) {
-      nData[dataIdx].value.splice(currPos, 1);
-      nData[dataIdx].value.splice(newPos, 0, tag.text);
-      nData[dataIdx].edit = MediaUpdateType.Edit;
-    } else {
-      const newTags = media[0].tags.slice();
-      newTags.splice(currPos, 1);
-      newTags.splice(newPos, 0, tag.text);
-
-      nData.push({
-        name: "tags",
-        value: newTags,
-        edit: MediaUpdateType.Edit,
-      });
-    }
-
-    setFormValues(nData);
-  };
-
-  const getTags = () => {
-    const dataIdx = formValues.findIndex((d) => d.name === "tags");
-    return dataIdx > -1
-      ? formValues[dataIdx].value.map((tag: string) => ({
-          id: tag,
-          text: tag,
-        }))
-      : media[0].tags.map((tag) => ({ id: tag, text: tag }));
   };
 
   const getFormValue = (n: string): { name: string; value: any } => {
     const dataIdx = formValues.findIndex((d) => d.name === n);
-    let metadata = { name: "", value: "" };
+    let metadata: { name: string; value: any } = { name: "", value: "" };
 
     if (dataIdx > -1) {
       metadata = {
         name: formValues[dataIdx].name,
-        value: formValues[dataIdx].value,
+        value: Array.isArray(formValues[dataIdx].value)
+          ? formValues[dataIdx].value.map((e: any) => ({ id: e, text: e }))
+          : formValues[dataIdx].value,
       };
     } else {
-      const mMeta = media[0].metadata.filter((m) => m.name === n).pop();
+      switch (n) {
+        case "name":
+          metadata = { name: n, value: media[0].name };
+          break;
+        case "tags":
+          metadata = {
+            name: n,
+            value: media[0].tags.map((tag) => ({ id: tag, text: tag })),
+          };
+          break;
+        default:
+          const mMeta = media[0].metadata.filter((m) => m.name === n).pop();
 
-      if (mMeta) metadata = mMeta;
+          if (mMeta)
+            metadata = {
+              name: mMeta.name,
+              value: Array.isArray(mMeta.value)
+                ? mMeta.value.map((e: any) => ({
+                    id: e,
+                    text: e,
+                  }))
+                : mMeta.value,
+            };
+          break;
+      }
     }
 
     return metadata;
@@ -206,10 +245,20 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     return false;
   };
 
+  const editSubmit = () => {
+    updateMedia({
+      variables: {
+        mediaID: media.map((m) => m.id),
+        updates: formValues,
+      },
+    });
+  };
+
   const handleClose = () => {
     setFormValues([]);
     close();
   };
+
   return (
     <Dialog open={open} onClose={handleClose}>
       <DialogTitle>Editing {media[0].name}</DialogTitle>
@@ -219,20 +268,27 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
             fullWidth
             name="name"
             label="Name"
-            value={
-              formValues.filter((n) => n.name === "name").length
-                ? formValues.filter((n) => n.name === "name")[0].value
-                : media[0].name
-            }
+            value={getFormValue("name").value}
             onChange={handleInputChange}
           />
           <Typography>Tags</Typography>
           <ReactTags
-            tags={getTags()}
+            tags={getFormValue("tags").value}
             delimiters={[118, 13]}
-            handleDelete={handleTagDelete}
-            handleAddition={handleTagAddition}
-            handleDrag={handleTagDrag}
+            handleDelete={(i) =>
+              handleArrayInputDelete({ target: { name: "tags", value: i } })
+            }
+            handleAddition={(tag) =>
+              handleArrayInputAddition({ target: { name: "tags", value: tag } })
+            }
+            handleDrag={(tag, currPos, newPos) =>
+              handleArrayInputDrag({
+                target: {
+                  name: "tags",
+                  value: { tag, currPos, newPos },
+                },
+              })
+            }
             inputFieldPosition="bottom"
             autocomplete
           />
@@ -253,7 +309,13 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
             <IconButton
               onClick={() =>
                 handleInputChange({
-                  target: { name: newMetadataName, value: "" },
+                  target: {
+                    name:
+                      newMetadataName.charAt(0) === "@"
+                        ? newMetadataName.substring(1)
+                        : newMetadataName,
+                    value: newMetadataName.charAt(0) === "@" ? [] : "",
+                  },
                 })
               }
             >
@@ -277,14 +339,55 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
                   }}
                   key={m.name}
                 >
-                  <TextField
-                    key={m.name}
-                    fullWidth
-                    name={m.name}
-                    label={m.name}
-                    value={m.value}
-                    onChange={handleInputChange}
-                  />
+                  {Array.isArray(m.value) ? (
+                    <>
+                      {" "}
+                      <Typography
+                        style={{
+                          color: "#dededec7",
+                          fontSize: "1rem",
+                          fontWeight: "400",
+                          lineHeight: "1.4375em",
+                          letterSpacing: "0.00938em",
+                          transform: "translate(-10px, 0px) scale(0.75)",
+                        }}
+                      >
+                        {m.name}
+                      </Typography>
+                      <ReactTags
+                        tags={getFormValue(m.name).value}
+                        delimiters={[118, 13]}
+                        handleDelete={(i) =>
+                          handleArrayInputDelete({
+                            target: { name: m.name, value: i },
+                          })
+                        }
+                        handleAddition={(tag) =>
+                          handleArrayInputAddition({
+                            target: { name: m.name, value: tag },
+                          })
+                        }
+                        handleDrag={(tag, currPos, newPos) =>
+                          handleArrayInputDrag({
+                            target: {
+                              name: m.name,
+                              value: { tag, currPos, newPos },
+                            },
+                          })
+                        }
+                        inputFieldPosition="bottom"
+                        autocomplete
+                      />
+                    </>
+                  ) : (
+                    <TextField
+                      fullWidth
+                      name={m.name}
+                      label={m.name}
+                      value={m.value}
+                      onChange={handleInputChange}
+                    />
+                  )}
                   <IconButton
                     onClick={() =>
                       handleInputDelete({
@@ -322,20 +425,62 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
                   }}
                   key={m.name}
                 >
-                  <TextField
-                    key={m.name}
-                    disabled={frozenMeta.includes(m.name)}
-                    color={
-                      checkMetadataEditType(m.name, MediaUpdateType.Edit)
-                        ? "info"
-                        : "primary"
-                    }
-                    fullWidth
-                    name={m.name}
-                    label={m.name}
-                    value={getFormValue(m.name).value}
-                    onChange={handleInputChange}
-                  />
+                  {Array.isArray(m.value) ? (
+                    <>
+                      {" "}
+                      <Typography
+                        style={{
+                          color: "#dededec7",
+                          fontSize: "1rem",
+                          fontWeight: "400",
+                          lineHeight: "1.4375em",
+                          letterSpacing: "0.00938em",
+                          transform: "translate(-10px, 0px) scale(0.75)",
+                        }}
+                      >
+                        {m.name}
+                      </Typography>
+                      <ReactTags
+                        tags={getFormValue(m.name).value}
+                        delimiters={[118, 13]}
+                        handleDelete={(i) =>
+                          handleArrayInputDelete({
+                            target: { name: m.name, value: i },
+                          })
+                        }
+                        handleAddition={(tag) =>
+                          handleArrayInputAddition({
+                            target: { name: m.name, value: tag },
+                          })
+                        }
+                        handleDrag={(tag, currPos, newPos) =>
+                          handleArrayInputDrag({
+                            target: {
+                              name: m.name,
+                              value: { tag, currPos, newPos },
+                            },
+                          })
+                        }
+                        inputFieldPosition="bottom"
+                        autocomplete
+                      />
+                    </>
+                  ) : (
+                    <TextField
+                      key={m.name}
+                      disabled={frozenMeta.includes(m.name)}
+                      color={
+                        checkMetadataEditType(m.name, MediaUpdateType.Edit)
+                          ? "info"
+                          : "primary"
+                      }
+                      fullWidth
+                      name={m.name}
+                      label={m.name}
+                      value={getFormValue(m.name).value}
+                      onChange={handleInputChange}
+                    />
+                  )}
                   {frozenMeta.includes(m.name) ? null : (
                     <IconButton
                       onClick={() =>

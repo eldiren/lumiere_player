@@ -1,11 +1,18 @@
 import React from "react";
 import { Waypoint } from "react-waypoint";
-import { Button, IconButton, List, ListSubheader } from "@mui/material";
 import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import AppMediaListItem from "./AppMediaListItem";
 import AppMediaEditDialog from "./AppMediaEditDialog";
 import { emptyMedia, Media } from "../interfaces/media";
+
+import {
+  Button,
+  IconButton,
+  List,
+  ListSubheader,
+  Typography,
+} from "@mui/material";
 
 import {
   DragDropContext,
@@ -118,29 +125,62 @@ const AppMediaList: React.FC<ContainerProps> = ({
               ref={provided.innerRef}
               {...provided.droppableProps}
             >
-              {[...media]
-                .sort((a, b) => a.order - b.order)
-                .map((media, i) => {
-                  return (
-                    <Draggable key={media.id} draggableId={media.id} index={i}>
+              {(() => {
+                let elements: JSX.Element[] = [];
+                let oldDiskNumber = -1;
+                let diskNumber = undefined;
+
+                for (let i = 0; i < media.length; i++) {
+                  let dIdx = media[i].metadata.findIndex(
+                    (m) => m.name === "diskNumber"
+                  );
+                  let dnIdx = media[i].metadata.findIndex(
+                    (m) => m.name === "diskNames"
+                  );
+
+                  if (dIdx > -1) {
+                    diskNumber = media[i].metadata[dIdx].value;
+                    if (diskNumber !== oldDiskNumber) {
+                      oldDiskNumber = diskNumber;
+                      elements.push(
+                        dnIdx > -1 ? (
+                          <Typography>
+                            {media[i].metadata[dnIdx].value[diskNumber - 1]}
+                          </Typography>
+                        ) : (
+                          <Typography>Disk {diskNumber}</Typography>
+                        )
+                      );
+                    }
+                  }
+
+                  elements.push(
+                    <Draggable
+                      key={media[i].id}
+                      draggableId={media[i].id}
+                      index={i}
+                    >
                       {(provided, _snapshot) => (
                         <AppMediaListItem
                           innerRef={provided.innerRef}
                           {...provided.draggableProps}
                           {...provided.dragHandleProps}
                           ratingChange={ratingChange}
-                          media={media}
+                          media={media[i]}
                           openInfo={handleOpenInfo}
                           selected={
-                            infoMedia.findIndex((m) => m.id === media.id) > -1
+                            infoMedia.findIndex((m) => m.id === media[i].id) >
+                            -1
                           }
-                          onSelect={() => handleSelect(media)}
+                          onSelect={() => handleSelect(media[i])}
                           showSelect={showSelect}
                         />
                       )}
                     </Draggable>
                   );
-                })}
+                }
+                return elements;
+              })()}
               <Waypoint
                 onEnter={() => {
                   onLoadMore();
