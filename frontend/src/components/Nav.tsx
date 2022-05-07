@@ -3,8 +3,13 @@ import { addPlaylistMutation, getSearchResultsQuery } from "../graphql";
 import { useLazyQuery, useMutation } from "@apollo/client";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
+import debounce from "../utils/debounce";
 
-import { Help, PlaylistAdd, Search } from "@mui/icons-material";
+import {
+  Help,
+  PlaylistAdd,
+  Search,
+} from "@mui/icons-material";
 
 import {
   Avatar,
@@ -78,14 +83,18 @@ const Nav: React.FC = () => {
     fetchPolicy: "network-only",
   });
 
-  const searchMedia = (e: any) => {
+  const searchMediaCall = (e: any) => {
     const { value } = e.target;
-
-    if (!searchAnchorEl) setSearchAnchorEl(e.currentTarget);
 
     getSearchResults({
       variables: { query: value, limit: 10 },
     });
+  };
+
+  const searchMedia = React.useCallback(debounce(searchMediaCall), []);
+
+  const handleOpenSearch = (e: any) => {
+    if (!searchAnchorEl) setSearchAnchorEl(e.currentTarget);
   };
 
   const handleAddPlaylist = () => {
@@ -149,7 +158,7 @@ const Nav: React.FC = () => {
           <Search />
         </div>
         <TextField
-          onClick={searchMedia}
+          onClick={handleOpenSearch}
           onChange={searchMedia}
           style={{ width: 200 }}
         />
