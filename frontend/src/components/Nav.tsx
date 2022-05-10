@@ -1,5 +1,5 @@
 import React from "react";
-import { addPlaylistMutation, getSearchResultsQuery } from "../graphql";
+import { addMediaFromFolderMutation, addPlaylistMutation, getSearchResultsQuery } from "../graphql";
 import { useLazyQuery, useMutation } from "@apollo/client";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
@@ -7,6 +7,7 @@ import debounce from "../utils/debounce";
 
 import {
   Help,
+  PermMedia,
   PlaylistAdd,
   Search,
 } from "@mui/icons-material";
@@ -30,9 +31,12 @@ import {
   MenuItem,
   Button,
   styled,
+  Tooltip,
 } from "@mui/material";
 
 import {
+  AddMediaFromFolderMutationData,
+  AddMediaFromFolderMutationVars,
   AddPlaylistMutationData,
   AddPlaylistMutationVars,
   GetSearchResultsQueryData,
@@ -67,14 +71,22 @@ const Nav: React.FC = () => {
     React.useState<null | HTMLElement>(null);
   const [playlistType, setPlaylistType] = React.useState(2);
   const [playlistName, setPlaylistName] = React.useState("");
+  const [folderLocation, setFolderLocation] = React.useState("");
   const [playlistAddAnchorEl, setPlaylistAddAnchorEl] =
+    React.useState<HTMLButtonElement | null>(null);
+  const [mediaFolderAddAnchorEl, setMediaFolderAddAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
   const searchOpen = Boolean(searchAnchorEl);
   const playlistAddOpen = Boolean(playlistAddAnchorEl);
+  const mediaFolderAddOpen = Boolean(mediaFolderAddAnchorEl);
   const [addPlaylist] = useMutation<
     AddPlaylistMutationData,
     AddPlaylistMutationVars
   >(addPlaylistMutation);
+  const [addMediaFromFolder] = useMutation<
+    AddMediaFromFolderMutationData,
+    AddMediaFromFolderMutationVars
+  >(addMediaFromFolderMutation);
 
   const [getSearchResults, { loading, data }] = useLazyQuery<
     GetSearchResultsQueryData,
@@ -107,17 +119,28 @@ const Nav: React.FC = () => {
     });
   };
 
+  const handleAddMediaFolder = () => {
+    setMediaFolderAddAnchorEl(null);
+    addMediaFromFolder({
+      variables: {
+        folder: folderLocation,
+      },
+    });
+  };
+
   return (
     <MainContainer>
       <LogoContainer>
         <Typography>Lumiere Player</Typography>
-        <IconButton
-          onClick={(e) => {
-            setPlaylistAddAnchorEl(e.currentTarget);
-          }}
-        >
-          <PlaylistAdd />
-        </IconButton>
+        <Tooltip title="Add Playlist or Collection">
+          <IconButton
+            onClick={(e) => {
+              setPlaylistAddAnchorEl(e.currentTarget);
+            }}
+          >
+            <PlaylistAdd />
+          </IconButton>
+        </Tooltip>
         <Popover
           onClose={() => setPlaylistAddAnchorEl(null)}
           open={playlistAddOpen}
@@ -147,6 +170,36 @@ const Nav: React.FC = () => {
               variant="contained"
               style={{ marginTop: "5px" }}
               onClick={handleAddPlaylist}
+            >
+              Add
+            </Button>
+          </div>
+        </Popover>
+        <Tooltip title="Add Media from folder">
+          <IconButton
+            onClick={(e) => {
+              setMediaFolderAddAnchorEl(e.currentTarget);
+            }}
+          >
+            <PermMedia />
+          </IconButton>
+        </Tooltip>
+        <Popover
+          onClose={() => setMediaFolderAddAnchorEl(null)}
+          open={mediaFolderAddOpen}
+          anchorEl={mediaFolderAddAnchorEl}
+        >
+          <div style={{ padding: "10px" }}>
+            <TextField
+              fullWidth
+              name="folderLocation"
+              label="Folder"
+              onChange={(e: any) => setFolderLocation(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              style={{ marginTop: "5px" }}
+              onClick={handleAddMediaFolder}
             >
               Add
             </Button>

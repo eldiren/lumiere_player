@@ -1,7 +1,12 @@
 const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
-const { addLocation, addAlbum, MediaUpdateType } = require("../../util/media");
+const {
+  addLocation,
+  addAlbum,
+  MediaUpdateType,
+  addMediaPost,
+} = require("../../util/media");
 
 require("dotenv").config();
 
@@ -216,6 +221,99 @@ module.exports = {
 
         return nMedia;
       }
+    },
+    async addMediaFromFolder(_, { folder }) {
+      const s3 = new AWS.S3({
+        endpoint: process.env.S3_ENDPOINT,
+        credentials: {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID,
+          secretAccessKey: process.env.S3_ACCESS_SECRET_KEY,
+        },
+        s3ForcePathStyle: true,
+        signatureVersion: "v4",
+        params: {
+          Bucket: "media",
+          ACL: "public-read",
+        },
+      });
+
+      const params = {
+        Bucket: "media",
+        Delimiter: "/",
+        Prefix: folder + "/",
+      };
+
+      const data = await s3.listObjects(params).promise();
+
+      for (let index = 0; index < data["Contents"].length; index++) {
+        const mediaLocation = `/${data["Contents"][index]["Key"]}`;
+
+        const mediaItem = await Media.aggregate([
+          {
+            $addFields: {
+              metadataflat: {
+                $arrayToObject: {
+                  $reduce: {
+                    input: "$metadata",
+                    initialValue: [],
+                    in: {
+                      $concatArrays: [
+                        "$$value",
+                        [
+                          {
+                            k: "$$this.name",
+                            v: "$$this.value",
+                          },
+                        ],
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            $replaceRoot: {
+              newRoot: {
+                $mergeObjects: ["$$ROOT", "$metadataflat"],
+              },
+            },
+          },
+          {
+            $match: {
+              $or: [
+                { location: encodeURI(mediaLocation) },
+                { location: mediaLocation },
+              ],
+            },
+          },
+        ]).allowDiskUse(true);
+
+        if (!mediaItem.length) {
+          addMediaPost({
+            body: {
+              EventName: "s3:ObjectCreated:Put",
+              Key: `media${mediaLocation}`,
+              Records: [
+                {
+                  eventVersion: "2.0",
+                  eventSource: "minio:s3",
+                  awsRegion: "",
+                  eventTime: new Date(),
+                  eventName: "s3:ObjectCreated:Put",
+                  userIdentity: {},
+                  requestParameters: {},
+                  responseElements: {},
+                  s3: {},
+                  source: {},
+                },
+              ],
+            },
+          });
+        }
+      }
+
+      return true;
     },
   },
 };

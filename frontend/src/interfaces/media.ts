@@ -109,6 +109,14 @@ export interface AddPlaylistMutationVars {
   type: number;
 }
 
+export interface AddMediaFromFolderMutationData {
+  addMediaFromFolder: boolean;
+}
+
+export interface AddMediaFromFolderMutationVars {
+  folder: string;
+}
+
 export const emptyMedia: Media = {
   id: '',
   mediaType: MediaType.AudioTrack,

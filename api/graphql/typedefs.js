@@ -131,5 +131,6 @@ module.exports = gql`
     removeBookmark(mediaID: ID!, time: Float!): Media!
     updateMedia(mediaID: [ID]!, updates: [MediaUpdateInput]!): [Media]!
     createMediaUrls(fileNames: [String]!): [String]!
+    addMediaFromFolder(folder: String!): Boolean!
   }
 `;

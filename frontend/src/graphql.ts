@@ -281,3 +281,8 @@ export const addPlaylistMutation = gql`
     }
   }
 `;
+export const addMediaFromFolderMutation = gql`
+  mutation addMediaFromFolder($folder: String!) {
+    addMediaFromFolder(folder: $folder)
+  }
+`;
