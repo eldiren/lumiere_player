@@ -6,6 +6,7 @@ const {
   addAlbum,
   MediaUpdateType,
   addMediaPost,
+  flattenMetadataQuery,
 } = require("../../util/media");
 
 require("dotenv").config();
@@ -249,36 +250,7 @@ module.exports = {
         const mediaLocation = `/${data["Contents"][index]["Key"]}`;
 
         const mediaItem = await Media.aggregate([
-          {
-            $addFields: {
-              metadataflat: {
-                $arrayToObject: {
-                  $reduce: {
-                    input: "$metadata",
-                    initialValue: [],
-                    in: {
-                      $concatArrays: [
-                        "$$value",
-                        [
-                          {
-                            k: "$$this.name",
-                            v: "$$this.value",
-                          },
-                        ],
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          },
-          {
-            $replaceRoot: {
-              newRoot: {
-                $mergeObjects: ["$$ROOT", "$metadataflat"],
-              },
-            },
-          },
+          ...flattenMetadataQuery,
           {
             $match: {
               $or: [

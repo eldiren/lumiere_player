@@ -1,6 +1,9 @@
-const Media = require("../../models/Media");
-const { addLocation, MediaType } = require("../../util/media");
 const mongoose = require("mongoose");
+const {
+  addLocation,
+  MediaType,
+  flattenMetadataQuery,
+} = require("../../util/media");
 
 require("dotenv").config();
 
@@ -92,36 +95,7 @@ module.exports = {
         }
 
         const plist = await Media.aggregate([
-          {
-            $addFields: {
-              metadataflat: {
-                $arrayToObject: {
-                  $reduce: {
-                    input: "$metadata",
-                    initialValue: [],
-                    in: {
-                      $concatArrays: [
-                        "$$value",
-                        [
-                          {
-                            k: "$$this.name",
-                            v: "$$this.value",
-                          },
-                        ],
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          },
-          {
-            $replaceRoot: {
-              newRoot: {
-                $mergeObjects: ["$$ROOT", "$metadataflat"],
-              },
-            },
-          },
+          ...flattenMetadataQuery,
           ...finalQuery,
           {
             $set: {

@@ -19,6 +19,39 @@ const MediaUpdateType = {
   DELETE: 2,
 };
 
+const flattenMetadataQuery = [
+  {
+    $addFields: {
+      metadataflat: {
+        $arrayToObject: {
+          $reduce: {
+            input: "$metadata",
+            initialValue: [],
+            in: {
+              $concatArrays: [
+                "$$value",
+                [
+                  {
+                    k: "$$this.name",
+                    v: "$$this.value",
+                  },
+                ],
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    $replaceRoot: {
+      newRoot: {
+        $mergeObjects: ["$$ROOT", "$metadataflat"],
+      },
+    },
+  },
+];
+
 const addLocation = (mediaList) => {
   const media = mediaList.map((m) => {
     for (let i = 0; i < m.metadata.length; i++) {
@@ -190,4 +223,5 @@ module.exports = {
   addLocation,
   addAlbum,
   addMediaPost,
+  flattenMetadataQuery,
 };
