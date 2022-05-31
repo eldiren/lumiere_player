@@ -138,7 +138,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                     (m) => m.name === "diskNames"
                   );
 
-                  if (dIdx > -1) {
+                  if (dIdx > -1 && playlist.mediaType === MediaType.Album) {
                     diskNumber = media[i].metadata[dIdx].value;
                     if (diskNumber !== oldDiskNumber) {
                       oldDiskNumber = diskNumber;
