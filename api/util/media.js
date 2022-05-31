@@ -99,18 +99,25 @@ const addMediaPost = async (req, res) => {
   const mediaUrl = `${process.env.S3_ENDPOINT}/${req.body.Key}`;
   const location = req.body.Key.split("/").slice(1).join("/");
   const fileName = location.split("/").slice(-1)[0];
+  let headers = undefined;
+  let httpTokenizer = undefined;
+  let metadata = undefined;
 
-  const headers = await new Promise((resolve) => {
-    https.get(mediaUrl, (res) => {
-      resolve({
-        contentType: res.headers["content-type"],
-        contentLength: res.headers["content-length"],
+  try {
+    headers = await new Promise((resolve) => {
+      https.get(mediaUrl, (res) => {
+        resolve({
+          contentType: res.headers["content-type"],
+          contentLength: res.headers["content-length"],
+        });
       });
     });
-  });
-
-  const httpTokenizer = await makeTokenizer(mediaUrl);
-  const metadata = await mm.parseFromTokenizer(httpTokenizer);
+    httpTokenizer = await makeTokenizer(mediaUrl);
+    metadata = await mm.parseFromTokenizer(httpTokenizer);
+  } catch (err) {
+    console.log(err)
+    return;
+  }
 
   let metadataInput = [];
 

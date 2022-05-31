@@ -246,8 +246,8 @@ module.exports = {
 
       const data = await s3.listObjects(params).promise();
 
-      for (let index = 0; index < data["Contents"].length; index++) {
-        const mediaLocation = `/${data["Contents"][index]["Key"]}`;
+      for (let mIdx = 0; mIdx < data["Contents"].length; mIdx++) {
+        const mediaLocation = `/${data["Contents"][mIdx]["Key"]}`;
 
         const mediaItem = await Media.aggregate([
           ...flattenMetadataQuery,
@@ -260,8 +260,8 @@ module.exports = {
             },
           },
         ]).allowDiskUse(true);
-
-        if (!mediaItem.length) {
+        const ext = mediaLocation.split(".").pop()
+        if (!mediaItem.length && ["mp4","mp3"].includes(ext)) {
           addMediaPost({
             body: {
               EventName: "s3:ObjectCreated:Put",
