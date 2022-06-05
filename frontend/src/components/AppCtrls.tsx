@@ -1,8 +1,8 @@
 import React from "react";
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { useMutation } from "@apollo/client";
-import { usePlaylistState } from "./AppPlaylistContext";
-import AppMediaEditDialog from "./AppMediaEditDialog";
+import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
+import AppMediaMenu from "./AppMediaMenu";
 
 import {
   Slider,
@@ -19,9 +19,6 @@ import {
   ListItemSecondaryAction,
   IconButton,
   styled,
-  Rating,
-  ListItem,
-  Collapse,
 } from "@mui/material";
 
 import {
@@ -34,14 +31,7 @@ import {
   SkipPrevious,
   Delete,
   Menu,
-  ChevronRight,
 } from "@mui/icons-material";
-
-import {
-  addBookmarkMutation,
-  changeRatingMutation,
-  removeBookmarkMutation,
-} from "../graphql";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",
@@ -92,9 +82,7 @@ interface ContainerProps {
 
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
-  const [openInfo, setOpenInfo] = React.useState(false);
   const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
-  const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [noteValue, setNoteValue] = React.useState("");
   const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(
     null
@@ -104,7 +92,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const [addBookmark] = useMutation(addBookmarkMutation);
   const [removeBookmark] = useMutation(removeBookmarkMutation);
-  const [changeRating] = useMutation(changeRatingMutation);
 
   const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
     useMediaState();
@@ -121,16 +108,14 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     duration,
   } = usePlayerState();
 
-  const { setPlaylist } = usePlaylistState();
+  const handleMediaMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setMediaMenuAnchorEl(event.currentTarget);
+    setMediaMenuOpen(true);
+  };
 
   const handleMediaMenuClose = () => {
     setMediaMenuAnchorEl(null);
     setMediaMenuOpen(false);
-  };
-
-  const handleMediaMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setMediaMenuAnchorEl(event.currentTarget);
-    setMediaMenuOpen(true);
   };
 
   const handleBookmarkEditClose = () => {
@@ -183,11 +168,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <AppMediaEditDialog
-        open={openInfo}
-        media={[currentMedia]}
-        close={() => setOpenInfo(false)}
-      />
       <MainContainer style={style}>
         <div>
           <PlayerCtrlContainer>
@@ -211,81 +191,12 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 <IconButton onClick={handleMediaMenuOpen}>
                   <Menu />
                 </IconButton>
-                <Popover
-                  onClose={handleMediaMenuClose}
+                <AppMediaMenu
                   open={mediaMenuOpen}
-                  anchorEl={mediaMenuAnchorEl}
-                >
-                  <List>
-                    <ListItem>
-                      <Rating
-                        name={`mediaRating${currentMedia.id}`}
-                        precision={0.5}
-                        value={(currentMedia.rating / 100) * 5}
-                        onChange={(_e: any, nval: any) => {
-                          changeRating({
-                            variables: {
-                              mediaID: currentMedia.id,
-                              rating: (nval / 5) * 100,
-                            },
-                          });
-                        }}
-                      />
-                    </ListItem>
-                    <ListItemButton onClick={() => setOpenInfo(true)}>
-                      <ListItemText primary="Info" />
-                    </ListItemButton>
-                    <ListItemButton
-                      onClick={() => {
-                        const albumData = currentMedia.metadata.filter(
-                          (m) => m.name === "album"
-                        );
-                        if (albumData)
-                          setPlaylist({
-                            id: "",
-                            name: albumData[0].value,
-                            mediaType: 3,
-                            offset: 0,
-                          });
-                        handleMediaMenuClose();
-                      }}
-                    >
-                      <ListItemText primary="Go to Album" />
-                    </ListItemButton>
-                    <ListItemButton
-                      onClick={() => setCollectionMenuOpen(!collectionMenuOpen)}
-                    >
-                      <ListItemText primary="Show in Collection" />
-                      <ChevronRight />
-                    </ListItemButton>
-                    <Collapse
-                      in={collectionMenuOpen}
-                      timeout="auto"
-                      unmountOnExit
-                    >
-                      <List component="div" disablePadding>
-                        {currentMedia.parents.map((p) => (
-                          <ListItemButton
-                            key={p.parent.id}
-                            onClick={() => {
-                              setPlaylist({
-                                id: p.parent.id,
-                                name: p.parent.name,
-                                mediaType: 2,
-                                offset: p.order > 0 ? p.order : 0,
-                              });
-
-                              setCollectionMenuOpen(false);
-                              handleMediaMenuClose();
-                            }}
-                          >
-                            <ListItemText primary={p.parent.name} />
-                          </ListItemButton>
-                        ))}
-                      </List>
-                    </Collapse>
-                  </List>
-                </Popover>
+                  media={currentMedia}
+                  anchorElement={mediaMenuAnchorEl}
+                  close={handleMediaMenuClose}
+                />
               </div>
               <div>
                 <Typography>

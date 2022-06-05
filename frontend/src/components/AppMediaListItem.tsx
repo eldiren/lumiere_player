@@ -1,8 +1,9 @@
 import React from "react";
-import { ArrowDownward, Help, Info } from "@mui/icons-material";
+import { Help, Menu } from "@mui/icons-material";
 import { Media, MediaType } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
+import AppMediaMenu from "./AppMediaMenu";
 
 import {
   Avatar,
@@ -10,7 +11,6 @@ import {
   ListItemButton,
   ListItemAvatar,
   ListItemText,
-  Rating,
   ListItem,
   styled,
   Typography,
@@ -27,8 +27,6 @@ const TrackTitle = styled(Typography)(() => ({
 interface ContainerProps {
   innerRef?: any;
   media: Media;
-  openInfo: (item: Media[]) => void;
-  ratingChange: (mediaID: string, rating: number) => void;
   showSelect: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -37,8 +35,6 @@ interface ContainerProps {
 const AppMediaListItem: React.FC<ContainerProps> = ({
   innerRef = null,
   media,
-  ratingChange,
-  openInfo,
   selected,
   onSelect,
   showSelect = false,
@@ -46,6 +42,19 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
 }) => {
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
+  const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
+  const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
+    React.useState<HTMLButtonElement | null>(null);
+
+  const handleMediaMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setMediaMenuAnchorEl(event.currentTarget);
+    setMediaMenuOpen(true);
+  };
+
+  const handleMediaMenuClose = () => {
+    setMediaMenuAnchorEl(null);
+    setMediaMenuOpen(false);
+  };
 
   return (
     <ListItem
@@ -55,16 +64,14 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       disablePadding
       secondaryAction={
         <>
-          <IconButton onClick={() => openInfo([media])}>
-            <Info />
+          <IconButton onClick={handleMediaMenuOpen}>
+            <Menu />
           </IconButton>
-          <Rating
-            name={`mediaRating${media.id}`}
-            precision={0.5}
-            value={(media.rating / 100) * 5}
-            onChange={(e: any, nval: any) => {
-              ratingChange(media.id, (nval / 5) * 100);
-            }}
+          <AppMediaMenu
+            open={mediaMenuOpen}
+            media={media}
+            anchorElement={mediaMenuAnchorEl}
+            close={handleMediaMenuClose}
           />
         </>
       }

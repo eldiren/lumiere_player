@@ -1,10 +1,14 @@
 import React from "react";
 import { Waypoint } from "react-waypoint";
-import { changeRatingMutation, reorderPlaylistMutation } from "../graphql";
+import { reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import AppMediaListItem from "./AppMediaListItem";
-import AppMediaEditDialog from "./AppMediaEditDialog";
-import { emptyMedia, Media } from "../interfaces/media";
+import { MoreVert } from "@mui/icons-material";
+
+import {
+  Media,
+  MediaType,
+} from "../interfaces/media";
 
 import {
   Button,
@@ -20,7 +24,6 @@ import {
   Draggable,
   DropResult,
 } from "react-beautiful-dnd";
-import { MoreVert } from "@mui/icons-material";
 
 interface ContainerProps {
   media: Media[];
@@ -34,30 +37,13 @@ const AppMediaList: React.FC<ContainerProps> = ({
   onLoadMore,
   playlist,
 }) => {
-  const [openInfo, setOpenInfo] = React.useState(false);
   const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
   const [showSelect, setShowSelect] = React.useState(false);
 
   const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
-  const [changeRating] = useMutation(changeRatingMutation);
-
-  const ratingChange = (mediaID: string, rating: number) => {
-    changeRating({
-      variables: {
-        mediaID,
-        rating,
-      },
-    });
-  };
 
   const handleOpenInfo = (item: Media[]) => {
     setInfoMedia(item);
-    setOpenInfo(true);
-  };
-
-
-  const handleClose = () => {
-    setOpenInfo(false);
   };
 
   const handleOnDragEnd = (result: DropResult) => {
@@ -96,11 +82,6 @@ const AppMediaList: React.FC<ContainerProps> = ({
       <Droppable droppableId="mediaDroppable">
         {(provided, _snapshot) => (
           <>
-            <AppMediaEditDialog
-              open={openInfo}
-              media={infoMedia.length > 0 ? infoMedia : [emptyMedia]}
-              close={handleClose}
-            />
             <List
               subheader={
                 <ListSubheader
@@ -165,9 +146,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                           innerRef={provided.innerRef}
                           {...provided.draggableProps}
                           {...provided.dragHandleProps}
-                          ratingChange={ratingChange}
                           media={media[i]}
-                          openInfo={handleOpenInfo}
                           selected={
                             infoMedia.findIndex((m) => m.id === media[i].id) >
                             -1
@@ -181,11 +160,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
                 }
                 return elements;
               })()}
-              <Waypoint
-                onEnter={() => {
-                  onLoadMore();
-                }}
-              />
+              <Waypoint onEnter={onLoadMore} />
               {provided.placeholder}
             </List>
           </>
