@@ -115,7 +115,7 @@ const addMediaPost = async (req, res) => {
     httpTokenizer = await makeTokenizer(mediaUrl);
     metadata = await mm.parseFromTokenizer(httpTokenizer);
   } catch (err) {
-    console.log(err)
+    console.log(err);
     return;
   }
 

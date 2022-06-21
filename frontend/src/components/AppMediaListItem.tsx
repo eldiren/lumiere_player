@@ -100,7 +100,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
                 id: media.id,
                 name: media.name,
                 mediaType: media.mediaType,
-                offset: 0,
+                offsetID: "",
               });
               break;
           }

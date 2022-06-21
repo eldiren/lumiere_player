@@ -3,7 +3,7 @@ export enum MediaType {
   VideoTrack,
   Playlist,
   Album,
-  Collection
+  Collection,
 }
 
 export enum MediaUpdateType {
@@ -12,12 +12,18 @@ export enum MediaUpdateType {
   Delete,
 }
 
+export interface Playlist {
+  id: string;
+  name: string;
+  mediaType: MediaType;
+}
+
 export interface Media {
   id: string;
   mediaType: MediaType;
   parents: {
     parent: Media;
-    order: number;
+    order: string;
   }[];
   dateModified: Date;
   dateAdded: Date;
@@ -65,13 +71,9 @@ export interface GetPlaylistMediaData {
 }
 
 export interface GetPlaylistMediaVars {
-  playlist: {
-    id: string;
-    name: string;
-    mediaType: MediaType;
-  };
+  playlist: Playlist;
   limit: number;
-  offset: number;
+  mediaID: string;
 }
 
 export interface GetMediaQueryData {
@@ -118,16 +120,16 @@ export interface AddMediaFromFolderMutationVars {
 }
 
 export const emptyMedia: Media = {
-  id: '',
+  id: "",
   mediaType: MediaType.AudioTrack,
   dateModified: new Date(),
   dateAdded: new Date(),
-  name: '',
+  name: "",
   rating: 0,
   tags: [],
   metadata: [],
   parents: [],
   bookmarks: [],
   smart: false,
-  smartQuery: ""
+  smartQuery: "",
 };

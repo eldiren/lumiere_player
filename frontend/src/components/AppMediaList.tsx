@@ -3,9 +3,11 @@ import { Waypoint } from "react-waypoint";
 import { reorderPlaylistMutation } from "../graphql";
 import { useMutation } from "@apollo/client";
 import AppMediaListItem from "./AppMediaListItem";
+import AppMediaEditDialog from "./AppMediaEditDialog";
 import { MoreVert } from "@mui/icons-material";
 
 import {
+  emptyMedia,
   Media,
   MediaType,
 } from "../interfaces/media";
@@ -37,6 +39,7 @@ const AppMediaList: React.FC<ContainerProps> = ({
   onLoadMore,
   playlist,
 }) => {
+  const [openInfo, setOpenInfo] = React.useState(false);
   const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
   const [showSelect, setShowSelect] = React.useState(false);
 
@@ -44,6 +47,11 @@ const AppMediaList: React.FC<ContainerProps> = ({
 
   const handleOpenInfo = (item: Media[]) => {
     setInfoMedia(item);
+    setOpenInfo(true);
+  };
+
+  const handleClose = () => {
+    setOpenInfo(false);
   };
 
   const handleOnDragEnd = (result: DropResult) => {
@@ -82,6 +90,11 @@ const AppMediaList: React.FC<ContainerProps> = ({
       <Droppable droppableId="mediaDroppable">
         {(provided, _snapshot) => (
           <>
+            <AppMediaEditDialog
+              open={openInfo}
+              media={infoMedia.length > 0 ? infoMedia : [emptyMedia]}
+              close={handleClose}
+            />
             <List
               subheader={
                 <ListSubheader

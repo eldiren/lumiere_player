@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 const PlaylistStateContext = React.createContext({
-  playlist: { id: "", name: "Library", mediaType: 2, offset: 0 },
-  setPlaylist: (p: { id: string; name: string; mediaType: number; offset: number }) => {},
+  playlist: { id: "", name: "Library", mediaType: 2, offsetID: "" },
+  setPlaylist: (p: { id: string; name: string; mediaType: number; offsetID: string }) => {},
 });
 
 export const usePlaylistState = () => {
@@ -13,7 +13,7 @@ export const AppPlaylistProvider = ({ children }: any) => {
     id: "",
     name: "Library",
     mediaType: 2,
-    offset: 0
+    offsetID: ""
   });
 
   return (

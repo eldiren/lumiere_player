@@ -101,9 +101,9 @@ export const getPlaylistMediaQuery = gql`
   query getPlaylistMedia(
     $playlist: PlaylistInput!
     $limit: Int!
-    $offset: Int
+    $mediaID: ID!
   ) {
-    getPlaylistMedia(playlist: $playlist, limit: $limit, offset: $offset) {
+    getPlaylistMedia(playlist: $playlist, limit: $limit, mediaID: $mediaID) {
       id
       name
       mediaType

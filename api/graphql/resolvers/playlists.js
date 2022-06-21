@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const Media = require("../../models/Media");
 const {
   addLocation,
   MediaType,
@@ -6,6 +7,93 @@ const {
 } = require("../../util/media");
 
 require("dotenv").config();
+
+const processSmartQuery = async (playlist, smartQuery, mediaID) => {
+  let finalQuery = [];
+  let finalMatch = [];
+  let finalSort = [];
+  let finalLimit = [];
+
+  const sortFound = smartQuery.findIndex((q) => q.operation === "sort") > -1;
+  if (!sortFound) {
+    smartQuery.push({
+      operation: "sort",
+      field: "id",
+      criteria: {
+        op: "none",
+        value: -1,
+      },
+    });
+  }
+
+  for (let sIdx = 0; sIdx < smartQuery.length; sIdx++) {
+    const sQuery = smartQuery[sIdx];
+
+    switch (sQuery.operation) {
+      case "sort":
+        finalSort.push({
+          $sort: {
+            [sQuery.field]: sQuery.criteria.value,
+          },
+        });
+
+        if (mediaID) {
+          const sField = sQuery.criteria.value === -1 ? "$lt" : "$gt";
+          if (sQuery.field === "id")
+            finalMatch.push({
+              $match: { id: { [sField]: mongoose.Types.ObjectId(mediaID) } },
+            });
+          else {
+            const lMedia = await Media.aggregate([
+              {
+                $match: { _id: mongoose.Types.ObjectId(mediaID) },
+              },
+              ...flattenMetadataQuery,
+              {
+                $addFields: {
+                  order: {
+                    $filter: {
+                      input: "$$ROOT.parents",
+                      as: "p",
+                      cond: {
+                        $eq: [
+                          "$$p.parent",
+                          mongoose.Types.ObjectId(playlist.id),
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            ]).allowDiskUse(true);
+
+            finalMatch.push({
+              $match: { [sQuery.field]: { [sField]: lMedia[0][sQuery.field] } },
+            });
+          }
+        }
+        break;
+      case "limit":
+        finalLimit.push({
+          $limit: sQuery.criteria.value,
+        });
+        break;
+      case "match":
+        let opVal = sQuery.criteria.op
+          ? { [`$${sQuery.criteria.op}`]: sQuery.criteria.value }
+          : sQuery.criteria.value;
+        finalQuery.push({
+          $match: {
+            [sQuery.field]: opVal,
+          },
+        });
+
+        break;
+    }
+  }
+
+  return [finalQuery, finalSort, finalMatch, finalLimit];
+};
 
 module.exports = {
   Query: {
@@ -29,16 +117,73 @@ module.exports = {
         throw new Error(err);
       }
     },
-    async getPlaylistMedia(_, { playlist, limit, offset }) {
+    async getPlaylistMedia(_, { playlist, limit, mediaID }) {
       try {
         limit = limit ? limit : 0;
         let finalQuery = [];
         let finalSort = [];
+        let finalMatch = [];
+        let finalLimit = [];
+        let lMedia = undefined;
+
+        if (mediaID) {
+          lMedia = await Media.aggregate([
+            {
+              $match: { _id: mongoose.Types.ObjectId(mediaID) },
+            },
+            ...flattenMetadataQuery,
+            playlist.mediaType === MediaType.ALBUM
+              ? {
+                  $addFields: {
+                    order: {
+                      $ifNull: [
+                        {
+                          $concat: [
+                            { $toString: "$diskNumber" },
+                            "-",
+                            { $toString: "$mediaNumber" },
+                          ],
+                        },
+                        { $ifNull: ["$mediaNumber", "$name"] },
+                      ],
+                    },
+                  },
+                }
+              : {
+                  $addFields: {
+                    order: {
+                      $filter: {
+                        input: "$$ROOT.parents",
+                        as: "p",
+                        cond: {
+                          $eq: [
+                            "$$p.parent",
+                            mongoose.Types.ObjectId(playlist.id),
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+          ]).allowDiskUse(true);
+        }
 
         if (playlist.name === "Library") {
-          // nothing has to be done fetch everything
+          if (mediaID)
+            finalMatch.push({
+              $match: { id: { $gt: mongoose.Types.ObjectId(mediaID) } },
+            });
         } else if (playlist.name === "Albums") {
-          finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
+          if (mediaID)
+            finalMatch.push({
+              $match: {
+                $and: [
+                  { id: { $gt: mongoose.Types.ObjectId(mediaID) } },
+                  { mediaType: MediaType.ALBUM },
+                ],
+              },
+            });
+          else finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
         } else if (
           [MediaType.PLAYLIST, MediaType.COLLECTION].includes(
             playlist.mediaType
@@ -47,13 +192,8 @@ module.exports = {
           const plistType = await Media.findById(playlist.id);
 
           if (plistType.smart) {
-            const smartQuery = JSON.parse(plistType.smartQuery);
-            if (smartQuery["sort"]) {
-              finalSort.push({ $sort: smartQuery["sort"] });
-            }
-            if (smartQuery["match"]) {
-              finalQuery.push({ $match: smartQuery["match"] });
-            }
+            [finalQuery, finalSort, finalMatch, finalLimit] =
+              await processSmartQuery(playlist, plistType.smartQuery, mediaID);
           } else {
             finalQuery.push({
               $match: {
@@ -80,18 +220,50 @@ module.exports = {
                 "order.order": 1,
               },
             });
+
+            if (mediaID) {
+              finalMatch.push({
+                $match: {
+                  "order.order": { $gt: lMedia[0].order[0].order },
+                },
+              });
+            }
           }
         } else if (playlist.mediaType === MediaType.ALBUM) {
           finalQuery.push({
             $match: { album: playlist.name },
           });
 
-          finalSort.push({
-            $sort: {
-              diskNumber: 1,
-              mediaNumber: 1,
+          finalQuery.push({
+            $addFields: {
+              order: {
+                $ifNull: [
+                  {
+                    $concat: [
+                      { $toString: "$diskNumber" },
+                      "-",
+                      { $toString: "$mediaNumber" },
+                    ],
+                  },
+                  { $ifNull: ["$mediaNumber", "$name"] },
+                ],
+              },
             },
           });
+
+          finalSort.push({
+            $sort: {
+              order: 1,
+            },
+          });
+
+          if (mediaID) {
+            finalMatch.push({
+              $match: {
+                order: { $gt: lMedia[0].order },
+              },
+            });
+          }
         }
 
         const plist = await Media.aggregate([
@@ -106,7 +278,8 @@ module.exports = {
             $unset: ["_id"],
           },
           ...finalSort,
-          { $skip: offset },
+          ...finalMatch,
+          ...finalLimit,
           {
             $limit: limit,
           },

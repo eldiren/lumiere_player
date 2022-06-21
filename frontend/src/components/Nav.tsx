@@ -251,7 +251,7 @@ const Nav: React.FC = () => {
                               id: res.id,
                               name: res.name,
                               mediaType: res.mediaType,
-                              offset: 0,
+                              offsetID: "",
                             });
                             break;
                         }

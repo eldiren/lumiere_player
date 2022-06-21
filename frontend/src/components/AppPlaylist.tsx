@@ -86,7 +86,7 @@ const AppPlaylist: React.FC = () => {
                 id: "",
                 name: "Library",
                 mediaType: MediaType.Playlist,
-                offset: 0,
+                offsetID: "",
               })
             }
           >
@@ -100,7 +100,7 @@ const AppPlaylist: React.FC = () => {
                 id: "",
                 name: "Albums",
                 mediaType: MediaType.Playlist,
-                offset: 0,
+                offsetID: "",
               })
             }
           >
@@ -114,7 +114,7 @@ const AppPlaylist: React.FC = () => {
                 id: "",
                 name: "videos",
                 mediaType: MediaType.Playlist,
-                offset: 0,
+                offsetID: "",
               })
             }
           >
@@ -136,7 +136,7 @@ const AppPlaylist: React.FC = () => {
                     id: playlist.id,
                     name: playlist.name,
                     mediaType: playlist.mediaType,
-                    offset: 0,
+                    offsetID: "",
                   })
                 }
               >

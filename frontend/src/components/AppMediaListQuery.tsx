@@ -35,7 +35,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
           mediaType: playlist.mediaType,
         },
         limit: 10,
-        offset: playlist.offset,
+        mediaID: playlist.offsetID,
       },
     });
   }, []);
@@ -49,7 +49,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
           mediaType: playlist.mediaType,
         },
         limit: 10,
-        offset: playlist.offset,
+        mediaID: playlist.offsetID,
       },
     });
   }, [playlist]);
@@ -89,10 +89,6 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
               playlist={playlist}
               media={data.getPlaylistMedia || []}
               onLoadMore={() => {
-                const lastItemParent = data.getPlaylistMedia
-                  .slice(-1)[0]
-                  .parents.filter((p) => p.parent.id === playlist.id)[0];
-
                 fetchMore({
                   variables: {
                     playlist: {
@@ -101,9 +97,7 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
                       mediaType: playlist.mediaType,
                     },
                     limit: 10,
-                    offset: lastItemParent
-                      ? lastItemParent.order
-                      : data.getPlaylistMedia.length,
+                    mediaID: data.getPlaylistMedia.slice(-1)[0].id,
                   },
                 });
               }}

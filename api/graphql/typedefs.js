@@ -67,7 +67,7 @@ module.exports = gql`
   }
   type MediaParent {
     parent: Media!
-    order: Int!
+    order: String!
   }
   type Metadata {
     name: String!
@@ -110,7 +110,7 @@ module.exports = gql`
     getPlaylistMedia(
       playlist: PlaylistInput!
       limit: Int!
-      offset: Int
+      mediaID: ID!
     ): [Media]!
     getMedia(mediaID: ID!): Media!
     search(query: String!, limit: Int!): [Media]!
