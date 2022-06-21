@@ -255,13 +255,18 @@ module.exports = {
             $match: {
               $or: [
                 { location: encodeURI(mediaLocation) },
+                {
+                  location: encodeURI(mediaLocation)
+                    .replace("(", "%28")
+                    .replace(")", "%29"),
+                },
                 { location: mediaLocation },
               ],
             },
           },
         ]).allowDiskUse(true);
-        const ext = mediaLocation.split(".").pop()
-        if (!mediaItem.length && ["mp4","mp3"].includes(ext)) {
+        const ext = mediaLocation.split(".").pop();
+        if (!mediaItem.length && ["mp4", "mp3"].includes(ext)) {
           addMediaPost({
             body: {
               EventName: "s3:ObjectCreated:Put",

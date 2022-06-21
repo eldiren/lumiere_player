@@ -134,7 +134,12 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         (e: any) => e.name === "location"
       )?.value;
 
-      if (videoEle.src !== encodeURI(mediaUri) && videoEle.src !== mediaUri) {
+      if (
+        videoEle.src !== encodeURI(mediaUri) &&
+        videoEle.src !==
+          encodeURI(mediaUri).replace("(", "%28").replace(")", "%29") &&
+        videoEle.src !== mediaUri
+      ) {
         setCurrentPos(0);
         setCurrentTime(0);
         setAccumulatedTime(0);
