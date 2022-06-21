@@ -177,7 +177,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 max={1}
                 step={0.01}
                 value={vol}
-                onChange={(e, v) => {
+                onChange={(_e, v) => {
                   if (typeof v === "number") setVol(v);
                 }}
               />
@@ -216,8 +216,8 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                   };
                 })}
                 components={{ MarkLabel: MarkComponent }}
-                value={currentPos}
-                onChange={(e, v) => {
+                value={currentPos ? currentPos: 0}
+                onChange={(_e, v) => {
                   if (typeof v === "number") {
                     setCurrentPos(v);
                     setTogglePlayPosition(true);
