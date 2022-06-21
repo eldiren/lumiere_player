@@ -3,7 +3,6 @@ import { useDropzone } from "react-dropzone";
 import axios from "axios";
 import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "@apollo/client";
-import { Media, MediaType } from "../interfaces/media";
 import {
   GetPlaylistsData,
   GetPlaylistsVars,
@@ -20,7 +19,9 @@ import {
   ListItemText,
   Typography,
   styled,
+  IconButton,
 } from "@mui/material";
+import { Refresh } from "@mui/icons-material";
 
 const Heading = styled(Typography)(() => ({
   padding: "10px 0px 10px 20px",
@@ -130,7 +131,12 @@ const AppPlaylist: React.FC = () => {
             Videos
           </ListItem>
         </Dropzone>
-        <Heading variant="h5">Playlists</Heading>
+        <div style={{ display: "flex", flexDirection: "row" }}>
+          <Heading variant="h5">Playlists</Heading>
+          <IconButton onClick={() => refetch()}>
+            <Refresh />
+          </IconButton>
+        </div>
         {loading ? (
           <CircularProgress />
         ) : data ? (
