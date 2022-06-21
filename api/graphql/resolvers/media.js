@@ -190,7 +190,7 @@ module.exports = {
             case MediaUpdateType.ADD:
             case MediaUpdateType.EDIT:
               const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
-              if (mIdx > -1) nMeta[mIdx].value = metaVal.value;
+              if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
               else {
                 metaVal.value = parseVal(metaVal.value);
 
@@ -248,7 +248,6 @@ module.exports = {
 
       for (let mIdx = 0; mIdx < data["Contents"].length; mIdx++) {
         const mediaLocation = `/${data["Contents"][mIdx]["Key"]}`;
-
         const mediaItem = await Media.aggregate([
           ...flattenMetadataQuery,
           {
@@ -265,6 +264,7 @@ module.exports = {
             },
           },
         ]).allowDiskUse(true);
+
         const ext = mediaLocation.split(".").pop();
         if (!mediaItem.length && ["mp4", "mp3"].includes(ext)) {
           addMediaPost({
