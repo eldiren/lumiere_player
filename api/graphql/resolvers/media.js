@@ -287,5 +287,13 @@ module.exports = {
 
       return true;
     },
+    async deleteMedia(_, { mediaID }) {
+      const media = await Media.find({ _id: { $in: mediaID } });
+      const dMedia = await Media.deleteMany({ _id: { $in: mediaID } });
+
+      if (dMedia.deletedCount) {
+        return media;
+      } else throw new Error("Delete failed");
+    },
   },
 };

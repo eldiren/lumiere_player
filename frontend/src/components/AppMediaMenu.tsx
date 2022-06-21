@@ -1,10 +1,18 @@
 import React from "react";
 import { useMutation } from "@apollo/client";
 import { usePlaylistState } from "./AppPlaylistContext";
-import { changeRatingMutation } from "../graphql";
-import { Media } from "../interfaces/media";
+import { changeRatingMutation, deleteMediaMutation } from "../graphql";
 import { ChevronRight } from "@mui/icons-material";
 import AppMediaEditDialog from "./AppMediaEditDialog";
+import { useMediaState } from "./AppStateContext";
+
+import {
+  ChangeRatingMutationData,
+  ChangeRatingMutationVars,
+  DeleteMediaMutationData,
+  DeleteMediaMutationVars,
+  Media,
+} from "../interfaces/media";
 
 import {
   Collapse,
@@ -14,6 +22,7 @@ import {
   ListItemText,
   Popover,
   Rating,
+  Typography,
 } from "@mui/material";
 
 interface ContainerProps {
@@ -31,7 +40,14 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
 }) => {
   const [openInfo, setOpenInfo] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
-  const [changeRating] = useMutation(changeRatingMutation);
+  const [changeRating] = useMutation<
+    ChangeRatingMutationData,
+    ChangeRatingMutationVars
+  >(changeRatingMutation);
+  const [deleteMedia] = useMutation<
+    DeleteMediaMutationData,
+    DeleteMediaMutationVars
+  >(deleteMediaMutation);
   const { setPlaylist } = usePlaylistState();
 
   return (
@@ -111,6 +127,17 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
               ))}
             </List>
           </Collapse>
+          <ListItemButton
+            onClick={() => {
+              deleteMedia({ variables: { mediaID: [media.id] } });
+              close();
+            }}
+          >
+            <ListItemText
+              primary={<Typography color="error">Delete</Typography>}
+              color="error"
+            />
+          </ListItemButton>
         </List>
       </Popover>
     </>

@@ -66,6 +66,15 @@ export interface MediaUpdateInput {
   edit: number;
 }
 
+export interface GetPlaylistsData {
+  getPlaylists: Media[];
+}
+
+export interface GetPlaylistsVars {
+  limit: number;
+  offset: number;
+}
+
 export interface GetPlaylistMediaData {
   getPlaylistMedia: Media[];
 }
@@ -117,6 +126,24 @@ export interface AddMediaFromFolderMutationData {
 
 export interface AddMediaFromFolderMutationVars {
   folder: string;
+}
+
+
+export interface ChangeRatingMutationData {
+  changeRating: Media;
+}
+
+export interface ChangeRatingMutationVars {
+  mediaID: string;
+  rating: number;
+}
+
+export interface DeleteMediaMutationData {
+  deleteMedia: Media[];
+}
+
+export interface DeleteMediaMutationVars {
+  mediaID: string[];
 }
 
 export const emptyMedia: Media = {

@@ -286,3 +286,11 @@ export const addMediaFromFolderMutation = gql`
     addMediaFromFolder(folder: $folder)
   }
 `;
+
+export const deleteMediaMutation = gql`
+  mutation deleteMedia($mediaID: [ID]!) {
+    deleteMedia(mediaID: $mediaID) {
+      id
+    }
+  }
+`;

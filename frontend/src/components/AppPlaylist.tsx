@@ -4,6 +4,12 @@ import axios from "axios";
 import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "@apollo/client";
 import { Media, MediaType } from "../interfaces/media";
+import {
+  GetPlaylistsData,
+  GetPlaylistsVars,
+  Media,
+  MediaType,
+} from "../interfaces/media";
 import { usePlaylistState } from "./AppPlaylistContext";
 
 import {
@@ -34,7 +40,10 @@ const Dropzone = styled("div", {
 const AppPlaylist: React.FC = () => {
   const { setPlaylist } = usePlaylistState();
   const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
-  const { loading, data } = useQuery(getPlaylistsQuery);
+  const { loading, data, refetch } = useQuery<
+    GetPlaylistsData,
+    GetPlaylistsVars
+  >(getPlaylistsQuery);
   const [createMediaUrls] = useMutation(createMediaUrlsMutation, {
     update(_, result) {
       const signedUrls: string[] = (result as any).data.createMediaUrls;

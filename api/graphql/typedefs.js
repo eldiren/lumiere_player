@@ -118,7 +118,6 @@ module.exports = gql`
   type Mutation {
     register(registerInput: RegisterInput!): User!
     followUser(username: String!): Boolean!
-    addMedia(media: [MediaInput]!): [Media]!
     addPlaylist(name: String!, type: Int!): Media!
     reorderPlaylist(
       playlist: PlaylistInput!
@@ -132,5 +131,6 @@ module.exports = gql`
     updateMedia(mediaID: [ID]!, updates: [MediaUpdateInput]!): [Media]!
     createMediaUrls(fileNames: [String]!): [String]!
     addMediaFromFolder(folder: String!): Boolean!
+    deleteMedia(mediaID: [ID]!): [Media]!
   }
 `;
