@@ -89,7 +89,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
               );
               if (albumData)
                 setPlaylist({
-                  id: "",
+                  id: media.id,
                   name: albumData[0].value,
                   mediaType: 3,
                   offsetID: "",

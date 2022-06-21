@@ -93,7 +93,7 @@ const AppPlaylist: React.FC = () => {
             button
             onClick={(e) =>
               setPlaylist({
-                id: "",
+                id: "000000000000000000000000",
                 name: "Library",
                 mediaType: MediaType.Playlist,
                 offsetID: "",
@@ -107,7 +107,7 @@ const AppPlaylist: React.FC = () => {
             button
             onClick={(e) =>
               setPlaylist({
-                id: "",
+                id: "000000000000000000000000",
                 name: "Albums",
                 mediaType: MediaType.Playlist,
                 offsetID: "",
@@ -121,7 +121,7 @@ const AppPlaylist: React.FC = () => {
             button
             onClick={(e) =>
               setPlaylist({
-                id: "",
+                id: "000000000000000000000000",
                 name: "videos",
                 mediaType: MediaType.Playlist,
                 offsetID: "",
