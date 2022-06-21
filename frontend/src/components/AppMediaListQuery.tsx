@@ -1,6 +1,6 @@
 import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
-import { useLazyQuery } from "@apollo/client";
+import { useQuery } from "@apollo/client";
 import { Box, List, CircularProgress } from "@mui/material";
 import AppMediaList from "./AppMediaList";
 import { useMediaState } from "./AppStateContext";
@@ -21,36 +21,30 @@ const AppMediaListQuery: React.FC<ContainerProps> = ({ style }) => {
   const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
     useMediaState();
 
-  const [getPlaylistMedia, { loading, data, fetchMore, networkStatus }] =
-    useLazyQuery<GetPlaylistMediaData, GetPlaylistMediaVars>(
-      getPlaylistMediaQuery
-    );
+  const { loading, data, fetchMore, refetch, networkStatus } = useQuery<
+    GetPlaylistMediaData,
+    GetPlaylistMediaVars
+  >(getPlaylistMediaQuery, {
+    variables: {
+      playlist: {
+        id: playlist.id,
+        name: playlist.name,
+        mediaType: playlist.mediaType,
+      },
+      limit: 10,
+      mediaID: playlist.offsetID,
+    },
+  });
 
   React.useEffect(() => {
-    getPlaylistMedia({
-      variables: {
-        playlist: {
-          id: playlist.id,
-          name: playlist.name,
-          mediaType: playlist.mediaType,
-        },
-        limit: 10,
-        mediaID: playlist.offsetID,
+    refetch({
+      playlist: {
+        id: playlist.id,
+        name: playlist.name,
+        mediaType: playlist.mediaType,
       },
-    });
-  }, []);
-
-  React.useEffect(() => {
-    getPlaylistMedia({
-      variables: {
-        playlist: {
-          id: playlist.id,
-          name: playlist.name,
-          mediaType: playlist.mediaType,
-        },
-        limit: 10,
-        mediaID: playlist.offsetID,
-      },
+      limit: 10,
+      mediaID: playlist.offsetID,
     });
   }, [playlist]);
 
