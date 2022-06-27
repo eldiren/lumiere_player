@@ -1,6 +1,6 @@
 import React from "react";
 import AppPlayer from "./components/AppPlayer";
-import AppMediaListQuery from "./components/AppMediaListQuery";
+import AppMediaList from "./components/AppMediaList";
 import AppPlaylist from "./components/AppPlaylist";
 import AppCtrls from "./components/AppCtrls";
 import Nav from "./components/Nav";
@@ -105,7 +105,7 @@ const App: React.FC = () => {
             <MobileMain>
               <MobileMedia selectedTab={selectedTab}>
                 <MobileMediaList>
-                  <AppMediaListQuery />
+                  <AppMediaList />
                 </MobileMediaList>
                 <div>
                   <AppCtrls />
@@ -143,7 +143,7 @@ const App: React.FC = () => {
             </LeftSection>
             <RightSection>
               <WebMedia>
-                <AppMediaListQuery />
+                <AppMediaList />
               </WebMedia>
               <div>
                 <AppCtrls />
