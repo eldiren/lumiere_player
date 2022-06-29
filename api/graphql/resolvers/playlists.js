@@ -109,14 +109,6 @@ module.exports = {
         throw new Error(err);
       }
     },
-          .limit(limit)
-          .skip(offset);
-
-        return playlists;
-      } catch (err) {
-        throw new Error(err);
-      }
-    },
     async getPlaylistMedia(_, { playlist, limit, mediaID }) {
       try {
         limit = limit ? limit : 0;

@@ -1,6 +1,6 @@
 import React from "react";
-import { getPlaylistMediaQuery, reorderPlaylistMutation } from "../graphql";
-import { useQuery, useMutation } from "@apollo/client";
+import { getPlaylistMediaQuery } from "../graphql";
+import { useQuery } from "@apollo/client";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import AppMediaEditDialog from "./AppMediaEditDialog";
@@ -25,13 +25,6 @@ import {
   Media,
   MediaType,
 } from "../interfaces/media";
-
-import {
-  DragDropContext,
-  Draggable,
-  Droppable,
-  DropResult,
-} from "react-beautiful-dnd";
 
 interface ContainerProps {
   style?: any;
@@ -59,8 +52,6 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
       mediaID: playlist.offsetID,
     },
   });
-
-  const [reorderPlaylist] = useMutation(reorderPlaylistMutation);
 
   React.useEffect(() => {
     if (data) {
@@ -93,26 +84,6 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
   const handleClose = () => {
     setOpenInfo(false);
-  };
-
-  const handleOnDragEnd = (result: DropResult) => {
-    if (!result.destination) {
-      return;
-    }
-    const media = data?.getPlaylistMedia;
-    
-    if (media) {
-      const startIdx = result.source.index;
-      const endIdx = result.destination.index;
-
-      reorderPlaylist({
-        variables: {
-          playlist,
-          startMediaID: media[startIdx].id,
-          endMediaID: media[endIdx].id,
-        },
-      });
-    }
   };
 
   const handleSelect = (media: Media) => {
@@ -165,94 +136,72 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
           {loading ? (
             <CircularProgress />
           ) : data ? (
-            <DragDropContext onDragEnd={handleOnDragEnd}>
-              <Droppable droppableId="mediaDroppable">
-                {(provided, _snapshot) => (
-                  <div ref={provided.innerRef} {...provided.droppableProps}>
-                    {(() => {
-                      let elements: JSX.Element[] = [];
-                      let oldDiskNumber = -1;
-                      let diskNumber = undefined;
+            <div>
+              {(() => {
+                let elements: JSX.Element[] = [];
+                let oldDiskNumber = -1;
+                let diskNumber = undefined;
 
-                      for (let i = 0; i < data.getPlaylistMedia.length; i++) {
-                        let dIdx = data.getPlaylistMedia[i].metadata.findIndex(
-                          (m) => m.name === "diskNumber"
-                        );
-                        let dnIdx = data.getPlaylistMedia[i].metadata.findIndex(
-                          (m) => m.name === "diskNames"
-                        );
+                for (let i = 0; i < data.getPlaylistMedia.length; i++) {
+                  let dIdx = data.getPlaylistMedia[i].metadata.findIndex(
+                    (m) => m.name === "diskNumber"
+                  );
+                  let dnIdx = data.getPlaylistMedia[i].metadata.findIndex(
+                    (m) => m.name === "diskNames"
+                  );
 
-                        if (
-                          dIdx > -1 &&
-                          playlist.mediaType === MediaType.Album
-                        ) {
-                          diskNumber =
-                            data.getPlaylistMedia[i].metadata[dIdx].value;
-                          if (diskNumber !== oldDiskNumber) {
-                            oldDiskNumber = diskNumber;
-                            elements.push(
-                              dnIdx > -1 ? (
-                                <Typography>
-                                  {
-                                    data.getPlaylistMedia[i].metadata[dnIdx]
-                                      .value[diskNumber - 1]
-                                  }
-                                </Typography>
-                              ) : (
-                                <Typography>Disk {diskNumber}</Typography>
-                              )
-                            );
-                          }
-                        }
+                  if (dIdx > -1 && playlist.mediaType === MediaType.Album) {
+                    diskNumber = data.getPlaylistMedia[i].metadata[dIdx].value;
+                    if (diskNumber !== oldDiskNumber) {
+                      oldDiskNumber = diskNumber;
+                      elements.push(
+                        dnIdx > -1 ? (
+                          <Typography>
+                            {
+                              data.getPlaylistMedia[i].metadata[dnIdx].value[
+                                diskNumber - 1
+                              ]
+                            }
+                          </Typography>
+                        ) : (
+                          <Typography>Disk {diskNumber}</Typography>
+                        )
+                      );
+                    }
+                  }
 
-                        elements.push(
-                          <Draggable
-                            key={data.getPlaylistMedia[i].id}
-                            draggableId={data.getPlaylistMedia[i].id}
-                            index={i}
-                          >
-                            {(provided, _snapshot) => (
-                              <AppMediaListItem
-                                innerRef={provided.innerRef}
-                                {...provided.draggableProps}
-                                {...provided.dragHandleProps}
-                                media={data.getPlaylistMedia[i]}
-                                selected={
-                                  infoMedia.findIndex(
-                                    (m) => m.id === data.getPlaylistMedia[i].id
-                                  ) > -1
-                                }
-                                onSelect={() =>
-                                  handleSelect(data.getPlaylistMedia[i])
-                                }
-                                showSelect={showSelect}
-                              />
-                            )}
-                          </Draggable>
-                        );
+                  elements.push(
+                    <AppMediaListItem
+                      key={data.getPlaylistMedia[i].id}
+                      media={data.getPlaylistMedia[i]}
+                      selected={
+                        infoMedia.findIndex(
+                          (m) => m.id === data.getPlaylistMedia[i].id
+                        ) > -1
                       }
-                      return elements;
-                    })()}
-                    <Waypoint
-                      onEnter={() => {
-                        fetchMore({
-                          variables: {
-                            playlist: {
-                              id: playlist.id,
-                              name: playlist.name,
-                              mediaType: playlist.mediaType,
-                            },
-                            limit: 10,
-                            mediaID: data.getPlaylistMedia.slice(-1)[0].id,
-                          },
-                        });
-                      }}
+                      onSelect={() => handleSelect(data.getPlaylistMedia[i])}
+                      showSelect={showSelect}
                     />
-                    {provided.placeholder}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
+                  );
+                }
+                return elements;
+              })()}
+              <Waypoint
+                onEnter={() => {
+                  fetchMore({
+                    variables: {
+                      playlist: {
+                        id: playlist.id,
+                        name: playlist.name,
+                        mediaType: playlist.mediaType,
+                      },
+                      limit: 10,
+                      mediaID: data.getPlaylistMedia.slice(-1)[0].id,
+                    },
+                  });
+                }}
+              />
+            </div>
           ) : (
             <p>No Media</p>
           )}
