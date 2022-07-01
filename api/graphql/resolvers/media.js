@@ -220,7 +220,7 @@ module.exports = {
       if (nMedia) {
         addAlbum(nMedia);
 
-        return nMedia;
+        return addLocation(nMedia);
       }
     },
     async addMediaFromFolder(_, { folder }) {
