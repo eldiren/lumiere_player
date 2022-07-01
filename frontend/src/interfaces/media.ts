@@ -111,6 +111,41 @@ export interface UpdateMediaMutationVars {
   updates: MediaUpdateInput[];
 }
 
+export interface CreateMediaUrlsMutationData {
+  createMediaUrls: string[];
+}
+
+export interface CreateMediaUrlsMutationVars {
+  fileNames: string[];
+}
+
+export interface AddBookmarkMutationData {
+  addBookmark: Media;
+}
+
+export interface AddBookmarkMutationVars {
+  mediaID: string;
+  time: number;
+  note: string;
+}
+
+export interface AddPlayMutationData {
+  addPlay: Media;
+}
+
+export interface AddPlayMutationVars {
+  mediaID: string;
+}
+
+export interface RemoveBookmarkMutationData {
+  removeBookmark: Media;
+}
+
+export interface RemoveBookmarkMutationVars {
+  mediaID: string;
+  time: number;
+}
+
 export interface AddPlaylistMutationData {
   addPlaylist: Media;
 }

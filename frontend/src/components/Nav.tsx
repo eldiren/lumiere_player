@@ -1,9 +1,14 @@
 import React from "react";
-import { addMediaFromFolderMutation, addPlaylistMutation, getSearchResultsQuery } from "../graphql";
-import { useLazyQuery, useMutation } from "@apollo/client";
 import { useMediaState } from "./AppStateContext";
+import { useQuery, useMutation } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import debounce from "../utils/debounce";
+
+import {
+  addMediaFromFolderMutation,
+  addPlaylistMutation,
+  getSearchResultsQuery,
+} from "../graphql";
 
 import {
   Help,
@@ -77,30 +82,37 @@ const Nav: React.FC = () => {
   const [mediaFolderAddAnchorEl, setMediaFolderAddAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
   const searchOpen = Boolean(searchAnchorEl);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const playlistAddOpen = Boolean(playlistAddAnchorEl);
   const mediaFolderAddOpen = Boolean(mediaFolderAddAnchorEl);
-  const [addPlaylist] = useMutation<
+  const [addPlaylistResult, addPlaylist] = useMutation<
     AddPlaylistMutationData,
     AddPlaylistMutationVars
   >(addPlaylistMutation);
-  const [addMediaFromFolder] = useMutation<
+  const [addMediaFromFolderResult, addMediaFromFolder] = useMutation<
     AddMediaFromFolderMutationData,
     AddMediaFromFolderMutationVars
   >(addMediaFromFolderMutation);
 
-  const [getSearchResults, { loading, data }] = useLazyQuery<
+  const [{ data, fetching }, getSearchResults] = useQuery<
     GetSearchResultsQueryData,
     GetSearchResultsQueryVars
-  >(getSearchResultsQuery, {
-    fetchPolicy: "network-only",
+  >({
+    query: getSearchResultsQuery,
+    variables: { query: searchQuery, limit: 10 },
+    requestPolicy: "network-only",
+    pause: true,
   });
 
-  const searchMediaCall = (e: any) => {
-    const { value } = e.target;
-
+  React.useEffect(() => {
     getSearchResults({
-      variables: { query: value, limit: 10 },
+      variables: { query: searchQuery, limit: 10 },
+      requestPolicy: "network-only",
     });
+  }, [searchQuery]);
+
+  const searchMediaCall = (e: any) => {
+    setSearchQuery(e.target.value);
   };
 
   const searchMedia = React.useCallback(debounce(searchMediaCall), []);
@@ -112,19 +124,15 @@ const Nav: React.FC = () => {
   const handleAddPlaylist = () => {
     setPlaylistAddAnchorEl(null);
     addPlaylist({
-      variables: {
-        name: playlistName,
-        type: playlistType,
-      },
+      name: playlistName,
+      type: playlistType,
     });
   };
 
   const handleAddMediaFolder = () => {
     setMediaFolderAddAnchorEl(null);
     addMediaFromFolder({
-      variables: {
-        folder: folderLocation,
-      },
+      folder: folderLocation,
     });
   };
 
@@ -231,7 +239,7 @@ const Nav: React.FC = () => {
             }}
           >
             <List>
-              {loading ? (
+              {fetching ? (
                 <CircularProgress />
               ) : data ? (
                 data.search.map((res) => {

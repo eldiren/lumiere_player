@@ -2,14 +2,18 @@ import React from "react";
 import { useDropzone } from "react-dropzone";
 import axios from "axios";
 import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
-import { useMutation, useQuery } from "@apollo/client";
+import { useMutation, useQuery } from "urql";
+import { usePlaylistState } from "./AppPlaylistContext";
+import { Refresh } from "@mui/icons-material";
+
 import {
+  CreateMediaUrlsMutationData,
+  CreateMediaUrlsMutationVars,
   GetPlaylistsData,
   GetPlaylistsVars,
   Media,
   MediaType,
 } from "../interfaces/media";
-import { usePlaylistState } from "./AppPlaylistContext";
 
 import {
   Box,
@@ -21,7 +25,6 @@ import {
   styled,
   IconButton,
 } from "@mui/material";
-import { Refresh } from "@mui/icons-material";
 
 const Heading = styled(Typography)(() => ({
   padding: "10px 0px 10px 20px",
@@ -41,37 +44,42 @@ const Dropzone = styled("div", {
 const AppPlaylist: React.FC = () => {
   const { setPlaylist } = usePlaylistState();
   const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
-  const { loading, data, refetch } = useQuery<
+  const [{ fetching, data }, refetch] = useQuery<
     GetPlaylistsData,
     GetPlaylistsVars
-  >(getPlaylistsQuery);
-  const [createMediaUrls] = useMutation(createMediaUrlsMutation, {
-    update(_, result) {
-      const signedUrls: string[] = (result as any).data.createMediaUrls;
-
-      for (const i in uploadFiles) {
-        axios
-          .put(signedUrls[i], uploadFiles[i], {
-            headers: { "Content-Type": uploadFiles[i].type },
-            onUploadProgress: (progressEvent: ProgressEvent) => {
-              const { loaded, total } = progressEvent;
-            },
-          })
-          .then(() => {})
-          .catch(() => {
-            console.log("Upload fail,  axios error");
-          });
-      }
-    },
-  });
+  >({ query: getPlaylistsQuery });
+  const [createMediaUrlsResult, createMediaUrls] = useMutation<
+    CreateMediaUrlsMutationData,
+    CreateMediaUrlsMutationVars
+  >(createMediaUrlsMutation);
 
   React.useEffect(() => {
     const handleDrop = async () => {
-      const fileNames: String[] = uploadFiles
+      const fileNames: string[] = uploadFiles
         .filter((f) => f.name.endsWith("mp3") || f.name.endsWith("mp4"))
         .map((f) => f.name);
 
-      createMediaUrls({ variables: { fileNames } });
+      createMediaUrls({ fileNames }).then((result) => {
+        if (result.data) {
+          const signedUrls: string[] = result.data.createMediaUrls;
+
+          for (const i in uploadFiles) {
+            axios
+              .put(signedUrls[i], uploadFiles[i], {
+                headers: { "Content-Type": uploadFiles[i].type },
+                onUploadProgress: (progressEvent: ProgressEvent) => {
+                  const { loaded, total } = progressEvent;
+                },
+              })
+              .then(() => {
+                return;
+              })
+              .catch(() => {
+                return;
+              });
+          }
+        }
+      });
     };
 
     if (uploadFiles.length > 0) handleDrop();
@@ -137,7 +145,7 @@ const AppPlaylist: React.FC = () => {
             <Refresh />
           </IconButton>
         </div>
-        {loading ? (
+        {fetching ? (
           <CircularProgress />
         ) : data ? (
           data.getPlaylists.map((playlist: Media) => {

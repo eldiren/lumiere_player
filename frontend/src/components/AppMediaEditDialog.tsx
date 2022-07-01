@@ -1,8 +1,7 @@
 import React from "react";
-import { useMutation } from "@apollo/client";
+import { useMutation, useQuery } from "urql";
 import { Add, Delete } from "@mui/icons-material";
 import { WithContext as ReactTags } from "react-tag-input";
-
 import { updateMediaMutation } from "../graphql";
 
 import {
@@ -35,7 +34,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
   open,
   close,
 }) => {
-  const [updateMedia] = useMutation<
+  const [updateMediaResult, updateMedia] = useMutation<
     UpdateMediaMutationData,
     UpdateMediaMutationVars
   >(updateMediaMutation);
@@ -247,10 +246,8 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
 
   const editSubmit = () => {
     updateMedia({
-      variables: {
-        mediaID: media.map((m) => m.id),
-        updates: formValues,
-      },
+      mediaID: media.map((m) => m.id),
+      updates: formValues,
     });
   };
 

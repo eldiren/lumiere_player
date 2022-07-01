@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { emptyMedia, GetMediaQueryData, Media } from "../interfaces/media";
 import { getMediaQuery } from "../graphql";
-import { useLazyQuery } from "@apollo/client";
+import { useQuery } from "urql";
 
 const PlayerStateContext = React.createContext({
   playing: false,
@@ -49,15 +49,13 @@ export const AppStateProvider = ({ children }: any) => {
   const [currentPos, setCurrentPos] = React.useState(0);
   const [toggleFullscreen, setToggleFullscreen] = React.useState(false);
   const [duration, setDuration] = React.useState(0);
+  const [getMediaID, setGetMediaID] = React.useState("");
 
-  const [getMedia, { data, refetch }] =
-    useLazyQuery<GetMediaQueryData>(getMediaQuery);
-
-  const getMediaItem = (mediaID: string) => {
-    if (data && refetch) refetch({ mediaID });
-    else getMedia({ variables: { mediaID } });
-  };
-
+  const [{ data }] = useQuery<GetMediaQueryData>({
+    query: getMediaQuery,
+    variables: { mediaID: getMediaID },
+    pause: getMediaID === "",
+  });
 
   React.useEffect(() => {
     if (data) setCurrentMedia(data.getMedia);
@@ -66,15 +64,9 @@ export const AppStateProvider = ({ children }: any) => {
   if (typeof window.require !== "undefined") {
     const { ipcRenderer } = window.require("electron");
 
-    ipcRenderer.on(
-      "open-file",
-      (
-        _event: any,
-        data: Media
-      ) => {
-        setCurrentMedia(data)
-      }
-    );
+    ipcRenderer.on("open-file", (_event: any, data: Media) => {
+      setCurrentMedia(data);
+    });
   }
 
   React.useEffect(() => {
@@ -91,7 +83,7 @@ export const AppStateProvider = ({ children }: any) => {
         setTogglePrevMedia,
         toggleNextMedia,
         setToggleNextMedia,
-        getMedia: getMediaItem,
+        getMedia: setGetMediaID,
       }}
     >
       <PlayerStateContext.Provider

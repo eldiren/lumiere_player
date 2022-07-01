@@ -1,6 +1,6 @@
 import React from "react";
 import { useMediaState, usePlayerState } from "./AppStateContext";
-import { useMutation } from "@apollo/client";
+import { useMutation } from "urql";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
 import AppMediaMenu from "./AppMediaMenu";
 
@@ -32,6 +32,12 @@ import {
   Delete,
   Menu,
 } from "@mui/icons-material";
+import {
+  AddBookmarkMutationData,
+  AddBookmarkMutationVars,
+  RemoveBookmarkMutationData,
+  RemoveBookmarkMutationVars,
+} from "../interfaces/media";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",
@@ -90,8 +96,14 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
 
-  const [addBookmark] = useMutation(addBookmarkMutation);
-  const [removeBookmark] = useMutation(removeBookmarkMutation);
+  const [addBookmarkResult, addBookmark] = useMutation<
+    AddBookmarkMutationData,
+    AddBookmarkMutationVars
+  >(addBookmarkMutation);
+  const [removeBookmarkResult, removeBookmark] = useMutation<
+    RemoveBookmarkMutationData,
+    RemoveBookmarkMutationVars
+  >(removeBookmarkMutation);
 
   const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
     useMediaState();
@@ -133,11 +145,9 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleAddBookmark = (time: number, note: string) => {
     addBookmark({
-      variables: {
-        mediaID: currentMedia.id,
-        time,
-        note,
-      },
+      mediaID: currentMedia.id,
+      time,
+      note,
     });
 
     handleBookmarkEditClose();
@@ -145,10 +155,8 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleRemoveBookmark = (time: number) => {
     removeBookmark({
-      variables: {
-        mediaID: currentMedia.id,
-        time,
-      },
+      mediaID: currentMedia.id,
+      time,
     });
   };
 
@@ -216,7 +224,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                   };
                 })}
                 components={{ MarkLabel: MarkComponent }}
-                value={currentPos ? currentPos: 0}
+                value={currentPos ? currentPos : 0}
                 onChange={(_e, v) => {
                   if (typeof v === "number") {
                     setCurrentPos(v);

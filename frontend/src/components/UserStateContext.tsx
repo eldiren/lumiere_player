@@ -1,24 +1,34 @@
 import React, { useContext } from "react";
-import { emptyUser, User } from "../interfaces/user";
+import { emptyUser } from "../interfaces/user";
+import { offlineExchange } from "@urql/exchange-graphcache";
+import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
+import { Playlist } from "../interfaces/media";
+
 import {
-  ApolloClient,
-  InMemoryCache,
-  ApolloProvider,
-  HttpLink,
-  from,
-} from "@apollo/client";
-import { onError } from "@apollo/client/link/error";
-import { setContext } from "@apollo/client/link/context";
-import { emptyMedia, Media } from "../interfaces/media";
+  createClient,
+  dedupExchange,
+  fetchExchange,
+  Provider,
+  stringifyVariables,
+} from "urql";
 
-const UserStateContext = React.createContext({} as any);
+const UserStateContext = React.createContext<{
+  currentUser: any;
+  loggedIn: boolean;
+  setCurrentUser: (v: any) => void;
+}>({
+  currentUser: "",
+  loggedIn: false,
+  setCurrentUser: (v: any) => {},
+});
 
-export function useUserState() {
+export const useUserState = () => {
   return useContext(UserStateContext);
-}
+};
 
-export function UserStateProvider({ children }: any) {
+export const UserStateProvider: React.FC = ({ children }) => {
   const [loggedIn, setLoggedIn] = React.useState(false);
+
   const [currentUser, setCurrentUser] = React.useState(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);
     if (user) {
@@ -30,73 +40,60 @@ export function UserStateProvider({ children }: any) {
     return emptyUser;
   });
 
-  const authLink = setContext((_, { headers }) => {
-    let user = JSON.parse(localStorage.getItem("user") as any);
+  React.useEffect(() => {}, []);
 
-    if (user)
-      return {
-        headers: {
-          ...headers,
-          authorization: `Bearer ${user.token}`,
+  const cache = offlineExchange({
+    resolvers: {
+      Query: {
+        getMedia(parent, args, cache, info) {
+          return { __typename: "Media", id: args.mediaID };
         },
-      };
-  });
+        getPlaylistMedia(parent, args, cache, info) {
+          const { parentKey: entityKey, fieldName } = info;
 
-  const errorLink = onError(({ graphQLErrors, networkError }) => {
-    if (graphQLErrors) {
-      for (let err of graphQLErrors) {
-        if (err.extensions) {
-          switch (err.extensions.code) {
-            case "UNAUTHENTICATED":
-              setCurrentUser(emptyUser);
+          const allFields = cache.inspectFields(entityKey);
+          const fieldInfos = allFields.filter(
+            (info) => info.fieldName === fieldName
+          );
+          const size = fieldInfos.length;
+
+          if (size === 0) return undefined;
+
+          const playlistArg = args.playlist as Playlist;
+          const keyFieldInfos = fieldInfos.filter(
+            (info) =>
+              (info.arguments?.playlist as Playlist).id === playlistArg.id
+          );
+
+          const results: string[] = [];
+
+          // partial allows Urql to make a query if the data is not in the cache
+          const fieldKey = `${fieldName}(${stringifyVariables(args)})`;
+          const inCache = cache.resolve(entityKey, fieldKey);
+          info.partial = !inCache;
+
+          if (keyFieldInfos.length > 0) {
+            keyFieldInfos.forEach((fInfo) => {
+              const data = cache.resolve(entityKey, fInfo.fieldKey) as string[];
+              results.push(...data);
+            });
+
+            return results;
           }
-        }
-      }
-    }
 
-    if (networkError) {
-      console.log(`[Network error]: ${networkError}`);
-
-      if (typeof window !== "undefined" && !window.navigator.onLine) {
-        console.log("No internet connection");
-      }
-    }
-  });
-
-  const client = new ApolloClient({
-    cache: new InMemoryCache({
-      typePolicies: {
-        Media: {
-          fields: {
-            bookmarks: {
-              merge(_existing = [], incoming) {
-                return incoming;
-              },
-            },
-            parents: {
-              merge(_existing = [], incoming) {
-                return incoming;
-              },
-            },
-          },
-        },
-        Query: {
-          fields: {
-            getPlaylistMedia: {
-              keyArgs: ["playlist"],
-              merge(existing = [], incoming: Media[]) {
-                return [...existing, ...incoming];
-              },
-            },
-          },
+          return undefined;
         },
       },
+    },
+    storage: makeDefaultStorage({
+      idbName: "loplayer-cache",
+      maxAge: 7,
     }),
-    link: from([
-      errorLink,
-      authLink,
-      new HttpLink({ uri: import.meta.env.VITE_APP_API_URL }),
-    ]),
+  });
+
+  const client = createClient({
+    url: import.meta.env.VITE_APP_API_URL,
+    exchanges: [dedupExchange, cache, fetchExchange],
   });
 
   React.useEffect(() => {
@@ -110,12 +107,12 @@ export function UserStateProvider({ children }: any) {
   }, [currentUser]);
 
   return (
-    <ApolloProvider client={client}>
+    <Provider value={client}>
       <UserStateContext.Provider
         value={{ currentUser, loggedIn, setCurrentUser }}
       >
         {children}
       </UserStateContext.Provider>
-    </ApolloProvider>
+    </Provider>
   );
 };

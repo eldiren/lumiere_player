@@ -1,6 +1,6 @@
 import React from "react";
 import { getPlaylistMediaQuery } from "../graphql";
-import { useQuery } from "@apollo/client";
+import { useQuery } from "urql";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import AppMediaEditDialog from "./AppMediaEditDialog";
@@ -31,17 +31,18 @@ interface ContainerProps {
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
-  const { playlist } = usePlaylistState();
+  const { playlist, setPlaylist } = usePlaylistState();
   const [openInfo, setOpenInfo] = React.useState(false);
   const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
   const [showSelect, setShowSelect] = React.useState(false);
   const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
     useMediaState();
 
-  const { data, loading, fetchMore } = useQuery<
+  const [{ data, fetching }] = useQuery<
     GetPlaylistMediaData,
     GetPlaylistMediaVars
-  >(getPlaylistMediaQuery, {
+  >({
+    query: getPlaylistMediaQuery,
     variables: {
       playlist: {
         id: playlist.id,
@@ -133,7 +134,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
             </ListSubheader>
           }
         >
-          {loading ? (
+          {fetching ? (
             <CircularProgress />
           ) : data ? (
             <div>
@@ -186,21 +187,18 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                 }
                 return elements;
               })()}
-              <Waypoint
-                onEnter={() => {
-                  fetchMore({
-                    variables: {
-                      playlist: {
-                        id: playlist.id,
-                        name: playlist.name,
-                        mediaType: playlist.mediaType,
-                      },
-                      limit: 10,
-                      mediaID: data.getPlaylistMedia.slice(-1)[0].id,
-                    },
-                  });
-                }}
-              />
+              {fetching ? null : (
+                <Waypoint
+                  onEnter={() => {
+                    setPlaylist({
+                      id: playlist.id,
+                      name: playlist.name,
+                      mediaType: playlist.mediaType,
+                      offsetID: data.getPlaylistMedia.slice(-1)[0].id,
+                    });
+                  }}
+                />
+              )}
             </div>
           ) : (
             <p>No Media</p>

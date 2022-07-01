@@ -1,10 +1,14 @@
 import React from "react";
 import { styled } from "@mui/material";
-import { useMutation } from "@apollo/client";
+import { useMutation } from "urql";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
-import { Media } from "../interfaces/media";
+import {
+  AddPlayMutationData,
+  AddPlayMutationVars,
+  Media,
+} from "../interfaces/media";
 import AppCtrls from "./AppCtrls";
 
 interface VideoElementProps {
@@ -77,7 +81,10 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
 
-  const [addPlay] = useMutation(addPlayMutation);
+  const [addPlayResults, addPlay] = useMutation<
+    AddPlayMutationData,
+    AddPlayMutationVars
+  >(addPlayMutation);
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [addedPlay, setAddedPlay] = React.useState(false);
   const [isFullscreen] = useFullScreen(videoRoot);
@@ -122,7 +129,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         if (accumulatedTime > 60 || accumulatedTime > videoEle.duration * 0.4) {
           setAddedPlay(true);
           setAccumulatedTime(0);
-          addPlay({ variables: { mediaID: currentMedia.id } });
+          addPlay({ mediaID: currentMedia.id });
         }
       }
   }, [accumulatedTime]);

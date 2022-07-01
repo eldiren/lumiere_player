@@ -1,10 +1,9 @@
 import React from "react";
-import { useMutation } from "@apollo/client";
+import { useMutation } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { changeRatingMutation, deleteMediaMutation } from "../graphql";
 import { ChevronRight } from "@mui/icons-material";
 import AppMediaEditDialog from "./AppMediaEditDialog";
-import { useMediaState } from "./AppStateContext";
 
 import {
   ChangeRatingMutationData,
@@ -40,11 +39,11 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
 }) => {
   const [openInfo, setOpenInfo] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
-  const [changeRating] = useMutation<
+  const [changeRatingResult, changeRating] = useMutation<
     ChangeRatingMutationData,
     ChangeRatingMutationVars
   >(changeRatingMutation);
-  const [deleteMedia] = useMutation<
+  const [deleteMediaResult, deleteMedia] = useMutation<
     DeleteMediaMutationData,
     DeleteMediaMutationVars
   >(deleteMediaMutation);
@@ -66,10 +65,8 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
               value={(media.rating / 100) * 5}
               onChange={(_e: any, nval: any) => {
                 changeRating({
-                  variables: {
-                    mediaID: media.id,
-                    rating: (nval / 5) * 100,
-                  },
+                  mediaID: media.id,
+                  rating: (nval / 5) * 100,
                 });
               }}
             />
@@ -129,7 +126,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
           </Collapse>
           <ListItemButton
             onClick={() => {
-              deleteMedia({ variables: { mediaID: [media.id] } });
+              deleteMedia({ mediaID: [media.id] });
               close();
             }}
           >
