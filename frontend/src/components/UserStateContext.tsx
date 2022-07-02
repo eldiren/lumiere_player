@@ -94,6 +94,7 @@ export const UserStateProvider: React.FC = ({ children }) => {
   const client = createClient({
     url: import.meta.env.VITE_APP_API_URL,
     exchanges: [dedupExchange, cache, fetchExchange],
+    requestPolicy: "cache-and-network",
   });
 
   React.useEffect(() => {
