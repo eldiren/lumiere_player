@@ -1,6 +1,8 @@
 const Media = require("../../models/Media");
 const AWS = require("aws-sdk");
 const { Client } = require("@elastic/elasticsearch");
+const moment = require("moment");
+
 const {
   addLocation,
   addAlbum,
@@ -20,9 +22,17 @@ const client = new Client({
 });
 
 const parseVal = (val) => {
+  var dateFormats = [
+    moment.ISO_8601,
+    "MM/DD/YYYY",
+    "DD/MM/YYYY",
+    "YYYY-MM-DD",
+    "YYYY.MM.DD",
+  ];
+
   if (val === "") val = val;
   else if (!isNaN(val)) val = parseInt(val);
-  else if (Date.parse(val)) val = new Date(val);
+  else if (moment(val, dateFormats, true).isValid()) val = new Date(val);
 
   return val;
 };
