@@ -2,12 +2,14 @@
   "appId": "com.lolumi.player",
   "appName": "lumiere-player",
   "bundledWebRuntime": false,
-  "npmClient": "npm",
   "webDir": "build",
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 0
     }
   },
-  "cordova": {}
+  "cordova": {},
+  "electron": {
+    "splashScreenEnabled": true
+  }
 }
