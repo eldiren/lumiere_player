@@ -8,6 +8,7 @@ import {
   createClient,
   dedupExchange,
   fetchExchange,
+  gql,
   Provider,
   stringifyVariables,
 } from "urql";
@@ -43,6 +44,10 @@ export const UserStateProvider: React.FC = ({ children }) => {
   React.useEffect(() => {}, []);
 
   const cache = offlineExchange({
+    keys: {
+      Metadata: () => null,
+      MediaParent: () => null,
+    },
     resolvers: {
       Query: {
         getMedia(parent, args, cache, info) {
@@ -83,6 +88,61 @@ export const UserStateProvider: React.FC = ({ children }) => {
 
           return undefined;
         },
+      },
+    },
+    optimistic: {
+      changeRating: (variables, cache, info) => ({
+        __typename: "Media",
+        id: variables.mediaID,
+        rating: variables.rating,
+      }),
+      addPlay: (variables, cache, info) => {
+        const mItem = cache.readFragment(
+          gql`
+            fragment _ on Media {
+              id
+              metadata {
+                name
+                value
+              }
+            }
+          `,
+          { id: variables.mediaID }
+        );
+        let nMetadata: { name: string; value: any }[] = [
+          { name: "playCount", value: 1 },
+          { name: "playDate", value: new Date().toDateString() },
+        ];
+
+        if (mItem) {
+          nMetadata = mItem.metadata.slice();
+          const cntIdx = nMetadata.findIndex(
+            (d: any) => d.name === "playCount"
+          );
+          if (cntIdx > -1) {
+            nMetadata[cntIdx].value = nMetadata[cntIdx].value + 1;
+          } else {
+            nMetadata.push({ name: "playCount", value: 1 });
+          }
+
+          const dateIdx = nMetadata.findIndex(
+            (d: any) => d.name === "playDate"
+          );
+          if (dateIdx > -1) {
+            nMetadata[dateIdx].value = new Date().toDateString();
+          } else {
+            nMetadata.push({
+              name: "playDate",
+              value: new Date().toDateString(),
+            });
+          }
+        }
+
+        return {
+          __typename: "Media",
+          id: variables.mediaID,
+          metadata: nMetadata,
+        };
       },
     },
     storage: makeDefaultStorage({
