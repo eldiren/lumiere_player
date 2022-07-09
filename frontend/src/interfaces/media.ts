@@ -12,6 +12,11 @@ export enum MediaUpdateType {
   Delete,
 }
 
+export enum CollectionPositionType {
+  Front = 0,
+  Back,
+}
+
 export interface Playlist {
   id: string;
   name: string;
@@ -93,6 +98,15 @@ export interface GetMediaQueryVars {
   mediaID: string;
 }
 
+export interface GetCollectionsQueryData {
+  getCollections: Media[];
+}
+
+export interface GetCollectionsQueryVars {
+  limit: number;
+  offset: number;
+}
+
 export interface GetSearchResultsQueryData {
   search: Media[];
 }
@@ -163,6 +177,24 @@ export interface AddMediaFromFolderMutationVars {
   folder: string;
 }
 
+export interface AddToCollectionMutationData {
+  addToCollection: Media[];
+}
+
+export interface AddToCollectionMutationVars {
+  mediaID: string[];
+  collectionID: string;
+  position: number;
+}
+
+export interface DeleteCollectionMutationData {
+  deleteCollection: Media[];
+}
+
+export interface DeleteCollectionMutationVars {
+  mediaID: string[];
+  collectionID: string;
+}
 
 export interface ChangeRatingMutationData {
   changeRating: Media;

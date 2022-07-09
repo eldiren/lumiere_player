@@ -3,7 +3,9 @@ const Media = require("../../models/Media");
 const {
   addLocation,
   MediaType,
+  generateOrder,
   flattenMetadataQuery,
+  CollectionPositionType,
 } = require("../../util/media");
 
 require("dotenv").config();
@@ -101,6 +103,24 @@ module.exports = {
       try {
         limit = limit ? limit : 0;
         const playlists = await Media.find({ mediaType: MediaType.PLAYLIST })
+          .limit(limit)
+          .skip(offset);
+
+        return playlists;
+      } catch (err) {
+        throw new Error(err);
+      }
+    },
+    async getCollections(_, { limit, offset }) {
+      try {
+        limit = limit ? limit : 0;
+        offset = offset ? offset : 0;
+        const playlists = await Media.find({
+          $or: [
+            { mediaType: MediaType.PLAYLIST },
+            { mediaType: MediaType.COLLECTION },
+          ],
+        })
           .limit(limit)
           .skip(offset);
 
@@ -322,6 +342,118 @@ module.exports = {
       if (uMedia && uMedia2) return [uMedia.media[0], uMedia2.media[0]];
 
       throw new Error("Update failed");
+    },
+    async addToCollection(_, { mediaID, collectionID, position }) {
+      let nMedia = [];
+      let nOrder = "";
+      let lastOrder = "";
+      let firstOrder = "";
+      let finalQuery = [];
+      let finalSort = [];
+
+      const plistType = await Media.findById(collectionID);
+
+      if (!plistType.smart) {
+        finalQuery.push({
+          $match: {
+            "parents.parent": mongoose.Types.ObjectId(collectionID),
+          },
+        });
+
+        finalQuery.push({
+          $addFields: {
+            order: {
+              $filter: {
+                input: "$$ROOT.parents",
+                as: "p",
+                cond: {
+                  $eq: ["$$p.parent", mongoose.Types.ObjectId(collectionID)],
+                },
+              },
+            },
+          },
+        });
+
+        finalSort.push({
+          $sort: {
+            "order.order": 1,
+          },
+        });
+      } else {
+        return [];
+      }
+
+      const plist = await Media.aggregate([
+        ...flattenMetadataQuery,
+        ...finalQuery,
+        {
+          $set: {
+            id: "$_id",
+          },
+        },
+        {
+          $unset: ["_id"],
+        },
+        ...finalSort,
+      ]).allowDiskUse(true);
+
+      console.log(`Add to collection plist: ${plistType.name}`);
+
+      if (plist.length) {
+        firstOrder = plist[0].order[0].order;
+        lastOrder = plist.slice(-1)[0].order[0].order;
+      }
+
+      console.log(
+        `First item order: ${firstOrder} Last item order: ${lastOrder}`
+      );
+      switch (position) {
+        case CollectionPositionType.FRONT:
+          nOrder = generateOrder("", firstOrder);
+          break;
+        case CollectionPositionType.BACK:
+          nOrder = generateOrder(lastOrder, "");
+          break;
+      }
+      console.log(`Inserted item order: ${nOrder}`);
+
+      for (let i = 0; i < mediaID.length; i++) {
+        const uMedia = await Media.findByIdAndUpdate(
+          mediaID[i],
+          { $push: { parents: { parent: collectionID, order: nOrder } } },
+          { new: true, populate: { path: "parents.parent" } }
+        );
+
+        switch (position) {
+          case CollectionPositionType.FRONT:
+            nOrder = generateOrder("", nOrder);
+            break;
+          case CollectionPositionType.BACK:
+            nOrder = generateOrder(nOrder, "");
+            break;
+        }
+
+        nMedia.push(uMedia);
+      }
+
+      console.log(nMedia);
+      return addLocation(nMedia);
+    },
+    async deleteCollection(_, { mediaID, collectionID }) {
+      let nMedia = [];
+
+      for (let i = 0; i < mediaID.length; i++) {
+        const uMedia = await Media.findByIdAndUpdate(
+          mediaID[i],
+          { $pull: { parents: { parent: collectionID } } },
+          { new: true, populate: { path: "parents.parent" } }
+        );
+
+        nMedia.push(uMedia);
+      }
+
+      console.log(nMedia);
+      return addLocation(nMedia);
     },
   },
 };

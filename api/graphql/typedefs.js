@@ -3,13 +3,6 @@ const Anything = require("./anytype");
 
 module.exports = gql`
   scalar Anything
-  enum MediaType {
-    TRACK
-    VIDEO
-    PLAYLIST
-    ALBUM
-    COLLECTION
-  }
   type User {
     id: ID!
     email: String!
@@ -107,6 +100,7 @@ module.exports = gql`
     isFollowing(username: String!): Boolean!
     getUserInfo(username: String!): User!
     getPlaylists(limit: Int, offset: Int): [Media]!
+    getCollections(limit: Int, offset: Int): [Media]!
     getPlaylistMedia(
       playlist: PlaylistInput!
       limit: Int!
@@ -129,6 +123,8 @@ module.exports = gql`
     addBookmark(mediaID: ID!, note: String!, time: Float!): Media!
     removeBookmark(mediaID: ID!, time: Float!): Media!
     updateMedia(mediaID: [ID]!, updates: [MediaUpdateInput]!): [Media]!
+    addToCollection(mediaID: [ID]!, collectionID: ID!, position: Int!): [Media]!
+    deleteCollection(mediaID: [ID]!, collectionID: ID!): [Media]!
     createMediaUrls(fileNames: [String]!): [String]!
     addMediaFromFolder(folder: String!): Boolean!
     deleteMedia(mediaID: [ID]!): [Media]!

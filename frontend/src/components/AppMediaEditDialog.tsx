@@ -2,12 +2,25 @@ import React from "react";
 import { useMutation, useQuery } from "urql";
 import { Add, Delete } from "@mui/icons-material";
 import { WithContext as ReactTags } from "react-tag-input";
-import { updateMediaMutation } from "../graphql";
 
 import {
+  addToCollectionMutation,
+  deleteCollectionMutation,
+  getCollectionsQuery,
+  updateMediaMutation,
+} from "../graphql";
+
+import {
+  AddToCollectionMutationData,
+  AddToCollectionMutationVars,
+  DeleteCollectionMutationData,
+  DeleteCollectionMutationVars,
+  GetCollectionsQueryData,
+  GetCollectionsQueryVars,
   Media,
   MediaUpdateInput,
   MediaUpdateType,
+  CollectionPositionType,
   UpdateMediaMutationData,
   UpdateMediaMutationVars,
 } from "../interfaces/media";
@@ -17,7 +30,12 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  Divider,
+  FormControl,
   IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
   styled,
   TextField,
   Typography,
@@ -29,17 +47,40 @@ interface ContainerProps {
   close: () => void;
 }
 
+const MarginContainer = styled("div")(() => ({
+  margin: "10px 0px",
+}));
+
+const FlexRowContainer = styled("div")(() => ({
+  display: "flex",
+  flexDirection: "row",
+  alignItems: "center",
+}));
+
 const AppMediaEditDialog: React.FC<ContainerProps> = ({
   media,
   open,
   close,
 }) => {
+  const [{ data, fetching }] = useQuery<
+    GetCollectionsQueryData,
+    GetCollectionsQueryVars
+  >({ query: getCollectionsQuery });
   const [updateMediaResult, updateMedia] = useMutation<
     UpdateMediaMutationData,
     UpdateMediaMutationVars
   >(updateMediaMutation);
-
+  const [addToCollectionResult, addToCollection] = useMutation<
+    AddToCollectionMutationData,
+    AddToCollectionMutationVars
+  >(addToCollectionMutation);
+  const [deleteCollectionResult, deleteCollection] = useMutation<
+    DeleteCollectionMutationData,
+    DeleteCollectionMutationVars
+  >(deleteCollectionMutation);
   const [formValues, setFormValues] = React.useState<MediaUpdateInput[]>([]);
+  const [collectionSelect, setCollectionSelect] = React.useState("");
+  const [collectionPosition, setCollectionPosition] = React.useState(0);
   const [newMetadataName, setNewMetadataName] = React.useState("");
 
   const handleInputChange = (e: any) => {
@@ -244,6 +285,21 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     return false;
   };
 
+  const handleCollectionAdd = () => {
+    addToCollection({
+      collectionID: collectionSelect,
+      mediaID: media.map((m) => m.id),
+      position: collectionPosition,
+    });
+  };
+
+  const handleCollectionDelete = (id: string) => {
+    deleteCollection({
+      mediaID: media.map((m) => m.id),
+      collectionID: id
+    });
+  };
+
   const editSubmit = () => {
     updateMedia({
       mediaID: media.map((m) => m.id),
@@ -260,6 +316,62 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     <Dialog open={open} onClose={handleClose}>
       <DialogTitle>Editing {media[0].name}</DialogTitle>
       <DialogContent>
+        <Divider />
+        <MarginContainer>
+          <Typography variant="h5">Collections</Typography>
+          {media[0].parents.length > 0 ? (
+            media[0].parents.map((p) => (
+              <FlexRowContainer>
+                <Typography>{p.parent.name}</Typography>
+                <IconButton onClick={() => handleCollectionDelete(p.parent.id)}>
+                  <Delete />
+                </IconButton>
+              </FlexRowContainer>
+            ))
+          ) : (
+            <Typography>Not in a Collection</Typography>
+          )}
+        </MarginContainer>
+        <Divider />
+        <MarginContainer>
+          <Typography variant="h5">Add to Collection</Typography>
+          <FlexRowContainer>
+            <FormControl style={{ width: "60%" }} size="small">
+              <InputLabel id="collection">Collection</InputLabel>
+              <Select
+                labelId="collection"
+                id="collectionSelect"
+                value={collectionSelect}
+                label="Collection"
+                onChange={(e) => setCollectionSelect(e.target.value)}
+              >
+                {data
+                  ? data.getCollections.map((c) => (
+                      <MenuItem value={c.id}>{c.name}</MenuItem>
+                    ))
+                  : null}
+              </Select>
+            </FormControl>
+            <FormControl size="small" style={{ paddingLeft: "10px" }}>
+              <InputLabel id="collectionPosition">Position</InputLabel>
+              <Select
+                labelId="collectionPosition"
+                id="collectionPosition"
+                value={collectionPosition}
+                label="Position"
+                autoWidth
+                onChange={(e) => setCollectionPosition(Number(e.target.value))}
+              >
+                <MenuItem value={CollectionPositionType.Front}>Front</MenuItem>
+                <MenuItem value={CollectionPositionType.Back}>Back</MenuItem>
+              </Select>
+            </FormControl>
+            <IconButton onClick={handleCollectionAdd}>
+              <Add />
+            </IconButton>
+          </FlexRowContainer>
+        </MarginContainer>
+        <Divider />
         <form style={{ padding: "20px" }} noValidate>
           <TextField
             fullWidth

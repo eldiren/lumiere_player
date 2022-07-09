@@ -138,6 +138,17 @@ export const getPlaylistsQuery = gql`
   }
 `;
 
+export const getCollectionsQuery = gql`
+  query getCollections($limit: Int, $offset: Int) {
+    getCollections(limit: $limit, offset: $offset) {
+      id
+      name
+      mediaType
+      smart
+    }
+  }
+`;
+
 export const addPlayMutation = gql`
   mutation addPlay($mediaID: ID!) {
     addPlay(mediaID: $mediaID) {
@@ -213,10 +224,7 @@ export const removeBookmarkMutation = gql`
 `;
 
 export const updateMediaMutation = gql`
-  mutation updateMedia(
-    $mediaID: [ID]!
-    $updates: [MediaUpdateInput]!
-  ) {
+  mutation updateMedia($mediaID: [ID]!, $updates: [MediaUpdateInput]!) {
     updateMedia(mediaID: $mediaID, updates: $updates) {
       id
       name
@@ -264,6 +272,45 @@ export const addPlaylistMutation = gql`
     }
   }
 `;
+
+export const addToCollectionMutation = gql`
+  mutation addToCollection(
+    $mediaID: [ID]!
+    $collectionID: ID!
+    $position: Int!
+  ) {
+    addToCollection(
+      mediaID: $mediaID
+      collectionID: $collectionID
+      position: $position
+    ) {
+      id
+      parents {
+        parent {
+          id
+          name
+        }
+        order
+      }
+    }
+  }
+`;
+
+export const deleteCollectionMutation = gql`
+  mutation deleteCollection($mediaID: [ID]!, $collectionID: ID!) {
+    deleteCollection(mediaID: $mediaID, collectionID: $collectionID) {
+      id
+      parents {
+        parent {
+          id
+          name
+        }
+        order
+      }
+    }
+  }
+`;
+
 export const addMediaFromFolderMutation = gql`
   mutation addMediaFromFolder($folder: String!) {
     addMediaFromFolder(folder: $folder)
