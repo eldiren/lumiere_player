@@ -11,13 +11,7 @@ import {
   setupElectronDeepLinking,
 } from "@capacitor-community/electron";
 
-import {
-  app,
-  BrowserWindow,
-  MenuItem,
-  dialog,
-  protocol,
-} from "electron";
+import { app, BrowserWindow, MenuItem, dialog, protocol } from "electron";
 
 import {
   ElectronCapacitorApp,
@@ -160,11 +154,15 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
       { label: "Open Recent..." },
       { type: "separator" },
       { label: "Preferences" },
-      isMac ? { type: "separator" } : {},
-      isMac ? { role: "services" } : {},
-      isMac ? { type: "separator" } : {},
-      isMac ? { role: "hide" } : {},
-      isMac ? { role: "unhide" } : {},
+      ...(isMac
+        ? ([
+            { type: "separator" },
+            { role: "services" },
+            { type: "separator" },
+            { role: "hide" },
+            { role: "unhide" },
+          ] as any)
+        : []),
       { type: "separator" },
       { role: "quit" },
     ],
