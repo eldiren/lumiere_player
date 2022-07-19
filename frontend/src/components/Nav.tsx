@@ -1,6 +1,6 @@
 import React from "react";
-import { useMediaState } from "./AppStateContext";
 import { useQuery, useMutation } from "urql";
+import { useMediaState, useNavNotificationState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import debounce from "../utils/debounce";
 
@@ -11,6 +11,8 @@ import {
 } from "../graphql";
 
 import {
+  ChevronLeft,
+  ChevronRight,
   Help,
   PermMedia,
   PlaylistAdd,
@@ -51,7 +53,7 @@ import {
 
 const MainContainer = styled("nav")(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "repeat(2, auto)",
+  gridTemplateColumns: "repeat(3, auto)",
   padding: "10px",
   alignItems: "center",
   backgroundColor: theme.palette.primary.main,
@@ -69,9 +71,16 @@ const SearchContainer = styled("div")(() => ({
   justifyContent: "flex-end",
 }));
 
+const NotificationContainer = styled("div")(() => ({
+  display: "flex",
+  flexDirection: "row",
+}));
+
 const Nav: React.FC = () => {
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
+  const { navNotifications } = useNavNotificationState();
+  const [currentNotification, setCurrentNotification] = React.useState(0);
   const [searchAnchorEl, setSearchAnchorEl] =
     React.useState<null | HTMLElement>(null);
   const [playlistType, setPlaylistType] = React.useState(2);
@@ -212,6 +221,31 @@ const Nav: React.FC = () => {
           </div>
         </Popover>
       </LogoContainer>
+      {navNotifications.length > 0 ? (
+        <NotificationContainer>
+          <IconButton
+            onClick={() => {
+              if (currentNotification - 1 < 0)
+                setCurrentNotification(navNotifications.length - 1);
+              else setCurrentNotification(currentNotification - 1);
+            }}
+          >
+            <ChevronLeft />
+          </IconButton>
+          {navNotifications[currentNotification]}
+          <IconButton
+            onClick={() => {
+              if (currentNotification + 1 > navNotifications.length - 1)
+                setCurrentNotification(0);
+              else setCurrentNotification(currentNotification + 1);
+            }}
+          >
+            <ChevronRight />
+          </IconButton>
+        </NotificationContainer>
+      ) : (
+        <div></div>
+      )}
       <SearchContainer>
         <div>
           <Search />

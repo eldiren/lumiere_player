@@ -1,10 +1,10 @@
 import React from "react";
 import { useDropzone } from "react-dropzone";
-import axios from "axios";
 import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
 import { useMutation, useQuery } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { Refresh } from "@mui/icons-material";
+import { useNavNotificationState } from "./AppStateContext";
 
 import {
   CreateMediaUrlsMutationData,
@@ -25,6 +25,7 @@ import {
   styled,
   IconButton,
 } from "@mui/material";
+import { NavOperationType } from "../interfaces/navnotification";
 
 const Heading = styled(Typography)(() => ({
   padding: "10px 0px 10px 20px",
@@ -43,6 +44,7 @@ const Dropzone = styled("div", {
 
 const AppPlaylist: React.FC = () => {
   const { setPlaylist } = usePlaylistState();
+  const { addNavNotification } = useNavNotificationState();
   const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
   const [{ fetching, data }, refetch] = useQuery<
     GetPlaylistsData,
@@ -55,28 +57,22 @@ const AppPlaylist: React.FC = () => {
 
   React.useEffect(() => {
     const handleDrop = async () => {
-      const fileNames: string[] = uploadFiles
-        .filter((f) => f.name.endsWith("mp3") || f.name.endsWith("mp4"))
-        .map((f) => f.name);
+      const filteredUploadFiles = uploadFiles.filter(
+        (f) => f.name.endsWith("mp3") || f.name.endsWith("mp4")
+      );
+      const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
 
       createMediaUrls({ fileNames }).then((result) => {
         if (result.data) {
           const signedUrls: string[] = result.data.createMediaUrls;
 
-          for (const i in uploadFiles) {
-            axios
-              .put(signedUrls[i], uploadFiles[i], {
-                headers: { "Content-Type": uploadFiles[i].type },
-                onUploadProgress: (progressEvent: ProgressEvent) => {
-                  const { loaded, total } = progressEvent;
-                },
-              })
-              .then(() => {
-                return;
-              })
-              .catch(() => {
-                return;
-              });
+          for (let i in filteredUploadFiles) {
+            addNavNotification({
+              operation: NavOperationType.Upload,
+              note: `Uploading ${filteredUploadFiles[i].name}`,
+              file: filteredUploadFiles[i],
+              url: signedUrls[i],
+            });
           }
         }
       });

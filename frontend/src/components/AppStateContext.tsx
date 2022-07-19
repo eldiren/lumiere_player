@@ -2,6 +2,9 @@ import React, { useContext } from "react";
 import { emptyMedia, GetMediaQueryData, Media } from "../interfaces/media";
 import { getMediaQuery } from "../graphql";
 import { useQuery } from "urql";
+import { v4 as uuid } from "uuid";
+import AppNotification from "./AppNotification";
+import { NavNotification } from "../interfaces/navnotification";
 
 const PlayerStateContext = React.createContext({
   playing: false,
@@ -30,12 +33,22 @@ const MediaStateContext = React.createContext({
   getMedia: (i: string) => {},
 });
 
+const NavNotificationStateContext = React.createContext({
+  navNotifications: [] as JSX.Element[],
+  addNavNotification: (n: NavNotification) => {},
+  removeNavNotification: (nId: string) => {},
+});
+
 export const usePlayerState = () => {
   return useContext(PlayerStateContext);
 };
 
 export const useMediaState = () => {
   return useContext(MediaStateContext);
+};
+
+export const useNavNotificationState = () => {
+  return useContext(NavNotificationStateContext);
 };
 
 export const AppStateProvider = ({ children }: any) => {
@@ -50,6 +63,9 @@ export const AppStateProvider = ({ children }: any) => {
   const [toggleFullscreen, setToggleFullscreen] = React.useState(false);
   const [duration, setDuration] = React.useState(0);
   const [getMediaID, setGetMediaID] = React.useState("");
+  const [navNotifications, setNavNotifications] = React.useState<JSX.Element[]>(
+    []
+  );
 
   const [{ data }] = useQuery<GetMediaQueryData>({
     query: getMediaQuery,
@@ -60,6 +76,21 @@ export const AppStateProvider = ({ children }: any) => {
   React.useEffect(() => {
     if (data) setCurrentMedia(data.getMedia);
   }, [data]);
+
+  const addNavNotification = (n: NavNotification) => {
+    setNavNotifications([
+      ...navNotifications,
+      <AppNotification
+        {...n}
+        id={uuid()}
+        remove={removeNavNotification}
+      />,
+    ]);
+  };
+
+  const removeNavNotification = (nId: string) => {
+    setNavNotifications(navNotifications.filter((n) => n.props.id !== nId));
+  };
 
   if (typeof window.require !== "undefined") {
     const { ipcRenderer } = window.require("electron");
@@ -75,37 +106,45 @@ export const AppStateProvider = ({ children }: any) => {
   }, [currentMedia]);
 
   return (
-    <MediaStateContext.Provider
+    <NavNotificationStateContext.Provider
       value={{
-        currentMedia,
-        setCurrentMedia,
-        togglePrevMedia,
-        setTogglePrevMedia,
-        toggleNextMedia,
-        setToggleNextMedia,
-        getMedia: setGetMediaID,
+        navNotifications,
+        addNavNotification,
+        removeNavNotification,
       }}
     >
-      <PlayerStateContext.Provider
+      <MediaStateContext.Provider
         value={{
-          playing,
-          setPlaying,
-          vol,
-          setVol,
-          currentTime,
-          setCurrentTime,
-          currentPos,
-          setCurrentPos,
-          toggleFullscreen,
-          setToggleFullscreen,
-          duration,
-          setDuration,
-          togglePlayPostion,
-          setTogglePlayPosition,
+          currentMedia,
+          setCurrentMedia,
+          togglePrevMedia,
+          setTogglePrevMedia,
+          toggleNextMedia,
+          setToggleNextMedia,
+          getMedia: setGetMediaID,
         }}
       >
-        {children}
-      </PlayerStateContext.Provider>
-    </MediaStateContext.Provider>
+        <PlayerStateContext.Provider
+          value={{
+            playing,
+            setPlaying,
+            vol,
+            setVol,
+            currentTime,
+            setCurrentTime,
+            currentPos,
+            setCurrentPos,
+            toggleFullscreen,
+            setToggleFullscreen,
+            duration,
+            setDuration,
+            togglePlayPostion,
+            setTogglePlayPosition,
+          }}
+        >
+          {children}
+        </PlayerStateContext.Provider>
+      </MediaStateContext.Provider>
+    </NavNotificationStateContext.Provider>
   );
-}
+};
