@@ -100,14 +100,12 @@ const Nav: React.FC = () => {
   >({
     query: getSearchResultsQuery,
     variables: { query: searchQuery, limit: 10 },
-    requestPolicy: "network-only",
     pause: true,
   });
 
   React.useEffect(() => {
     getSearchResults({
       variables: { query: searchQuery, limit: 10 },
-      requestPolicy: "network-only",
     });
   }, [searchQuery]);
 
