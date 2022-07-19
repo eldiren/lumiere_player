@@ -4,6 +4,10 @@ import { useMutation } from "urql";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
+import { Capacitor } from "@capacitor/core";
+import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Storage } from "@capacitor/storage";
+
 import {
   AddPlayMutationData,
   AddPlayMutationVars,
@@ -76,6 +80,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     duration,
     setDuration,
   } = usePlayerState();
+  const [lastID, setlastID] = React.useState("");
   const { currentMedia, setToggleNextMedia } = useMediaState();
 
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
@@ -136,24 +141,49 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
-    if (videoEle) {
-      const mediaUri = currentMedia.metadata.find(
-        (e: any) => e.name === "location"
-      )?.value;
+    let mediaUri = "";
 
-      if (
-        videoEle.src !== encodeURI(mediaUri) &&
-        videoEle.src !==
-          encodeURI(mediaUri).replace("(", "%28").replace(")", "%29") &&
-        videoEle.src !== mediaUri
-      ) {
-        setCurrentPos(0);
-        setCurrentTime(0);
-        setAccumulatedTime(0);
-        setAddedPlay(false);
-        videoEle.src = mediaUri;
-        videoEle.load();
-        if (playing) videoEle.play();
+    if (videoEle) {
+      if (lastID !== currentMedia.id) {
+        (async () => {
+          const mData = await Storage.get({ key: currentMedia.id });
+          if (mData.value) {
+            if (Capacitor.getPlatform() === "web") {
+              if (videoEle.src) URL.revokeObjectURL(videoEle.src);
+
+              const lFile = await Filesystem.readFile({
+                path: mData.value,
+                directory: Directory.Documents,
+              });
+
+              mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
+            } else {
+              try {
+                const lUri = await Filesystem.getUri({
+                  path: mData.value,
+                  directory: Directory.Documents,
+                });
+
+                console.log(`Media Uri: ${lUri.uri}`);
+                mediaUri = Capacitor.convertFileSrc(lUri.uri);
+              } catch (err) {
+                console.log(err);
+              }
+            }
+          } else {
+            mediaUri = currentMedia.metadata.find(
+              (e: any) => e.name === "location"
+            )?.value;
+          }
+        })().then(() => {
+          setlastID(currentMedia.id);
+          setAccumulatedTime(0);
+          setAddedPlay(false);
+
+          videoEle.src = mediaUri;
+          videoEle.load();
+          if (playing) videoEle.play();
+        });
       }
     }
   }, [currentMedia]);

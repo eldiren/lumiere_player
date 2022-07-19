@@ -1,6 +1,9 @@
 import React from "react";
 import axios from "axios";
 import { Typography, LinearProgress, styled } from "@mui/material";
+import { Directory } from "@capacitor/filesystem";
+import write_blob from "capacitor-blob-writer";
+import { Storage } from "@capacitor/storage";
 
 import {
   NavNotificationComponent,
@@ -69,6 +72,52 @@ const AppNotification: React.FC<NavNotificationComponent> = ({
               }));
               remove(id);
             }, 4000);
+          });
+      }
+    } else if (operation == NavOperationType.Download) {
+      if (extraInfo?.id) {
+        axios
+          .get(url, {
+            responseType: "blob",
+            onDownloadProgress: (progressEvent: ProgressEvent) => {
+              const { loaded, total } = progressEvent;
+
+              setOperationInfo({
+                progress: Math.floor((loaded * 100) / total),
+                loaded,
+                total,
+                completed: false,
+              });
+            },
+          })
+          .then(async (response) => {
+            const fileName = url.split("/").slice(-1)[0];
+
+            const completeWrite = () => {
+              Storage.set({ key: extraInfo.id, value: fileName });
+
+              setTimeout(() => {
+                setOperationInfo((info) => ({ ...info, completed: true }));
+                remove(id);
+              }, 4000);
+            };
+
+            await write_blob({
+              path: fileName,
+              blob: response.data,
+              fast_mode: true,
+              directory: Directory.Documents,
+              on_fallback(err) {
+                console.log(`Hit fallback: ${err}`);
+
+                completeWrite()
+              },
+            });
+
+            completeWrite()
+          })
+          .catch((error) => {
+            console.log(error);
           });
       }
     }

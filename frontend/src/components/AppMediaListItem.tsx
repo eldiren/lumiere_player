@@ -1,9 +1,10 @@
 import React from "react";
-import { Help, Menu } from "@mui/icons-material";
+import { Help, Menu, Storage as MUIStorage } from "@mui/icons-material";
 import { Media, MediaType } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import AppMediaMenu from "./AppMediaMenu";
+import { Storage } from "@capacitor/storage";
 
 import {
   Avatar,
@@ -43,6 +44,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
   const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
+  const [local, setLocal] = React.useState(false);
   const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
 
@@ -56,6 +58,13 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
     setMediaMenuOpen(false);
   };
 
+  React.useEffect(() => {
+    (async () => {
+      const mData = await Storage.get({ key: media.id });
+      if (mData.value) setLocal(true);
+    })();
+  }, []);
+
   return (
     <ListItem
       ref={innerRef}
@@ -63,7 +72,8 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       divider
       disablePadding
       secondaryAction={
-        <>
+        <div style={{display:"flex", alignItems:"center"}}>
+          {local ? <MUIStorage /> : null}
           <IconButton onClick={handleMediaMenuOpen}>
             <Menu />
           </IconButton>
@@ -73,7 +83,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
             anchorElement={mediaMenuAnchorEl}
             close={handleMediaMenuClose}
           />
-        </>
+        </div>
       }
     >
       {showSelect ? (

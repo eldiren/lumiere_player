@@ -4,6 +4,8 @@ import { usePlaylistState } from "./AppPlaylistContext";
 import { changeRatingMutation, deleteMediaMutation } from "../graphql";
 import { ChevronRight } from "@mui/icons-material";
 import AppMediaEditDialog from "./AppMediaEditDialog";
+import { useNavNotificationState } from "./AppStateContext";
+import { NavOperationType } from "../interfaces/navnotification";
 
 import {
   ChangeRatingMutationData,
@@ -24,6 +26,7 @@ import {
   Typography,
 } from "@mui/material";
 
+
 interface ContainerProps {
   open: boolean;
   media: Media;
@@ -37,6 +40,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
   anchorElement,
   close,
 }) => {
+  const { addNavNotification } = useNavNotificationState();
   const [openInfo, setOpenInfo] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [changeRatingResult, changeRating] = useMutation<
@@ -48,6 +52,24 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
     DeleteMediaMutationVars
   >(deleteMediaMutation);
   const { setPlaylist } = usePlaylistState();
+
+  const handleDownloadMedia = () => {
+    const mediaUri = media.metadata.find(
+      (e: any) => e.name === "location"
+    )?.value;
+
+    if (mediaUri) {
+      addNavNotification({
+        file: null,
+        note: `Downloading ${mediaUri}`,
+        operation: NavOperationType.Download,
+        url: mediaUri,
+        extraInfo: {
+          id: media.id
+        }
+      });
+    }
+  };
 
   return (
     <>
@@ -78,6 +100,9 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
             }}
           >
             <ListItemText primary="Info" />
+          </ListItemButton>
+          <ListItemButton onClick={handleDownloadMedia}>
+            <ListItemText primary="Download" />
           </ListItemButton>
           <ListItemButton
             onClick={() => {
