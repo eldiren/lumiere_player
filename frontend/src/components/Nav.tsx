@@ -281,12 +281,13 @@ const Nav: React.FC = () => {
                       divider
                       onClick={() => {
                         switch (res.mediaType) {
-                          case 0:
-                          case 1:
+                          case MediaType.AudioTrack:
+                          case MediaType.VideoTrack:
                             getMedia(res.id);
                             break;
-                          case 2:
-                          case 3:
+                          case MediaType.Playlist:
+                          case MediaType.Album:
+                          case MediaType.Collection:
                             setPlaylist({
                               id: res.id,
                               name: res.name,
