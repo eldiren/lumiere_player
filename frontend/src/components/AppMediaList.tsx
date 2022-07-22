@@ -4,7 +4,7 @@ import { useQuery } from "urql";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import AppMediaEditDialog from "./AppMediaEditDialog";
-import { MoreVert } from "@mui/icons-material";
+import { MoreVert, Refresh } from "@mui/icons-material";
 import { Waypoint } from "react-waypoint";
 import AppMediaListItem from "./AppMediaListItem";
 
@@ -51,6 +51,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
       },
       limit: 10,
       mediaID: playlist.offsetID,
+      reset: playlist.reset
     },
   });
 
@@ -117,7 +118,22 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                 justifyContent: "space-between",
               }}
             >
-              <div>{playlist.name}</div>
+              <div style={{ display: "flex", flexDirection: "row" }}>
+                <div>{playlist.name}</div>
+                <IconButton
+                  onClick={() => {
+                    setPlaylist({
+                      id: playlist.id,
+                      name: playlist.name,
+                      mediaType: playlist.mediaType,
+                      offsetID: "",
+                      reset: true
+                    });
+                  }}
+                >
+                  <Refresh />
+                </IconButton>
+              </div>
               <div style={{ display: "flex", alignItems: "center" }}>
                 <Button
                   variant="contained"
@@ -195,6 +211,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                       name: playlist.name,
                       mediaType: playlist.mediaType,
                       offsetID: data.getPlaylistMedia.slice(-1)[0].id,
+                      reset: false
                     });
                   }}
                 />

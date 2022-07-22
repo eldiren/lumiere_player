@@ -23,6 +23,14 @@ export interface Playlist {
   mediaType: MediaType;
 }
 
+export interface PlaylistClient{
+  id: string;
+  name: string;
+  mediaType: MediaType;
+  offsetID: string;
+  reset: boolean;
+}
+
 export interface Media {
   id: string;
   mediaType: MediaType;
@@ -88,6 +96,7 @@ export interface GetPlaylistMediaVars {
   playlist: Playlist;
   limit: number;
   mediaID: string;
+  reset: boolean;
 }
 
 export interface GetMediaQueryData {

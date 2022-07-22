@@ -72,7 +72,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       divider
       disablePadding
       secondaryAction={
-        <div style={{display:"flex", alignItems:"center"}}>
+        <div style={{ display: "flex", alignItems: "center" }}>
           {local ? <MUIStorage /> : null}
           <IconButton onClick={handleMediaMenuOpen}>
             <Menu />
@@ -111,6 +111,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
                 name: media.name,
                 mediaType: media.mediaType,
                 offsetID: "",
+                reset: false,
               });
               break;
           }

@@ -26,7 +26,6 @@ import {
   Typography,
 } from "@mui/material";
 
-
 interface ContainerProps {
   open: boolean;
   media: Media;
@@ -65,8 +64,8 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
         operation: NavOperationType.Download,
         url: mediaUri,
         extraInfo: {
-          id: media.id
-        }
+          id: media.id,
+        },
       });
     }
   };
@@ -115,6 +114,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
                   name: albumData[0].value,
                   mediaType: 3,
                   offsetID: "",
+                  reset: false,
                 });
               close();
             }}
@@ -138,6 +138,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
                       name: p.parent.name,
                       mediaType: 2,
                       offsetID: media.id,
+                      reset: false,
                     });
 
                     setCollectionMenuOpen(false);

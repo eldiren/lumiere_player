@@ -293,6 +293,7 @@ const Nav: React.FC = () => {
                               name: res.name,
                               mediaType: res.mediaType,
                               offsetID: "",
+                              reset: false,
                             });
                             break;
                         }

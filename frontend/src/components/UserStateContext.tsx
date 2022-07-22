@@ -65,10 +65,19 @@ export const UserStateProvider: React.FC = ({ children }) => {
           if (size === 0) return undefined;
 
           const playlistArg = args.playlist as Playlist;
+
           const keyFieldInfos = fieldInfos.filter(
             (info) =>
               (info.arguments?.playlist as Playlist).id === playlistArg.id
           );
+
+          if (info.variables.reset) {
+            keyFieldInfos.forEach((fInfo) => {
+              cache.invalidate(entityKey, fInfo.fieldName, fInfo.arguments);
+            });
+
+            return undefined;
+          }
 
           const results: string[] = [];
 
