@@ -92,10 +92,10 @@ export const AppStateProvider = ({ children }: any) => {
     setNavNotifications(navNotifications.filter((n) => n.props.id !== nId));
   };
 
-  if (typeof window.require !== "undefined") {
-    const { ipcRenderer } = window.require("electron");
+  if (typeof window.api !== "undefined") {
+    const { onOpenFile, onPreferences, onRecentFile } = window.api;
 
-    ipcRenderer.on("open-file", (_event: any, data: Media) => {
+    onOpenFile((data) => {
       setCurrentMedia(data);
     });
   }

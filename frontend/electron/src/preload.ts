@@ -1,4 +1,13 @@
-require('./rt/electron-rt');
+require("./rt/electron-rt");
 //////////////////////////////
 // User Defined Preload scripts below
-console.log('User Preload!');
+import { contextBridge, ipcRenderer } from "electron";
+
+const API = {
+  onOpenFile: (callback) =>
+    ipcRenderer.on("open-file", (event, args) => {
+      callback(args);
+    }),
+};
+
+contextBridge.exposeInMainWorld("api", API);
