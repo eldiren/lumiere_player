@@ -1,9 +1,12 @@
 import React from "react";
 import axios from "axios";
 import { Typography, LinearProgress, styled } from "@mui/material";
-import { Directory } from "@capacitor/filesystem";
+import { Directory, Filesystem } from "@capacitor/filesystem";
 import write_blob from "capacitor-blob-writer";
-import { Storage } from "@capacitor/storage";
+import { useDatabaseState } from "./DatabaseStateContext";
+import { useQuery } from "urql";
+import { getMediaQuery } from "../graphql";
+import { GetMediaQueryData } from "../interfaces/media";
 
 import {
   NavNotificationComponent,
@@ -34,11 +37,19 @@ const AppNotification: React.FC<NavNotificationComponent> = ({
   remove,
   extraInfo,
 }) => {
+  const { addLocalMedia } = useDatabaseState();
+  const [newMedia, setNewMedia] = React.useState("");
   const [operationInfo, setOperationInfo] = React.useState({
     progress: 0,
     completed: false,
     total: 0,
     loaded: 0,
+  });
+
+  const [{ data }] = useQuery<GetMediaQueryData>({
+    query: getMediaQuery,
+    variables: { mediaID: newMedia },
+    pause: newMedia === "",
   });
 
   React.useEffect(() => {
@@ -76,48 +87,60 @@ const AppNotification: React.FC<NavNotificationComponent> = ({
       }
     } else if (operation == NavOperationType.Download) {
       if (extraInfo?.id) {
-        axios
-          .get(url, {
-            responseType: "blob",
-            onDownloadProgress: (progressEvent: ProgressEvent) => {
-              const { loaded, total } = progressEvent;
+        const fileName = url.split("/").slice(-1)[0];
 
-              setOperationInfo({
-                progress: Math.floor((loaded * 100) / total),
-                loaded,
-                total,
-                completed: false,
+        Filesystem.stat({
+          path: fileName,
+          directory: Directory.Documents,
+        })
+          .then(() => {
+            addLocalMedia(extraInfo.id, fileName);
+            setNewMedia(extraInfo.id);
+            remove(id);
+          })
+          .catch((err) => {
+            axios
+              .get(url, {
+                responseType: "blob",
+                onDownloadProgress: (progressEvent: ProgressEvent) => {
+                  const { loaded, total } = progressEvent;
+
+                  setOperationInfo({
+                    progress: Math.floor((loaded * 100) / total),
+                    loaded,
+                    total,
+                    completed: false,
+                  });
+                },
+              })
+              .then(async (response) => {
+                const completeWrite = () => {
+                  addLocalMedia(extraInfo.id, fileName);
+                  setNewMedia(extraInfo.id);
+
+                  setTimeout(() => {
+                    setOperationInfo((info) => ({ ...info, completed: true }));
+                    remove(id);
+                  }, 4000);
+                };
+
+                await write_blob({
+                  path: fileName,
+                  blob: response.data,
+                  fast_mode: true,
+                  directory: Directory.Documents,
+                  on_fallback(err) {
+                    console.log(`Hit fallback: ${err}`);
+
+                    completeWrite();
+                  },
+                });
+
+                completeWrite();
+              })
+              .catch((error) => {
+                console.log(error);
               });
-            },
-          })
-          .then(async (response) => {
-            const fileName = url.split("/").slice(-1)[0];
-
-            const completeWrite = () => {
-              Storage.set({ key: extraInfo.id, value: fileName });
-
-              setTimeout(() => {
-                setOperationInfo((info) => ({ ...info, completed: true }));
-                remove(id);
-              }, 4000);
-            };
-
-            await write_blob({
-              path: fileName,
-              blob: response.data,
-              fast_mode: true,
-              directory: Directory.Documents,
-              on_fallback(err) {
-                console.log(`Hit fallback: ${err}`);
-
-                completeWrite()
-              },
-            });
-
-            completeWrite()
-          })
-          .catch((error) => {
-            console.log(error);
           });
       }
     }

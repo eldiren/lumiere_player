@@ -83,6 +83,7 @@ module.exports = gql`
     bookmarks: [Bookmark]!
     smart: Boolean
     smartQuery: String
+    local: Boolean
   }
   input PlaylistInput {
     id: ID

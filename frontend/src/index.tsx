@@ -7,6 +7,7 @@ import { grey, orange } from "@mui/material/colors";
 import { AppStateProvider } from "./components/AppStateContext";
 import { AppPlaylistProvider } from "./components/AppPlaylistContext";
 import { UserStateProvider } from "./components/UserStateContext";
+import { DatabaseStateProvider } from "./components/DatabaseStateContext";
 
 const theme = createTheme({
   palette: {
@@ -26,13 +27,15 @@ const theme = createTheme({
 ReactDOM.render(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
-      <UserStateProvider>
-        <AppPlaylistProvider>
-          <AppStateProvider>
-            <App />
-          </AppStateProvider>
-        </AppPlaylistProvider>
-      </UserStateProvider>
+      <DatabaseStateProvider>
+        <UserStateProvider>
+          <AppPlaylistProvider>
+            <AppStateProvider>
+              <App />
+            </AppStateProvider>
+          </AppPlaylistProvider>
+        </UserStateProvider>
+      </DatabaseStateProvider>
     </ThemeProvider>
   </React.StrictMode>,
   document.getElementById("root")

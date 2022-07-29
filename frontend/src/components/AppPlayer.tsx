@@ -1,4 +1,4 @@
-import React from "react";
+import React, { SyntheticEvent } from "react";
 import { styled } from "@mui/material";
 import { useMutation } from "urql";
 import { addPlayMutation } from "../graphql";
@@ -6,7 +6,7 @@ import useFullScreen from "../utils/useFullScreen";
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
-import { Storage } from "@capacitor/storage";
+import { useDatabaseState } from "./DatabaseStateContext";
 
 import {
   AddPlayMutationData,
@@ -82,6 +82,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   } = usePlayerState();
   const [lastID, setlastID] = React.useState("");
   const { currentMedia, setToggleNextMedia } = useMediaState();
+  const { getLocalFilename } = useDatabaseState();
 
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
   let videoRoot = React.useRef<HTMLDivElement>(null);
@@ -146,13 +147,13 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     if (videoEle) {
       if (lastID !== currentMedia.id) {
         (async () => {
-          const mData = await Storage.get({ key: currentMedia.id });
-          if (mData.value) {
+          const mData = getLocalFilename(currentMedia.id);
+          if (mData) {
             if (Capacitor.getPlatform() === "web") {
               if (videoEle.src) URL.revokeObjectURL(videoEle.src);
 
               const lFile = await Filesystem.readFile({
-                path: mData.value,
+                path: mData,
                 directory: Directory.Documents,
               });
 
@@ -160,11 +161,10 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
             } else {
               try {
                 const lUri = await Filesystem.getUri({
-                  path: mData.value,
+                  path: mData,
                   directory: Directory.Documents,
                 });
 
-                console.log(`Media Uri: ${lUri.uri}`);
                 mediaUri = Capacitor.convertFileSrc(lUri.uri);
               } catch (err) {
                 console.log(err);

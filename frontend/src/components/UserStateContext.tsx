@@ -3,6 +3,7 @@ import { emptyUser } from "../interfaces/user";
 import { offlineExchange } from "@urql/exchange-graphcache";
 import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
 import { Playlist } from "../interfaces/media";
+import { useDatabaseState } from "./DatabaseStateContext";
 
 import {
   createClient,
@@ -12,6 +13,7 @@ import {
   Provider,
   stringifyVariables,
 } from "urql";
+
 
 const UserStateContext = React.createContext<{
   currentUser: any;
@@ -29,6 +31,8 @@ export const useUserState = () => {
 
 export const UserStateProvider: React.FC = ({ children }) => {
   const [loggedIn, setLoggedIn] = React.useState(false);
+  const { isLocal } = useDatabaseState();
+
 
   const [currentUser, setCurrentUser] = React.useState(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);
@@ -49,6 +53,13 @@ export const UserStateProvider: React.FC = ({ children }) => {
       MediaParent: () => null,
     },
     resolvers: {
+      Media: {
+        local: (parent, args, cache, info) => {
+          const id = cache.resolve(info.parentKey, "id") as string;
+
+          return isLocal(id);
+        },
+      },
       Query: {
         getMedia(parent, args, cache, info) {
           return { __typename: "Media", id: args.mediaID };
@@ -100,12 +111,12 @@ export const UserStateProvider: React.FC = ({ children }) => {
       },
     },
     optimistic: {
-      changeRating: (variables, cache, info) => ({
+      changeRating: (variables) => ({
         __typename: "Media",
         id: variables.mediaID,
         rating: variables.rating,
       }),
-      addPlay: (variables, cache, info) => {
+      addPlay: (variables, cache) => {
         const mItem = cache.readFragment(
           gql`
             fragment _ on Media {

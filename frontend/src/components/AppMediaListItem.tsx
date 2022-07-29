@@ -44,7 +44,6 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   const { getMedia } = useMediaState();
   const { setPlaylist } = usePlaylistState();
   const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
-  const [local, setLocal] = React.useState(false);
   const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
     React.useState<HTMLButtonElement | null>(null);
 
@@ -58,13 +57,6 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
     setMediaMenuOpen(false);
   };
 
-  React.useEffect(() => {
-    (async () => {
-      const mData = await Storage.get({ key: media.id });
-      if (mData.value) setLocal(true);
-    })();
-  }, []);
-
   return (
     <ListItem
       ref={innerRef}
@@ -73,7 +65,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
       disablePadding
       secondaryAction={
         <div style={{ display: "flex", alignItems: "center" }}>
-          {local ? <MUIStorage /> : null}
+          {media.local ? <MUIStorage /> : null}
           <IconButton onClick={handleMediaMenuOpen}>
             <Menu />
           </IconButton>

@@ -93,6 +93,7 @@ export const getMediaQuery = gql`
         time
         note
       }
+      local
     }
   }
 `;
@@ -124,6 +125,7 @@ export const getPlaylistMediaQuery = gql`
         time
         note
       }
+      local
     }
   }
 `;

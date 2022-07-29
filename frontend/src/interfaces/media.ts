@@ -23,7 +23,7 @@ export interface Playlist {
   mediaType: MediaType;
 }
 
-export interface PlaylistClient{
+export interface PlaylistClient {
   id: string;
   name: string;
   mediaType: MediaType;
@@ -53,6 +53,7 @@ export interface Media {
   }[];
   smart: boolean;
   smartQuery: string;
+  local: boolean;
   [key: string]: any;
 }
 
@@ -235,4 +236,5 @@ export const emptyMedia: Media = {
   bookmarks: [],
   smart: false,
   smartQuery: "",
+  local: false,
 };
