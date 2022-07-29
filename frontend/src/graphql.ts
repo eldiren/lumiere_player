@@ -169,6 +169,31 @@ export const createMediaUrlsMutation = gql`
   }
 `;
 
+export const reorderPlaylistMutation = gql`
+  mutation reorderPlaylist(
+    $playlist: PlaylistInput!
+    $mediaID: String!
+    $destinationOrder: String!
+    $after: Boolean!
+  ) {
+    reorderPlaylist(
+      playlist: $playlist
+      mediaID: $mediaID
+      destinationOrder: $destinationOrder
+      after: $after
+    ) {
+      id
+      parents {
+        parent {
+          id
+          name
+        }
+        order
+      }
+    }
+  }
+`;
+
 export const changeRatingMutation = gql`
   mutation changeRating($mediaID: ID!, $rating: Int!) {
     changeRating(mediaID: $mediaID, rating: $rating) {

@@ -116,9 +116,10 @@ module.exports = gql`
     addPlaylist(name: String!, type: Int!): Media!
     reorderPlaylist(
       playlist: PlaylistInput!
-      startMediaID: String!
-      endMediaID: String!
-    ): [Media]!
+      mediaID: String!
+      destinationOrder: String!
+      after: Boolean!
+    ): Media!
     addPlay(mediaID: ID!): Media!
     changeRating(mediaID: ID!, rating: Int!): Media!
     addBookmark(mediaID: ID!, note: String!, time: Float!): Media!

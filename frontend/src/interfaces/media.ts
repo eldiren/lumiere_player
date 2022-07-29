@@ -206,6 +206,17 @@ export interface DeleteCollectionMutationVars {
   collectionID: string;
 }
 
+export interface ReorderPlaylistMutationData {
+  reorderPlaylist: Media;
+}
+
+export interface ReorderPlaylistMutationVars {
+  playlist: Playlist;
+  mediaID: string;
+  destinationOrder: string;
+  after: boolean;
+}
+
 export interface ChangeRatingMutationData {
   changeRating: Media;
 }

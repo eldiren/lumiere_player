@@ -321,25 +321,81 @@ module.exports = {
 
       return { ...insertRes.ops[0], id: insertRes.ops[0]._id };
     },
-    async reorderPlaylist(_, { playlist, startMediaID, endMediaID }) {
-      const plist = await Playlist.findOne({ name: playlist });
+    async reorderPlaylist(_, { playlist, mediaID, destinationOrder, after }) {
+      const plistType = await Media.findById(playlist.id);
 
-      const startMedia = plist.media.filter(
-        (media) => media.id === startMediaID
-      )[0];
-      const endMedia = plist.media.filter(
-        (media) => media.id === endMediaID
-      )[0];
+      let finalQuery = [];
+      let finalSort = [];
+
+      if (plistType.smart) {
+        return [];
+      } else {
+        finalQuery.push({
+          $match: {
+            "parents.parent": mongoose.Types.ObjectId(playlist.id),
+          },
+        });
+
+        finalQuery.push({
+          $addFields: {
+            order: {
+              $filter: {
+                input: "$$ROOT.parents",
+                as: "p",
+                cond: {
+                  $eq: ["$$p.parent", mongoose.Types.ObjectId(playlist.id)],
+                },
+              },
+            },
+          },
+        });
+
+        finalSort.push({
+          $sort: {
+            "order.order": 1,
+          },
+        });
+      }
+
+      const plist = await Media.aggregate([
+        ...flattenMetadataQuery,
+        ...finalQuery,
+        {
+          $set: {
+            id: "$_id",
+          },
+        },
+        {
+          $unset: ["_id"],
+        },
+        ...finalSort,
+      ]).allowDiskUse(true);
+
+      const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+
+      const prevOrder = after
+        ? destinationOrder
+        : nIdx - 1 > -1
+        ? plist[nIdx - 1].order[0].order
+        : "";
+      const nextOrder = after
+        ? nIdx + 1 < plist.length
+          ? plist[nIdx + 1].order[0].order
+          : ""
+        : destinationOrder;
+
+      const nOrder = generateOrder(prevOrder, nextOrder);
 
       const uMedia = await Media.findOneAndUpdate(
-        { _id: startMedia.id },
-        { $set: { "media.$.order": endMedia.order } },
-        { new: true, select: { media: { $elemMatch: { _id: startMediaID } } } }
+        {
+          _id: mongoose.Types.ObjectId(mediaID),
+          "parents.parent": mongoose.Types.ObjectId(playlist.id),
+        },
+        { $set: { "parents.$.order": nOrder } },
+        { new: true, populate: { path: "parents.parent" } }
       );
 
-      const uMediaColl = Media.updateMany({"parents.parent": playlist.id, "parents.order": {$gte: startMedia.order}}, {$inc:{"parents.order":1}})
-
-      if (uMedia && uMedia2) return [uMedia.media[0], uMedia2.media[0]];
+      if (uMedia) return uMedia;
 
       throw new Error("Update failed");
     },
@@ -397,16 +453,11 @@ module.exports = {
         ...finalSort,
       ]).allowDiskUse(true);
 
-      console.log(`Add to collection plist: ${plistType.name}`);
-
       if (plist.length) {
         firstOrder = plist[0].order[0].order;
         lastOrder = plist.slice(-1)[0].order[0].order;
       }
 
-      console.log(
-        `First item order: ${firstOrder} Last item order: ${lastOrder}`
-      );
       switch (position) {
         case CollectionPositionType.FRONT:
           nOrder = generateOrder("", firstOrder);
@@ -415,7 +466,6 @@ module.exports = {
           nOrder = generateOrder(lastOrder, "");
           break;
       }
-      console.log(`Inserted item order: ${nOrder}`);
 
       for (let i = 0; i < mediaID.length; i++) {
         const uMedia = await Media.findByIdAndUpdate(
@@ -436,7 +486,6 @@ module.exports = {
         nMedia.push(uMedia);
       }
 
-      console.log(nMedia);
       return addLocation(nMedia);
     },
     async deleteCollection(_, { mediaID, collectionID }) {
@@ -452,7 +501,6 @@ module.exports = {
         nMedia.push(uMedia);
       }
 
-      console.log(nMedia);
       return addLocation(nMedia);
     },
   },
