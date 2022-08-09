@@ -16,6 +16,7 @@ import {
   Button,
   IconButton,
   Typography,
+  styled,
 } from "@mui/material";
 
 import {
@@ -34,6 +35,10 @@ import {
   Droppable,
   DropResult,
 } from "react-beautiful-dnd";
+
+const ButtonContainer = styled("div")(() => ({
+  display: "flex", alignItems: "center", flexDirection: "row"
+}));
 
 interface ContainerProps {
   style?: any;
@@ -60,7 +65,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
       },
       limit: 10,
       mediaID: playlist.offsetID,
-      reset: playlist.reset
+      reset: playlist.reset,
     },
   });
 
@@ -130,7 +135,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
             },
             mediaID: media[srcIdx].id,
             destinationOrder: media[destIdx].parents[pIdx].order,
-            after: srcIdx < destIdx
+            after: srcIdx < destIdx,
           });
         }
       }
@@ -143,6 +148,16 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
     if (mIdx > -1) mSelected = mSelected.filter((m) => m.id !== media.id);
     else mSelected.push(media);
+
+    setInfoMedia(mSelected);
+  };
+
+  const handleSelectAll = () => {
+    let mSelected: Media[] = [];
+
+    data?.getPlaylistMedia.forEach((m) => {
+      mSelected.push(m);
+    });
 
     setInfoMedia(mSelected);
   };
@@ -167,7 +182,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                 justifyContent: "space-between",
               }}
             >
-              <div style={{ display: "flex", flexDirection: "row" }}>
+              <ButtonContainer>
                 <div>{playlist.name}</div>
                 <IconButton
                   onClick={() => {
@@ -176,26 +191,35 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                       name: playlist.name,
                       mediaType: playlist.mediaType,
                       offsetID: "",
-                      reset: true
+                      reset: true,
                     });
                   }}
                 >
                   <Refresh />
                 </IconButton>
-              </div>
-              <div style={{ display: "flex", alignItems: "center" }}>
+                {showSelect ? (
+                  <Button variant="contained" onClick={() => handleSelectAll()}>
+                    <Typography>Select All</Typography>
+                  </Button>
+                ) : null}
+              </ButtonContainer>
+              <ButtonContainer>
                 <Button
                   variant="contained"
                   onClick={() => setShowSelect(!showSelect)}
                 >
-                  {showSelect ? <>Cancel</> : <>Select</>}
+                  {showSelect ? (
+                    <Typography>Cancel</Typography>
+                  ) : (
+                    <Typography>Select</Typography>
+                  )}
                 </Button>
                 {showSelect ? (
                   <IconButton onClick={() => handleOpenInfo(infoMedia)}>
                     <MoreVert />
                   </IconButton>
                 ) : null}
-              </div>
+              </ButtonContainer>
             </ListSubheader>
           }
         >
@@ -278,7 +302,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                             name: playlist.name,
                             mediaType: playlist.mediaType,
                             offsetID: data.getPlaylistMedia.slice(-1)[0].id,
-                            reset: false
+                            reset: false,
                           });
                         }}
                       />
