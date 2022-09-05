@@ -9,7 +9,7 @@ provider:
 functions:
   graphql:
     timeout: 120
-    handler: index.graphqlHandler
+    handler: src/index.graphqlHandler
     environment:
       MONGODB: ${env:MONGODB}
       SECRET_KEY: ${env:SECRET_KEY}
@@ -32,8 +32,5 @@ functions:
           method: get
           cors: true
 plugins:
-  - serverless-webpack
+  - serverless-plugin-typescript
   - serverless-offline
-custom:
-  webpack:
-    includeModules: true
