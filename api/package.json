@@ -1,6 +1,6 @@
 {
   "name": "lumiereplayerapi",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "scripts": {
     "backend": "sls offline start --httpPort 3001 --stage dev",
     "backend:local": "sls offline start --httpPort 3001 --stage local",
