@@ -14,7 +14,7 @@ const server = new ApolloServer({
   context: ({ event }) => ({ req: { headers: event.headers } }),
 });
 
-mongoose.connect(process.env.MONGODB, { useNewUrlParser: true }).then(() => {
+mongoose.connect(process.env.MONGODB, { directConnection: true }).then(() => {
   console.log("Connected to database");
 });
 
