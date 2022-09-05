@@ -1,18 +1,24 @@
 import React from "react";
 import { useMutation } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
-import { changeRatingMutation, deleteMediaMutation } from "../graphql";
 import { ChevronRight } from "@mui/icons-material";
 import AppMediaEditDialog from "./AppMediaEditDialog";
 import { useNavNotificationState } from "./AppStateContext";
 import { NavOperationType } from "../interfaces/navnotification";
 
 import {
+  changeRatingMutation,
+  deleteMediaMutation,
+} from "../graphql";
+
+import {
   ChangeRatingMutationData,
   ChangeRatingMutationVars,
   DeleteMediaMutationData,
   DeleteMediaMutationVars,
+  emptyMedia,
   Media,
+  MediaType,
 } from "../interfaces/media";
 
 import {
@@ -74,94 +80,98 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
     <>
       <AppMediaEditDialog
         open={openInfo}
-        media={[media]}
+        media={media ? [media] : [emptyMedia]}
         close={() => setOpenInfo(false)}
       />
       <Popover onClose={close} open={open} anchorEl={anchorElement}>
-        <List>
-          <ListItem>
-            <Rating
-              name={`mediaRating${media.id}`}
-              precision={0.5}
-              value={(media.rating / 100) * 5}
-              onChange={(_e: any, nval: any) => {
-                changeRating({
-                  mediaID: media.id,
-                  rating: (nval / 5) * 100,
-                });
+        {media ? (
+          <List>
+            <ListItem>
+              <Rating
+                name={`mediaRating${media.id}`}
+                precision={0.5}
+                value={(media.rating / 100) * 5}
+                onChange={(_e: any, nval: any) => {
+                  changeRating({
+                    mediaID: media.id,
+                    rating: (nval / 5) * 100,
+                  });
+                }}
+              />
+            </ListItem>
+            <ListItemButton
+              onClick={() => {
+                setOpenInfo(true);
+                close();
               }}
-            />
-          </ListItem>
-          <ListItemButton
-            onClick={() => {
-              setOpenInfo(true);
-              close();
-            }}
-          >
-            <ListItemText primary="Info" />
-          </ListItemButton>
-          <ListItemButton onClick={handleDownloadMedia}>
-            <ListItemText primary="Download" />
-          </ListItemButton>
-          <ListItemButton
-            onClick={() => {
-              const albumData = media.metadata.filter(
-                (m) => m.name === "album"
-              );
-              if (albumData)
-                setPlaylist({
-                  id: media.id,
-                  name: albumData[0].value,
-                  mediaType: 3,
-                  offsetID: "",
-                  reset: false,
-                });
-              close();
-            }}
-          >
-            <ListItemText primary="Go to Album" />
-          </ListItemButton>
-          <ListItemButton
-            onClick={() => setCollectionMenuOpen(!collectionMenuOpen)}
-          >
-            <ListItemText primary="Show in Collection" />
-            <ChevronRight />
-          </ListItemButton>
-          <Collapse in={collectionMenuOpen} timeout="auto" unmountOnExit>
-            <List component="div" disablePadding>
-              {media.parents.map((p) => (
-                <ListItemButton
-                  key={p.parent.id}
-                  onClick={() => {
-                    setPlaylist({
-                      id: p.parent.id,
-                      name: p.parent.name,
-                      mediaType: 2,
-                      offsetID: media.id,
-                      reset: false,
-                    });
+            >
+              <ListItemText primary="Info" />
+            </ListItemButton>
+            <ListItemButton onClick={handleDownloadMedia}>
+              <ListItemText primary="Download" />
+            </ListItemButton>
+            <ListItemButton
+              onClick={() => {
+                const albumData = media.metadata.filter(
+                  (m) => m.name === "album"
+                );
+                if (albumData)
+                  setPlaylist({
+                    id: media.id,
+                    name: albumData[0].value,
+                    mediaType: MediaType.Album,
+                    offsetID: "",
+                    reset: false,
+                  });
+                close();
+              }}
+            >
+              <ListItemText primary="Go to Album" />
+            </ListItemButton>
+            <ListItemButton
+              onClick={() => setCollectionMenuOpen(!collectionMenuOpen)}
+            >
+              <ListItemText primary="Show in Collection" />
+              <ChevronRight />
+            </ListItemButton>
+            <Collapse in={collectionMenuOpen} timeout="auto" unmountOnExit>
+              <List component="div" disablePadding>
+                {media.parents.map((p) => (
+                  <ListItemButton
+                    key={p.parent.id}
+                    onClick={() => {
+                      setPlaylist({
+                        id: p.parent.id,
+                        name: p.parent.name,
+                        mediaType: MediaType.Playlist,
+                        offsetID: media.id,
+                        reset: false,
+                      });
 
-                    setCollectionMenuOpen(false);
-                    close();
-                  }}
-                >
-                  <ListItemText primary={p.parent.name} />
-                </ListItemButton>
-              ))}
-            </List>
-          </Collapse>
-          <ListItemButton
-            onClick={() => {
-              deleteMedia({ mediaID: [media.id] });
-              close();
-            }}
-          >
-            <ListItemText
-              primary={<Typography color="error">Delete</Typography>}
-              color="error"
-            />
-          </ListItemButton>
-        </List>
+                      setCollectionMenuOpen(false);
+                      close();
+                    }}
+                  >
+                    <ListItemText primary={p.parent.name} />
+                  </ListItemButton>
+                ))}
+              </List>
+            </Collapse>
+            <ListItemButton
+              onClick={() => {
+                deleteMedia({ mediaID: [media.id] });
+                close();
+              }}
+            >
+              <ListItemText
+                primary={<Typography color="error">Delete</Typography>}
+                color="error"
+              />
+            </ListItemButton>
+          </List>
+        ) : (
+          <Typography>No media selected</Typography>
+        )}
       </Popover>
     </>
   );

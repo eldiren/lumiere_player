@@ -3,6 +3,7 @@ import { useMediaState, usePlayerState } from "./AppStateContext";
 import { useMutation } from "urql";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
 import AppMediaMenu from "./AppMediaMenu";
+import AppMediaMenuButton from "./AppMediaMenuButton";
 
 import {
   Slider,
@@ -88,13 +89,10 @@ interface ContainerProps {
 
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
-  const [mediaMenuOpen, setMediaMenuOpen] = React.useState(false);
   const [noteValue, setNoteValue] = React.useState("");
   const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(
     null
   );
-  const [mediaMenuAnchorEl, setMediaMenuAnchorEl] =
-    React.useState<HTMLButtonElement | null>(null);
 
   const [addBookmarkResult, addBookmark] = useMutation<
     AddBookmarkMutationData,
@@ -120,15 +118,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     duration,
   } = usePlayerState();
 
-  const handleMediaMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setMediaMenuAnchorEl(event.currentTarget);
-    setMediaMenuOpen(true);
-  };
-
-  const handleMediaMenuClose = () => {
-    setMediaMenuAnchorEl(null);
-    setMediaMenuOpen(false);
-  };
 
   const handleBookmarkEditClose = () => {
     setAnchorEl(null);
@@ -196,20 +185,12 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               </div>
               <div style={{ display: "flex", flexDirection: "row" }}>
                 <TrackTitle variant="h6">{currentMedia.name}</TrackTitle>
-                <IconButton onClick={handleMediaMenuOpen}>
-                  <Menu />
-                </IconButton>
-                <AppMediaMenu
-                  open={mediaMenuOpen}
-                  media={currentMedia}
-                  anchorElement={mediaMenuAnchorEl}
-                  close={handleMediaMenuClose}
-                />
               </div>
               <div>
                 <Typography>
                   {new Date(duration * 1000).toISOString().substr(11, 8)}
                 </Typography>
+                <AppMediaMenuButton mediaID={currentMedia.id} />
               </div>
             </TimesContainer>
             <TimeTrack>

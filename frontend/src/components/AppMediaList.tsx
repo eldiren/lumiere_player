@@ -1,5 +1,4 @@
 import React from "react";
-import { getPlaylistMediaQuery, reorderPlaylistMutation } from "../graphql";
 import { useQuery, useMutation } from "urql";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
@@ -7,6 +6,12 @@ import AppMediaEditDialog from "./AppMediaEditDialog";
 import { MoreVert, Refresh } from "@mui/icons-material";
 import { Waypoint } from "react-waypoint";
 import AppMediaListItem from "./AppMediaListItem";
+
+import {
+  getMediaQuery,
+  getPlaylistMediaQuery,
+  reorderPlaylistMutation,
+} from "../graphql";
 
 import {
   Box,
@@ -21,6 +26,7 @@ import {
 
 import {
   emptyMedia,
+  GetMediaQueryData,
   GetPlaylistMediaData,
   GetPlaylistMediaVars,
   Media,
@@ -35,9 +41,12 @@ import {
   Droppable,
   DropResult,
 } from "react-beautiful-dnd";
+import AppMediaMenuButton from "./AppMediaMenuButton";
 
 const ButtonContainer = styled("div")(() => ({
-  display: "flex", alignItems: "center", flexDirection: "row"
+  display: "flex",
+  alignItems: "center",
+  flexDirection: "row",
 }));
 
 interface ContainerProps {
@@ -51,6 +60,11 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
   const [showSelect, setShowSelect] = React.useState(false);
   const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
     useMediaState();
+
+  const [{ data: playlistMedia }] = useQuery<GetMediaQueryData>({
+    query: getMediaQuery,
+    variables: { mediaID: playlist.id },
+  });
 
   const [{ data, fetching }] = useQuery<
     GetPlaylistMediaData,
@@ -197,6 +211,9 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                 >
                   <Refresh />
                 </IconButton>
+                <AppMediaMenuButton
+                  media={playlistMedia ? playlistMedia.getMedia : emptyMedia}
+                />
                 {showSelect ? (
                   <Button variant="contained" onClick={() => handleSelectAll()}>
                     <Typography>Select All</Typography>

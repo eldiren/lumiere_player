@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { Refresh } from "@mui/icons-material";
 import { useNavNotificationState } from "./AppStateContext";
+import { NavOperationType } from "../interfaces/navnotification";
 
 import {
   CreateMediaUrlsMutationData,
@@ -25,7 +26,6 @@ import {
   styled,
   IconButton,
 } from "@mui/material";
-import { NavOperationType } from "../interfaces/navnotification";
 
 const Heading = styled(Typography)(() => ({
   padding: "10px 0px 10px 20px",
