@@ -150,12 +150,12 @@ const AppPlaylist: React.FC = () => {
           data.getPlaylists.map((playlist: Media) => {
             return (
               <ListItem
-                key={playlist.id}
+                key={playlist._id}
                 divider
                 button
                 onClick={(e) =>
                   setPlaylist({
-                    id: playlist.id,
+                    id: playlist._id,
                     name: playlist.name,
                     mediaType: playlist.mediaType,
                     offsetID: "",

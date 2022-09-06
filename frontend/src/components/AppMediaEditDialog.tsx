@@ -288,21 +288,21 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
   const handleCollectionAdd = () => {
     addToCollection({
       collectionID: collectionSelect,
-      mediaID: media.map((m) => m.id),
+      mediaID: media.map((m) => m._id),
       position: collectionPosition,
     });
   };
 
   const handleCollectionDelete = (id: string) => {
     deleteCollection({
-      mediaID: media.map((m) => m.id),
+      mediaID: media.map((m) => m._id),
       collectionID: id
     });
   };
 
   const editSubmit = () => {
     updateMedia({
-      mediaID: media.map((m) => m.id),
+      mediaID: media.map((m) => m._id),
       updates: formValues,
     });
   };
@@ -323,7 +323,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
             media[0].parents.map((p) => (
               <FlexRowContainer>
                 <Typography>{p.parent.name}</Typography>
-                <IconButton onClick={() => handleCollectionDelete(p.parent.id)}>
+                <IconButton onClick={() => handleCollectionDelete(p.parent._id)}>
                   <Delete />
                 </IconButton>
               </FlexRowContainer>
@@ -347,7 +347,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
               >
                 {data
                   ? data.getCollections.map((c) => (
-                      <MenuItem value={c.id}>{c.name}</MenuItem>
+                      <MenuItem value={c._id}>{c.name}</MenuItem>
                     ))
                   : null}
               </Select>

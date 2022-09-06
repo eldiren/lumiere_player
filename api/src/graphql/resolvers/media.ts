@@ -1,27 +1,43 @@
-const Media = require("../../models/Media");
-const AWS = require("aws-sdk");
-const { Client } = require("@elastic/elasticsearch");
-const moment = require("moment");
+import { Media, MediaModel } from "../../models/Media";
+import AWS from "aws-sdk";
+import { Client } from "@elastic/elasticsearch";
+import moment from "moment";
+import { Request } from "express";
+import Anything from "../anytype";
 
-const {
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Arg,
+  Int,
+  Field,
+  InputType,
+  FieldResolver,
+  ID,
+  Float,
+} from "type-graphql";
+
+import {
   addLocation,
   addAlbum,
   MediaUpdateType,
   addMediaPost,
   flattenMetadataQuery,
-} = require("../../util/media");
+  MediaType,
+} from "../../util/media";
 
 require("dotenv").config();
 
 const client = new Client({
-  node: process.env.ELASTIC_URL,
+  node: process.env.ELASTIC_URL!,
   auth: {
     username: "elastic",
-    password: process.env.ELASTIC_PASSWORD,
+    password: process.env.ELASTIC_PASSWORD!,
   },
 });
 
-const parseVal = (val) => {
+const parseVal = (val: any) => {
   var dateFormats = [
     moment.ISO_8601,
     "MM/DD/YYYY",
@@ -37,228 +53,298 @@ const parseVal = (val) => {
   return val;
 };
 
-module.exports = {
-  Query: {
-    async getMedia(_, { mediaID }) {
-      try {
-        const media = await Media.findById(mediaID).populate("parents.parent");
+@InputType()
+class MediaUpdateInput {
+  @Field()
+  name: string;
 
-        return addLocation([media])[0];
-      } catch (err) {
-        throw new Error(err);
-      }
-    },
-    async search(_, { query, limit }) {
-      const { body } = await client.search({
-        index: "lumiereplayer",
-        body: {
-          query: {
-            simple_query_string: {
-              query: query,
-              fields: [],
-            },
+  @Field(() => Anything)
+  value: any;
+
+  @Field(() => Int)
+  edit: number;
+}
+
+@Resolver((_of) => Media)
+export class MediaTypeResolvers {
+  @FieldResolver()
+  local() {
+    return false;
+  }
+}
+
+@Resolver()
+export class MediaResolvers {
+  @Query(() => Media)
+  async getMedia(@Arg("mediaID", () => ID) mediaID: string) {
+    try {
+      const media = await MediaModel.findById(mediaID).populate({
+        path: "parents.parent",
+        model: "Media",
+      });
+
+      if (media) return addLocation([media])[0];
+      else throw new Error("Media not found.");
+    } catch (err) {
+      throw new Error(err);
+    }
+  }
+
+  @Query(() => [Media])
+  async search(
+    @Arg("query") query: string,
+    @Arg("limit", () => Int) _limit: number
+  ) {
+    const { body } = await client.search({
+      index: "lumiereplayer",
+      body: {
+        query: {
+          simple_query_string: {
+            query: query,
+            fields: [],
           },
         },
-      });
+      },
+    });
 
-      res = body.hits.hits.map((hit) => {
-        return hit._id;
-      });
+    let res = body.hits.hits.map((hit) => {
+      return hit._id;
+    });
 
-      const media = await Media.find({ _id: { $in: res } }).populate(
-        "parents.parent"
-      );
+    const media = await MediaModel.find({ _id: { $in: res } }).populate(
+      "parents.parent"
+    );
 
-      return addLocation(media);
-    },
-  },
-  Mutation: {
-    async createMediaUrls(_, { fileNames }, context) {
-      let pUrls = [];
-      const s3bucket = new AWS.S3({
-        endpoint: process.env.S3_ENDPOINT,
-        credentials: {
-          accessKeyId: process.env.S3_ACCESS_KEY_ID,
-          secretAccessKey: process.env.S3_ACCESS_SECRET_KEY,
-        },
-        s3ForcePathStyle: true,
-        signatureVersion: "v4",
-        params: {
-          Bucket: "media",
-          ACL: "public-read",
-        },
-      });
+    return addLocation(media);
+  }
 
-      for (const f of fileNames) {
-        pUrls.push(
-          s3bucket.getSignedUrl("putObject", {
-            Bucket: "media",
-            Key: "newfiles/" + f,
-            ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
-            Expires: 180,
-          })
-        );
-      }
-
-      return pUrls;
-    },
-    async addPlay(_, { mediaID }) {
-      let media = await Media.findOneAndUpdate(
-        {
-          _id: mediaID,
-          "metadata.name": "playCount",
-        },
-        { $inc: { "metadata.$.value": 1 } },
-        { new: true }
-      );
-      if (!media) {
-        await Media.findByIdAndUpdate(
-          mediaID,
-          { $push: { metadata: { name: "playCount", value: 1 } } },
-          { new: true }
-        );
-      }
-      media = await Media.findOneAndUpdate(
-        {
-          _id: mediaID,
-          "metadata.name": "playDate",
-        },
-        { "metadata.$.value": new Date() },
-        { new: true }
-      );
-      if (!media) {
-        await Media.findByIdAndUpdate(
-          mediaID,
-          {
-            $push: {
-              metadata: { name: "playDate", value: new Date() },
-            },
-          },
-          { new: true }
-        );
-      }
-      return addLocation([media])[0];
-    },
-    async changeRating(_, { mediaID, rating }) {
-      const nMedia = await Media.findByIdAndUpdate(
-        mediaID,
-        { $set: { rating } },
-        { new: true }
-      );
-
-      if (nMedia) return nMedia;
-
-      throw new Error("Media doesn't exist.");
-    },
-    async addBookmark(_, { mediaID, note, time }) {
-      const nMedia = await Media.findByIdAndUpdate(
-        mediaID,
-        { $push: { bookmarks: { note, time } } },
-        { new: true }
-      );
-
-      if (nMedia) return nMedia;
-    },
-    async removeBookmark(_, { mediaID, time }) {
-      const nMedia = await Media.findByIdAndUpdate(
-        mediaID,
-        { $pull: { bookmarks: { time } } },
-        { new: true }
-      );
-
-      if (nMedia) return nMedia;
-    },
-    async updateMedia(_, { mediaID, updates }) {
-      const oMedia = await Media.find({ _id: { $in: mediaID } });
-
-      let nMedia = [];
-
-      const nameIdx = updates.findIndex((d) => d.name === "name");
-      const tagsIdx = updates.findIndex((d) => d.name === "tags");
-
-      for (i = 0; i < oMedia.length; i++) {
-        let nMeta = oMedia[i].metadata.slice();
-
-        for (j = 0; j < updates.length; j++) {
-          let metaVal = { name: updates[j].name, value: updates[j].value };
-
-          if (
-            [
-              "name",
-              "tags",
-              "location",
-              "playDate",
-              "playCount",
-              "size",
-              "totalTime",
-              "kind",
-            ].includes(metaVal.name)
-          )
-            continue;
-
-          switch (updates[j].edit) {
-            case MediaUpdateType.ADD:
-            case MediaUpdateType.EDIT:
-              const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
-              if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
-              else {
-                metaVal.value = parseVal(metaVal.value);
-
-                nMeta.unshift(metaVal);
-              }
-              break;
-            case MediaUpdateType.DELETE:
-              nMeta = nMeta.filter((d) => d.name !== metaVal.name);
-              break;
-          }
-        }
-
-        const uMedia = await Media.findByIdAndUpdate(
-          oMedia[i].id,
-          {
-            name: nameIdx > -1 ? updates[nameIdx].value : oMedia[i].name,
-            dateModified: new Date(),
-            metadata: nMeta,
-            tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
-          },
-          { new: true, populate: { path: "parents.parent" } }
-        );
-
-        nMedia.push(uMedia);
-      }
-
-      if (nMedia) {
-        addAlbum(nMedia);
-
-        return addLocation(nMedia);
-      }
-    },
-    async addMediaFromFolder(_, { folder }) {
-      const s3 = new AWS.S3({
-        endpoint: process.env.S3_ENDPOINT,
-        credentials: {
-          accessKeyId: process.env.S3_ACCESS_KEY_ID,
-          secretAccessKey: process.env.S3_ACCESS_SECRET_KEY,
-        },
-        s3ForcePathStyle: true,
-        signatureVersion: "v4",
-        params: {
-          Bucket: "media",
-          ACL: "public-read",
-        },
-      });
-
-      const params = {
+  @Mutation(() => [String])
+  async createMediaUrls(
+    @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
+  ) {
+    let pUrls: string[] = [];
+    const s3bucket = new AWS.S3({
+      endpoint: process.env.S3_ENDPOINT!,
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
+      },
+      s3ForcePathStyle: true,
+      signatureVersion: "v4",
+      params: {
         Bucket: "media",
-        Delimiter: "/",
-        Prefix: folder + "/",
-      };
+        ACL: "public-read",
+      },
+    });
 
-      const data = await s3.listObjects(params).promise();
+    for (const f of fileNames) {
+      pUrls.push(
+        s3bucket.getSignedUrl("putObject", {
+          Bucket: "media",
+          Key: "newfiles/" + f,
+          ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
+          Expires: 180,
+        })
+      );
+    }
 
+    return pUrls;
+  }
+
+  @Mutation(() => Media)
+  async addPlay(@Arg("mediaID", () => ID) mediaID: string) {
+    let media = await MediaModel.findOneAndUpdate(
+      {
+        _id: mediaID,
+        "metadata.name": "playCount",
+      },
+      { $inc: { "metadata.$.value": 1 } },
+      { new: true }
+    );
+
+    if (!media) {
+      await MediaModel.findByIdAndUpdate(
+        mediaID,
+        { $push: { metadata: { name: "playCount", value: 1 } } },
+        { new: true }
+      );
+    }
+
+    media = await MediaModel.findOneAndUpdate(
+      {
+        _id: mediaID,
+        "metadata.name": "playDate",
+      },
+      { "metadata.$.value": new Date() },
+      { new: true }
+    );
+
+    if (!media) {
+      media = await MediaModel.findByIdAndUpdate(
+        mediaID,
+        {
+          $push: {
+            metadata: { name: "playDate", value: new Date() },
+          },
+        },
+        { new: true }
+      );
+    }
+
+    if (media) return addLocation([media])[0];
+    else throw new Error("Media not found.");
+  }
+
+  @Mutation(() => Media)
+  async changeRating(
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("rating", () => Int) rating: number
+  ) {
+    const nMedia = await MediaModel.findByIdAndUpdate(
+      mediaID,
+      { $set: { rating } },
+      { new: true }
+    );
+
+    if (nMedia) return nMedia;
+
+    throw new Error("Media doesn't exist.");
+  }
+
+  @Mutation(() => Media)
+  async addBookmark(
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("note") note: string,
+    @Arg("time", () => Float) time: number
+  ) {
+    const nMedia = await MediaModel.findByIdAndUpdate(
+      mediaID,
+      { $push: { bookmarks: { note, time } } },
+      { new: true }
+    );
+
+    if (nMedia) return nMedia;
+
+    throw new Error("Media doesn't exist.");
+  }
+
+  @Mutation(() => Media)
+  async removeBookmark(
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("time", () => Float) time: number
+  ) {
+    const nMedia = await MediaModel.findByIdAndUpdate(
+      mediaID,
+      { $pull: { bookmarks: { time } } },
+      { new: true }
+    );
+
+    if (nMedia) return nMedia;
+
+    throw new Error("Media doesn't exist.");
+  }
+
+  @Mutation(() => [Media])
+  async updateMedia(
+    @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],
+    @Arg("updates", () => [MediaUpdateInput], { nullable: "items" })
+    updates: MediaUpdateInput[]
+  ) {
+    const oMedia = await MediaModel.find({ _id: { $in: mediaID } });
+
+    let nMedia: Media[] = [];
+
+    const nameIdx = updates.findIndex((d) => d.name === "name");
+    const tagsIdx = updates.findIndex((d) => d.name === "tags");
+
+    for (let i = 0; i < oMedia.length; i++) {
+      let nMeta = oMedia[i].metadata.slice();
+
+      for (let j = 0; j < updates.length; j++) {
+        let metaVal = { name: updates[j].name, value: updates[j].value };
+
+        if (
+          [
+            "name",
+            "tags",
+            "location",
+            "playDate",
+            "playCount",
+            "size",
+            "totalTime",
+            "kind",
+          ].includes(metaVal.name)
+        )
+          continue;
+
+        switch (updates[j].edit) {
+          case MediaUpdateType.ADD:
+          case MediaUpdateType.EDIT:
+            const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
+            if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
+            else {
+              metaVal.value = parseVal(metaVal.value);
+
+              nMeta.unshift(metaVal);
+            }
+            break;
+          case MediaUpdateType.DELETE:
+            nMeta = nMeta.filter((d) => d.name !== metaVal.name);
+            break;
+        }
+      }
+
+      const uMedia = await MediaModel.findByIdAndUpdate(
+        oMedia[i].id,
+        {
+          name: nameIdx > -1 ? updates[nameIdx].value : oMedia[i].name,
+          dateModified: new Date(),
+          metadata: nMeta,
+          tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
+        },
+        { new: true, populate: { path: "parents.parent", model: "Media" } }
+      );
+
+      if (uMedia) nMedia.push(uMedia);
+    }
+
+    if (nMedia) {
+      addAlbum(nMedia);
+
+      return addLocation(nMedia);
+    }
+
+    return [];
+  }
+
+  @Mutation(() => Boolean)
+  async addMediaFromFolder(@Arg("folder") folder: string) {
+    const s3 = new AWS.S3({
+      endpoint: process.env.S3_ENDPOINT,
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
+      },
+      s3ForcePathStyle: true,
+      signatureVersion: "v4",
+      params: {
+        Bucket: "media",
+        ACL: "public-read",
+      },
+    });
+
+    const params = {
+      Bucket: "media",
+      Delimiter: "/",
+      Prefix: folder + "/",
+    };
+
+    const data = await s3.listObjects(params).promise();
+
+    if (data["Contents"]) {
       for (let mIdx = 0; mIdx < data["Contents"].length; mIdx++) {
         const mediaLocation = `/${data["Contents"][mIdx]["Key"]}`;
-        const mediaItem = await Media.aggregate([
+        const mediaItem = await MediaModel.aggregate([
           ...flattenMetadataQuery,
           {
             $match: {
@@ -275,8 +361,8 @@ module.exports = {
           },
         ]).allowDiskUse(true);
 
-        const ext = mediaLocation.split(".").pop();
-        if (!mediaItem.length && ["mp4", "mp3"].includes(ext)) {
+        const ext = mediaLocation.split(".");
+        if (!mediaItem.length && ["mp4", "mp3"].includes(ext.slice(-1)[0])) {
           addMediaPost({
             body: {
               EventName: "s3:ObjectCreated:Put",
@@ -296,19 +382,38 @@ module.exports = {
                 },
               ],
             },
-          });
+          } as Request);
         }
       }
 
       return true;
-    },
-    async deleteMedia(_, { mediaID }) {
-      const media = await Media.find({ _id: { $in: mediaID } });
-      const dMedia = await Media.deleteMany({ _id: { $in: mediaID } });
+    }
 
-      if (dMedia.deletedCount) {
-        return media;
-      } else throw new Error("Delete failed");
-    },
-  },
-};
+    return false;
+  }
+
+  @Mutation(() => [Media])
+  async deleteMedia(
+    @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[]
+  ) {
+    const media = await MediaModel.find({ _id: { $in: mediaID } });
+
+    for (let i = 0; i < media.length; i++) {
+      if (
+        [MediaType.PLAYLIST, MediaType.COLLECTION].includes(media[i].mediaType)
+      ) {
+        await MediaModel.updateMany(
+          { "parents.parent": media[i]._id },
+          { $pull: { "parents.parent": media[i]._id } },
+          { new: true }
+        );
+      }
+    }
+
+    const dMedia = await MediaModel.deleteMany({ _id: { $in: mediaID } });
+
+    if (dMedia.deletedCount) {
+      return media;
+    } else throw new Error("Delete failed");
+  }
+}

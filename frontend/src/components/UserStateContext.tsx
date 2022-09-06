@@ -45,24 +45,23 @@ export const UserStateProvider: React.FC = ({ children }) => {
     return emptyUser;
   });
 
-  React.useEffect(() => {}, []);
-
   const cache = offlineExchange({
     keys: {
       Metadata: () => null,
-      MediaParent: () => null,
+      Parent: () => null,
+      Bookmark: () => null,
     },
     resolvers: {
       Media: {
         local: (parent, args, cache, info) => {
-          const id = cache.resolve(info.parentKey, "id") as string;
+          const id = cache.resolve(info.parentKey, "_id") as string;
 
           return isLocal(id);
         },
       },
       Query: {
         getMedia(parent, args, cache, info) {
-          return { __typename: "Media", id: args.mediaID };
+          return { __typename: "Media", _id: args.mediaID };
         },
         getPlaylistMedia(parent, args, cache, info) {
           const { parentKey: entityKey, fieldName } = info;
@@ -113,21 +112,21 @@ export const UserStateProvider: React.FC = ({ children }) => {
     optimistic: {
       changeRating: (variables) => ({
         __typename: "Media",
-        id: variables.mediaID,
+        _id: variables.mediaID,
         rating: variables.rating,
       }),
       addPlay: (variables, cache) => {
         const mItem = cache.readFragment(
           gql`
             fragment _ on Media {
-              id
+              _id
               metadata {
                 name
                 value
               }
             }
           `,
-          { id: variables.mediaID }
+          { _id: variables.mediaID }
         );
         let nMetadata: { name: string; value: any }[] = [
           { name: "playCount", value: 1 },
@@ -160,7 +159,7 @@ export const UserStateProvider: React.FC = ({ children }) => {
 
         return {
           __typename: "Media",
-          id: variables.mediaID,
+          _id: variables.mediaID,
           metadata: nMetadata,
         };
       },

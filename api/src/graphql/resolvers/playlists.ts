@@ -1,20 +1,48 @@
-const mongoose = require("mongoose");
-const Media = require("../../models/Media");
-const {
+import mongoose from "mongoose";
+import { Media, MediaModel, SmartQuery } from "../../models/Media";
+
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Arg,
+  Int,
+  Field,
+  ID,
+  InputType,
+} from "type-graphql";
+
+import {
   addLocation,
   MediaType,
   generateOrder,
   flattenMetadataQuery,
   CollectionPositionType,
-} = require("../../util/media");
+} from "../../util/media";
 
 require("dotenv").config();
 
-const processSmartQuery = async (playlist, smartQuery, mediaID) => {
-  let finalQuery = [];
-  let finalMatch = [];
-  let finalSort = [];
-  let finalLimit = [];
+@InputType()
+class PlaylistInput {
+  @Field(() => ID)
+  id: mongoose.Types.ObjectId;
+
+  @Field()
+  name: string;
+
+  @Field(() => Int)
+  mediaType: number;
+}
+
+const processSmartQuery = async (
+  playlist: PlaylistInput,
+  smartQuery: SmartQuery[],
+  mediaID: mongoose.Types.ObjectId | string
+) => {
+  let finalQuery: any[] = [];
+  let finalMatch: any[] = [];
+  let finalSort: any[] = [];
+  let finalLimit: any[] = [];
 
   const sortFound = smartQuery.findIndex((q) => q.operation === "sort") > -1;
   if (!sortFound) {
@@ -43,12 +71,14 @@ const processSmartQuery = async (playlist, smartQuery, mediaID) => {
           const sField = sQuery.criteria.value === -1 ? "$lt" : "$gt";
           if (sQuery.field === "id")
             finalMatch.push({
-              $match: { id: { [sField]: mongoose.Types.ObjectId(mediaID) } },
+              $match: {
+                id: { [sField]: mediaID },
+              },
             });
           else {
-            const lMedia = await Media.aggregate([
+            const lMedia = await MediaModel.aggregate([
               {
-                $match: { _id: mongoose.Types.ObjectId(mediaID) },
+                $match: { _id: mediaID },
               },
               ...flattenMetadataQuery,
               {
@@ -60,7 +90,7 @@ const processSmartQuery = async (playlist, smartQuery, mediaID) => {
                       cond: {
                         $eq: [
                           "$$p.parent",
-                          mongoose.Types.ObjectId(playlist.id),
+                          new mongoose.Types.ObjectId(playlist.id),
                         ],
                       },
                     },
@@ -97,411 +127,438 @@ const processSmartQuery = async (playlist, smartQuery, mediaID) => {
   return [finalQuery, finalSort, finalMatch, finalLimit];
 };
 
-module.exports = {
-  Query: {
-    async getPlaylists(_, { limit, offset }) {
-      try {
-        limit = limit ? limit : 0;
-        const playlists = await Media.find({ mediaType: MediaType.PLAYLIST })
-          .limit(limit)
-          .skip(offset);
+@Resolver()
+export class PlaylistsResolvers {
+  @Query(() => [Media])
+  async getPlaylists(
+    @Arg("limit", () => Int, { nullable: true }) limit?: number,
+    @Arg("offset", () => Int, { nullable: true }) offset?: number
+  ) {
+    try {
+      limit = limit ? limit : 0;
+      offset = offset ? offset : 0;
 
-        return playlists;
-      } catch (err) {
-        throw new Error(err);
-      }
-    },
-    async getCollections(_, { limit, offset }) {
-      try {
-        limit = limit ? limit : 0;
-        offset = offset ? offset : 0;
-        const playlists = await Media.find({
-          $or: [
-            { mediaType: MediaType.PLAYLIST },
-            { mediaType: MediaType.COLLECTION },
-          ],
-        })
-          .limit(limit)
-          .skip(offset);
+      const playlists = await MediaModel.find({ mediaType: MediaType.PLAYLIST })
+        .limit(limit)
+        .skip(offset);
 
-        return playlists;
-      } catch (err) {
-        throw new Error(err);
-      }
-    },
-    async getPlaylistMedia(_, { playlist, limit, mediaID }) {
-      try {
-        limit = limit ? limit : 0;
-        let finalQuery = [];
-        let finalSort = [];
-        let finalMatch = [];
-        let finalLimit = [];
-        let lMedia = undefined;
+      return playlists;
+    } catch (err) {
+      throw new Error(err);
+    }
+  }
 
-        if (mediaID) {
-          lMedia = await Media.aggregate([
-            {
-              $match: { _id: mongoose.Types.ObjectId(mediaID) },
-            },
-            ...flattenMetadataQuery,
-            playlist.mediaType === MediaType.ALBUM
-              ? {
-                  $addFields: {
-                    order: {
-                      $ifNull: [
-                        {
-                          $concat: [
-                            { $toString: "$diskNumber" },
-                            "-",
-                            { $toString: "$mediaNumber" },
-                          ],
-                        },
-                        { $ifNull: ["$mediaNumber", "$name"] },
-                      ],
-                    },
+  @Query(() => [Media])
+  async getCollections(
+    @Arg("limit", () => Int, { nullable: true }) limit?: number,
+    @Arg("offset", () => Int, { nullable: true }) offset?: number
+  ) {
+    try {
+      limit = limit ? limit : 0;
+      offset = offset ? offset : 0;
+      const playlists = await MediaModel.find({
+        $or: [
+          { mediaType: MediaType.PLAYLIST },
+          { mediaType: MediaType.COLLECTION },
+        ],
+      })
+        .limit(limit)
+        .skip(offset);
+
+      return playlists;
+    } catch (err) {
+      throw new Error(err);
+    }
+  }
+
+  @Query(() => [Media])
+  async getPlaylistMedia(
+    @Arg("playlist") playlist: PlaylistInput,
+    @Arg("limit", () => Int) limit: number,
+    @Arg("mediaID", () => ID) mediaID: string | mongoose.Types.ObjectId
+  ) {
+    if (mediaID) mediaID = new mongoose.Types.ObjectId(mediaID);
+    try {
+      limit = limit ? limit : 0;
+      let finalQuery: any[] = [];
+      let finalSort: any[] = [];
+      let finalMatch: any[] = [];
+      let finalLimit: any[] = [];
+      let lMedia: Media[] = [];
+
+      if (mediaID) {
+        lMedia = await MediaModel.aggregate([
+          {
+            $match: { _id: mediaID },
+          },
+          ...flattenMetadataQuery,
+          playlist.mediaType === MediaType.ALBUM
+            ? {
+                $addFields: {
+                  order: {
+                    $ifNull: [
+                      {
+                        $concat: [
+                          { $toString: "$diskNumber" },
+                          "-",
+                          { $toString: "$mediaNumber" },
+                        ],
+                      },
+                      { $ifNull: ["$mediaNumber", "$name"] },
+                    ],
                   },
-                }
-              : {
-                  $addFields: {
-                    order: {
-                      $filter: {
-                        input: "$$ROOT.parents",
-                        as: "p",
-                        cond: {
-                          $eq: [
-                            "$$p.parent",
-                            mongoose.Types.ObjectId(playlist.id),
-                          ],
-                        },
+                },
+              }
+            : {
+                $addFields: {
+                  order: {
+                    $filter: {
+                      input: "$$ROOT.parents",
+                      as: "p",
+                      cond: {
+                        $eq: [
+                          "$$p.parent",
+                          new mongoose.Types.ObjectId(playlist.id),
+                        ],
                       },
                     },
                   },
                 },
-          ]).allowDiskUse(true);
-        }
-
-        if (playlist.name === "Library") {
-          if (mediaID)
-            finalMatch.push({
-              $match: { id: { $gt: mongoose.Types.ObjectId(mediaID) } },
-            });
-        } else if (playlist.name === "Albums") {
-          if (mediaID)
-            finalMatch.push({
-              $match: {
-                $and: [
-                  { id: { $gt: mongoose.Types.ObjectId(mediaID) } },
-                  { mediaType: MediaType.ALBUM },
-                ],
               },
-            });
-          else finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
-        } else if (
-          [MediaType.PLAYLIST, MediaType.COLLECTION].includes(
-            playlist.mediaType
-          )
-        ) {
-          const plistType = await Media.findById(playlist.id);
+        ]).allowDiskUse(true);
+      }
 
-          if (plistType.smart) {
-            [finalQuery, finalSort, finalMatch, finalLimit] =
-              await processSmartQuery(playlist, plistType.smartQuery, mediaID);
-          } else {
-            finalQuery.push({
-              $match: {
-                "parents.parent": mongoose.Types.ObjectId(playlist.id),
-              },
-            });
+      if (playlist.name === "Library") {
+        if (mediaID)
+          finalMatch.push({
+            $match: { id: { $gt: mediaID } },
+          });
+      } else if (playlist.name === "Albums") {
+        if (mediaID)
+          finalMatch.push({
+            $match: {
+              $and: [{ id: { $gt: mediaID } }, { mediaType: MediaType.ALBUM }],
+            },
+          });
+        else finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
+      } else if (
+        [MediaType.PLAYLIST, MediaType.COLLECTION].includes(playlist.mediaType)
+      ) {
+        const plistType = await MediaModel.findById(playlist.id);
 
-            finalQuery.push({
-              $addFields: {
-                order: {
-                  $filter: {
-                    input: "$$ROOT.parents",
-                    as: "p",
-                    cond: {
-                      $eq: ["$$p.parent", mongoose.Types.ObjectId(playlist.id)],
-                    },
-                  },
-                },
-              },
-            });
-
-            finalSort.push({
-              $sort: {
-                "order.order": 1,
-              },
-            });
-
-            if (mediaID) {
-              finalMatch.push({
-                $match: {
-                  "order.order": { $gt: lMedia[0].order[0].order },
-                },
-              });
-            }
-          }
-        } else if (playlist.mediaType === MediaType.ALBUM) {
+        if (plistType?.smart) {
+          [finalQuery, finalSort, finalMatch, finalLimit] =
+            await processSmartQuery(playlist, plistType.smartQuery, mediaID);
+        } else {
           finalQuery.push({
-            $match: { album: playlist.name },
+            $match: {
+              "parents.parent": new mongoose.Types.ObjectId(playlist.id),
+            },
           });
 
           finalQuery.push({
             $addFields: {
               order: {
-                $ifNull: [
-                  {
-                    $concat: [
-                      { $toString: "$diskNumber" },
-                      "-",
-                      { $toString: "$mediaNumber" },
+                $filter: {
+                  input: "$$ROOT.parents",
+                  as: "p",
+                  cond: {
+                    $eq: [
+                      "$$p.parent",
+                      new mongoose.Types.ObjectId(playlist.id),
                     ],
                   },
-                  { $ifNull: ["$mediaNumber", "$name"] },
-                ],
+                },
               },
             },
           });
 
           finalSort.push({
             $sort: {
-              order: 1,
+              "order.order": 1,
             },
           });
 
           if (mediaID) {
             finalMatch.push({
               $match: {
-                order: { $gt: lMedia[0].order },
+                "order.order": { $gt: (lMedia[0] as any).order[0].order },
               },
             });
           }
         }
+      } else if (playlist.mediaType === MediaType.ALBUM) {
+        finalQuery.push({
+          $match: { album: playlist.name },
+        });
 
-        const plist = await Media.aggregate([
-          ...flattenMetadataQuery,
-          ...finalQuery,
-          {
-            $set: {
-              id: "$_id",
+        finalQuery.push({
+          $addFields: {
+            order: {
+              $ifNull: [
+                {
+                  $concat: [
+                    { $toString: "$diskNumber" },
+                    "-",
+                    { $toString: "$mediaNumber" },
+                  ],
+                },
+                { $ifNull: ["$mediaNumber", "$name"] },
+              ],
             },
           },
-          {
-            $unset: ["_id"],
-          },
-          ...finalSort,
-          ...finalMatch,
-          ...finalLimit,
-          {
-            $limit: limit,
-          },
-        ]).allowDiskUse(true);
+        });
 
-        const media = await Media.populate(plist, { path: "parents.parent" });
+        finalSort.push({
+          $sort: {
+            order: 1,
+          },
+        });
 
-        return addLocation(media);
-      } catch (err) {
-        throw new Error(err);
+        if (mediaID) {
+          finalMatch.push({
+            $match: {
+              order: { $gt: (lMedia[0] as any).order },
+            },
+          });
+        }
       }
-    },
-  },
-  Mutation: {
-    async addPlaylist(_, { name, type }) {
-      const insertRes = await Media.collection.insertOne({
-        dateModified: new Date(),
-        dateAdded: new Date(),
-        mediaType: type,
-        rating: 0,
-        name,
-        metadata: [],
-        tags: [],
-        parents: [],
-        bookmarks: [],
+
+      const plist = await MediaModel.aggregate([
+        ...flattenMetadataQuery,
+        ...finalQuery,
+        ...finalSort,
+        ...finalMatch,
+        ...finalLimit,
+        {
+          $limit: limit,
+        },
+      ]).allowDiskUse(true);
+
+      const media = await MediaModel.populate(plist, {
+        path: "parents.parent",
+        model: "Media",
       });
 
-      return { ...insertRes.ops[0], id: insertRes.ops[0]._id };
-    },
-    async reorderPlaylist(_, { playlist, mediaID, destinationOrder, after }) {
-      const plistType = await Media.findById(playlist.id);
+      return addLocation(media);
+    } catch (err) {
+      throw new Error(err);
+    }
+  }
 
-      let finalQuery = [];
-      let finalSort = [];
+  @Mutation(() => Media)
+  async addPlaylist(
+    @Arg("name") name: string,
+    @Arg("type", () => Int) type: number
+  ) {
+    const insertRes = await MediaModel.collection.insertOne({
+      dateModified: new Date(),
+      dateAdded: new Date(),
+      mediaType: type,
+      rating: 0,
+      name,
+      metadata: [],
+      tags: [],
+      parents: [],
+      bookmarks: [],
+    });
 
-      if (plistType.smart) {
-        return [];
-      } else {
-        finalQuery.push({
-          $match: {
-            "parents.parent": mongoose.Types.ObjectId(playlist.id),
-          },
-        });
+    const nMedia = await MediaModel.findById(insertRes.insertedId);
+    if (nMedia) return nMedia;
+    else throw new Error("Error adding playlist.");
+  }
 
-        finalQuery.push({
-          $addFields: {
-            order: {
-              $filter: {
-                input: "$$ROOT.parents",
-                as: "p",
-                cond: {
-                  $eq: ["$$p.parent", mongoose.Types.ObjectId(playlist.id)],
-                },
+  @Mutation(() => Media)
+  async reorderPlaylist(
+    @Arg("playlist") playlist: PlaylistInput,
+    @Arg("mediaID", () => ID) mediaID: mongoose.Types.ObjectId | string,
+    @Arg("destinationOrder") destinationOrder: string,
+    @Arg("after") after: boolean
+  ) {
+    mediaID = new mongoose.Types.ObjectId(mediaID);
+    const plistType = await MediaModel.findById(playlist.id);
+
+    let finalQuery: any[] = [];
+    let finalSort: any[] = [];
+
+    if (plistType?.smart) {
+      return [];
+    } else {
+      finalQuery.push({
+        $match: {
+          "parents.parent": new mongoose.Types.ObjectId(playlist.id),
+        },
+      });
+
+      finalQuery.push({
+        $addFields: {
+          order: {
+            $filter: {
+              input: "$$ROOT.parents",
+              as: "p",
+              cond: {
+                $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)],
               },
             },
           },
-        });
+        },
+      });
 
-        finalSort.push({
-          $sort: {
-            "order.order": 1,
+      finalSort.push({
+        $sort: {
+          "order.order": 1,
+        },
+      });
+    }
+
+    const plist = await MediaModel.aggregate([
+      ...flattenMetadataQuery,
+      ...finalQuery,
+      ...finalSort,
+    ]).allowDiskUse(true);
+
+    const nIdx = plist.findIndex(
+      (media) => media.order[0].order === destinationOrder
+    );
+
+    const prevOrder = after
+      ? destinationOrder
+      : nIdx - 1 > -1
+      ? plist[nIdx - 1].order[0].order
+      : "";
+    const nextOrder = after
+      ? nIdx + 1 < plist.length
+        ? plist[nIdx + 1].order[0].order
+        : ""
+      : destinationOrder;
+
+    const nOrder = generateOrder(prevOrder, nextOrder);
+
+    const uMedia = await MediaModel.findOneAndUpdate(
+      {
+        _id: mediaID,
+        "parents.parent": new mongoose.Types.ObjectId(playlist.id),
+      },
+      { $set: { "parents.$.order": nOrder } },
+      { new: true, populate: { path: "parents.parent", model: "Media" } }
+    );
+
+    if (uMedia) return uMedia;
+
+    throw new Error("Update failed");
+  }
+
+  @Mutation(() => [Media])
+  async addToCollection(
+    @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],
+    @Arg("collectionID", () => ID)
+    collectionID: string | mongoose.Types.ObjectId,
+    @Arg("position", () => Int) position: number
+  ) {
+    let nMedia: Media[] = [];
+    let nOrder = "";
+    let lastOrder = "";
+    let firstOrder = "";
+    let finalQuery: any[] = [];
+    let finalSort: any[] = [];
+
+    collectionID = new mongoose.Types.ObjectId(collectionID);
+
+    console.log(typeof collectionID);
+    const plistType = await MediaModel.findById(collectionID);
+
+    if (!plistType?.smart) {
+      finalQuery.push({
+        $match: {
+          "parents.parent": collectionID,
+        },
+      });
+
+      finalQuery.push({
+        $addFields: {
+          order: {
+            $filter: {
+              input: "$$ROOT.parents",
+              as: "p",
+              cond: {
+                $eq: ["$$p.parent", collectionID],
+              },
+            },
           },
-        });
-      }
-
-      const plist = await Media.aggregate([
-        ...flattenMetadataQuery,
-        ...finalQuery,
-        {
-          $set: {
-            id: "$_id",
-          },
         },
-        {
-          $unset: ["_id"],
+      });
+
+      finalSort.push({
+        $sort: {
+          "order.order": 1,
         },
-        ...finalSort,
-      ]).allowDiskUse(true);
+      });
+    } else {
+      return [];
+    }
 
-      const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+    const plist = await MediaModel.aggregate([
+      ...flattenMetadataQuery,
+      ...finalQuery,
+      ...finalSort,
+    ]).allowDiskUse(true);
 
-      const prevOrder = after
-        ? destinationOrder
-        : nIdx - 1 > -1
-        ? plist[nIdx - 1].order[0].order
-        : "";
-      const nextOrder = after
-        ? nIdx + 1 < plist.length
-          ? plist[nIdx + 1].order[0].order
-          : ""
-        : destinationOrder;
+    if (plist.length) {
+      firstOrder = plist[0].order[0].order;
+      lastOrder = plist.slice(-1)[0].order[0].order;
+    }
 
-      const nOrder = generateOrder(prevOrder, nextOrder);
+    switch (position) {
+      case CollectionPositionType.FRONT:
+        nOrder = generateOrder("", firstOrder);
+        break;
+      case CollectionPositionType.BACK:
+        nOrder = generateOrder(lastOrder, "");
+        break;
+    }
 
-      const uMedia = await Media.findOneAndUpdate(
-        {
-          _id: mongoose.Types.ObjectId(mediaID),
-          "parents.parent": mongoose.Types.ObjectId(playlist.id),
-        },
-        { $set: { "parents.$.order": nOrder } },
-        { new: true, populate: { path: "parents.parent" } }
+    for (let i = 0; i < mediaID.length; i++) {
+      const uMedia = await MediaModel.findByIdAndUpdate(
+        mediaID[i],
+        { $push: { parents: { parent: collectionID, order: nOrder } } },
+        { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
-
-      if (uMedia) return uMedia;
-
-      throw new Error("Update failed");
-    },
-    async addToCollection(_, { mediaID, collectionID, position }) {
-      let nMedia = [];
-      let nOrder = "";
-      let lastOrder = "";
-      let firstOrder = "";
-      let finalQuery = [];
-      let finalSort = [];
-
-      const plistType = await Media.findById(collectionID);
-
-      if (!plistType.smart) {
-        finalQuery.push({
-          $match: {
-            "parents.parent": mongoose.Types.ObjectId(collectionID),
-          },
-        });
-
-        finalQuery.push({
-          $addFields: {
-            order: {
-              $filter: {
-                input: "$$ROOT.parents",
-                as: "p",
-                cond: {
-                  $eq: ["$$p.parent", mongoose.Types.ObjectId(collectionID)],
-                },
-              },
-            },
-          },
-        });
-
-        finalSort.push({
-          $sort: {
-            "order.order": 1,
-          },
-        });
-      } else {
-        return [];
-      }
-
-      const plist = await Media.aggregate([
-        ...flattenMetadataQuery,
-        ...finalQuery,
-        {
-          $set: {
-            id: "$_id",
-          },
-        },
-        {
-          $unset: ["_id"],
-        },
-        ...finalSort,
-      ]).allowDiskUse(true);
-
-      if (plist.length) {
-        firstOrder = plist[0].order[0].order;
-        lastOrder = plist.slice(-1)[0].order[0].order;
-      }
 
       switch (position) {
         case CollectionPositionType.FRONT:
-          nOrder = generateOrder("", firstOrder);
+          nOrder = generateOrder("", nOrder);
           break;
         case CollectionPositionType.BACK:
-          nOrder = generateOrder(lastOrder, "");
+          nOrder = generateOrder(nOrder, "");
           break;
       }
 
-      for (let i = 0; i < mediaID.length; i++) {
-        const uMedia = await Media.findByIdAndUpdate(
-          mediaID[i],
-          { $push: { parents: { parent: collectionID, order: nOrder } } },
-          { new: true, populate: { path: "parents.parent" } }
-        );
+      if (uMedia) nMedia.push(uMedia);
+    }
 
-        switch (position) {
-          case CollectionPositionType.FRONT:
-            nOrder = generateOrder("", nOrder);
-            break;
-          case CollectionPositionType.BACK:
-            nOrder = generateOrder(nOrder, "");
-            break;
-        }
+    return addLocation(nMedia);
+  }
 
-        nMedia.push(uMedia);
-      }
+  @Mutation(() => [Media])
+  async deleteCollection(
+    @Arg("mediaID", () => [ID], { nullable: "items" })
+    mediaID: mongoose.Types.ObjectId[],
+    @Arg("collectionID", () => ID)
+    collectionID: string | mongoose.Types.ObjectId
+  ) {
+    let nMedia: Media[] = [];
+    collectionID = new mongoose.Types.ObjectId(collectionID);
 
-      return addLocation(nMedia);
-    },
-    async deleteCollection(_, { mediaID, collectionID }) {
-      let nMedia = [];
+    for (let i = 0; i < mediaID.length; i++) {
+      const uMedia = await MediaModel.findByIdAndUpdate(
+        mediaID[i],
+        { $pull: { parents: { parent: collectionID } } },
+        { new: true, populate: { path: "parents.parent", model: "Media" } }
+      );
 
-      for (let i = 0; i < mediaID.length; i++) {
-        const uMedia = await Media.findByIdAndUpdate(
-          mediaID[i],
-          { $pull: { parents: { parent: collectionID } } },
-          { new: true, populate: { path: "parents.parent" } }
-        );
+      if (uMedia) nMedia.push(uMedia);
+    }
 
-        nMedia.push(uMedia);
-      }
-
-      return addLocation(nMedia);
-    },
-  },
-};
+    return addLocation(nMedia);
+  }
+}

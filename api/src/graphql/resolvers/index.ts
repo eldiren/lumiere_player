@@ -1,20 +1,10 @@
-const mediaResolvers = require("./media");
-const playlistsResolvers = require("./playlists");
-const usersResolvers = require("./users");
+import { MediaResolvers, MediaTypeResolvers } from "./media";
+import { PlaylistsResolvers } from "./playlists";
+import { UserResolvers } from "./users";
 
-module.exports = {
-  User: {
-    followerCount: (parent) => parent.followers.length,
-    followingCount: (parent) => parent.following.length,
-  },
-  Query: {
-    ...usersResolvers.Query,
-    ...mediaResolvers.Query,
-    ...playlistsResolvers.Query,
-  },
-  Mutation: {
-    ...usersResolvers.Mutation,
-    ...mediaResolvers.Mutation,
-    ...playlistsResolvers.Mutation,
-  },
-};
+export const resolvers = [
+  MediaResolvers,
+  MediaTypeResolvers,
+  PlaylistsResolvers,
+  UserResolvers,
+] as const;

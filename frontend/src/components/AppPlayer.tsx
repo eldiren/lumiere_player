@@ -135,7 +135,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         if (accumulatedTime > 60 || accumulatedTime > videoEle.duration * 0.4) {
           setAddedPlay(true);
           setAccumulatedTime(0);
-          addPlay({ mediaID: currentMedia.id });
+          addPlay({ mediaID: currentMedia._id });
         }
       }
   }, [accumulatedTime]);
@@ -145,9 +145,9 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     let mediaUri = "";
 
     if (videoEle) {
-      if (lastID !== currentMedia.id) {
+      if (lastID !== currentMedia._id) {
         (async () => {
-          const mData = getLocalFilename(currentMedia.id);
+          const mData = getLocalFilename(currentMedia._id);
           if (mData) {
             if (Capacitor.getPlatform() === "web") {
               if (videoEle.src) URL.revokeObjectURL(videoEle.src);
@@ -176,7 +176,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
             )?.value;
           }
         })().then(() => {
-          setlastID(currentMedia.id);
+          setlastID(currentMedia._id);
           setAccumulatedTime(0);
           setAddedPlay(false);
 

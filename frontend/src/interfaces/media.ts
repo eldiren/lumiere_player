@@ -32,7 +32,7 @@ export interface PlaylistClient {
 }
 
 export interface Media {
-  id: string;
+  _id: string;
   mediaType: MediaType;
   parents: {
     parent: Media;
@@ -235,7 +235,7 @@ export interface DeleteMediaMutationVars {
 }
 
 export const emptyMedia: Media = {
-  id: "",
+  _id: "",
   mediaType: MediaType.AudioTrack,
   dateModified: new Date(),
   dateAdded: new Date(),

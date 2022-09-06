@@ -13,7 +13,7 @@ export const loginQuery = gql`
       phonenum: $phonenum
       password: $password
     ) {
-      id
+      _id
       username
       email
       gender
@@ -26,7 +26,7 @@ export const loginQuery = gql`
 export const registerMutation = gql`
   mutation register($registerInput: RegisterInput!) {
     register(registerInput: $registerInput) {
-      id
+      _id
       email
       phonenum
       username
@@ -39,7 +39,7 @@ export const registerMutation = gql`
 export const getFollowingQuery = gql`
   query getFollowing {
     getFollowing {
-      id
+      _id
       username
       email
       profileimg
@@ -73,13 +73,13 @@ export const followUserMutation = gql`
 export const getMediaQuery = gql`
   query getMedia($mediaID: ID!) {
     getMedia(mediaID: $mediaID) {
-      id
+      _id
       name
       mediaType
       tags
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -105,13 +105,13 @@ export const getPlaylistMediaQuery = gql`
     $mediaID: ID!
   ) {
     getPlaylistMedia(playlist: $playlist, limit: $limit, mediaID: $mediaID) {
-      id
+      _id
       name
       mediaType
       tags
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -133,7 +133,7 @@ export const getPlaylistMediaQuery = gql`
 export const getPlaylistsQuery = gql`
   query getPlaylists($limit: Int, $offset: Int) {
     getPlaylists(limit: $limit, offset: $offset) {
-      id
+      _id
       name
       mediaType
     }
@@ -143,7 +143,7 @@ export const getPlaylistsQuery = gql`
 export const getCollectionsQuery = gql`
   query getCollections($limit: Int, $offset: Int) {
     getCollections(limit: $limit, offset: $offset) {
-      id
+      _id
       name
       mediaType
       smart
@@ -154,7 +154,7 @@ export const getCollectionsQuery = gql`
 export const addPlayMutation = gql`
   mutation addPlay($mediaID: ID!) {
     addPlay(mediaID: $mediaID) {
-      id
+      _id
       metadata {
         name
         value
@@ -172,7 +172,7 @@ export const createMediaUrlsMutation = gql`
 export const reorderPlaylistMutation = gql`
   mutation reorderPlaylist(
     $playlist: PlaylistInput!
-    $mediaID: String!
+    $mediaID: ID!
     $destinationOrder: String!
     $after: Boolean!
   ) {
@@ -182,10 +182,10 @@ export const reorderPlaylistMutation = gql`
       destinationOrder: $destinationOrder
       after: $after
     ) {
-      id
+      _id
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -197,7 +197,7 @@ export const reorderPlaylistMutation = gql`
 export const changeRatingMutation = gql`
   mutation changeRating($mediaID: ID!, $rating: Int!) {
     changeRating(mediaID: $mediaID, rating: $rating) {
-      id
+      _id
       rating
     }
   }
@@ -206,7 +206,7 @@ export const changeRatingMutation = gql`
 export const getSearchResultsQuery = gql`
   query search($query: String!, $limit: Int!) {
     search(query: $query, limit: $limit) {
-      id
+      _id
       name
       mediaType
       tags
@@ -229,7 +229,7 @@ export const getSearchResultsQuery = gql`
 export const addBookmarkMutation = gql`
   mutation addBookmark($mediaID: ID!, $note: String!, $time: Float!) {
     addBookmark(mediaID: $mediaID, note: $note, time: $time) {
-      id
+      _id
       bookmarks {
         time
         note
@@ -241,7 +241,7 @@ export const addBookmarkMutation = gql`
 export const removeBookmarkMutation = gql`
   mutation removeBookmark($mediaID: ID!, $time: Float!) {
     removeBookmark(mediaID: $mediaID, time: $time) {
-      id
+      _id
       bookmarks {
         time
         note
@@ -253,13 +253,13 @@ export const removeBookmarkMutation = gql`
 export const updateMediaMutation = gql`
   mutation updateMedia($mediaID: [ID]!, $updates: [MediaUpdateInput]!) {
     updateMedia(mediaID: $mediaID, updates: $updates) {
-      id
+      _id
       name
       mediaType
       tags
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -280,13 +280,13 @@ export const updateMediaMutation = gql`
 export const addPlaylistMutation = gql`
   mutation addPlaylist($name: String!, $type: Int!) {
     addPlaylist(name: $name, type: $type) {
-      id
+      _id
       name
       mediaType
       tags
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -311,10 +311,10 @@ export const addToCollectionMutation = gql`
       collectionID: $collectionID
       position: $position
     ) {
-      id
+      _id
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -326,10 +326,10 @@ export const addToCollectionMutation = gql`
 export const deleteCollectionMutation = gql`
   mutation deleteCollection($mediaID: [ID]!, $collectionID: ID!) {
     deleteCollection(mediaID: $mediaID, collectionID: $collectionID) {
-      id
+      _id
       parents {
         parent {
-          id
+          _id
           name
         }
         order
@@ -347,7 +347,7 @@ export const addMediaFromFolderMutation = gql`
 export const deleteMediaMutation = gql`
   mutation deleteMedia($mediaID: [ID]!) {
     deleteMedia(mediaID: $mediaID) {
-      id
+      _id
     }
   }
 `;

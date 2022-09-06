@@ -70,7 +70,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
         operation: NavOperationType.Download,
         url: mediaUri,
         extraInfo: {
-          id: media.id,
+          id: media._id,
         },
       });
     }
@@ -88,12 +88,12 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
           <List>
             <ListItem>
               <Rating
-                name={`mediaRating${media.id}`}
+                name={`mediaRating${media._id}`}
                 precision={0.5}
                 value={(media.rating / 100) * 5}
                 onChange={(_e: any, nval: any) => {
                   changeRating({
-                    mediaID: media.id,
+                    mediaID: media._id,
                     rating: (nval / 5) * 100,
                   });
                 }}
@@ -117,7 +117,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
                 );
                 if (albumData)
                   setPlaylist({
-                    id: media.id,
+                    id: media._id,
                     name: albumData[0].value,
                     mediaType: MediaType.Album,
                     offsetID: "",
@@ -138,13 +138,13 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
               <List component="div" disablePadding>
                 {media.parents.map((p) => (
                   <ListItemButton
-                    key={p.parent.id}
+                    key={p.parent._id}
                     onClick={() => {
                       setPlaylist({
-                        id: p.parent.id,
+                        id: p.parent._id,
                         name: p.parent.name,
                         mediaType: MediaType.Playlist,
-                        offsetID: media.id,
+                        offsetID: media._id,
                         reset: false,
                       });
 
@@ -159,7 +159,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
             </Collapse>
             <ListItemButton
               onClick={() => {
-                deleteMedia({ mediaID: [media.id] });
+                deleteMedia({ mediaID: [media._id] });
                 close();
               }}
             >

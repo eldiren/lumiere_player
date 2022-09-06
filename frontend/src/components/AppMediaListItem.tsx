@@ -71,13 +71,13 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
           switch (media.mediaType) {
             case MediaType.AudioTrack:
             case MediaType.VideoTrack:
-              getMedia(media.id);
+              getMedia(media._id);
               break;
             case MediaType.Playlist:
             case MediaType.Album:
             case MediaType.Collection:
               setPlaylist({
-                id: media.id,
+                id: media._id,
                 name: media.name,
                 mediaType: media.mediaType,
                 offsetID: "",

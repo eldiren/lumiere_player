@@ -75,6 +75,7 @@ frontend/src/config.js
 
 # production
 */build
+*.build
 .serverless
 .webpack
 

@@ -92,21 +92,21 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
     if (data) {
       if (togglePrevMedia) {
         const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e.id === currentMedia.id
+          (e: Media) => e._id === currentMedia._id
         );
         if (mIdx > 0) {
           const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-          if (prevMedia) getMedia(prevMedia.id);
+          if (prevMedia) getMedia(prevMedia._id);
         }
       }
 
       if (toggleNextMedia) {
         const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e.id === currentMedia.id
+          (e: Media) => e._id === currentMedia._id
         );
         if (mIdx < data.getPlaylistMedia.length) {
           const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-          if (nextMedia) getMedia(nextMedia.id);
+          if (nextMedia) getMedia(nextMedia._id);
         }
       }
     }
@@ -137,7 +137,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
         const srcIdx = result.source.index;
         const destIdx = result.destination.index;
         const pIdx = media[destIdx].parents.findIndex(
-          (p) => p.parent.id === playlist.id
+          (p) => p.parent._id === playlist.id
         );
 
         if (pIdx > -1) {
@@ -147,7 +147,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
               name: playlist.name,
               mediaType: playlist.mediaType,
             },
-            mediaID: media[srcIdx].id,
+            mediaID: media[srcIdx]._id,
             destinationOrder: media[destIdx].parents[pIdx].order,
             after: srcIdx < destIdx,
           });
@@ -158,9 +158,9 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
   const handleSelect = (media: Media) => {
     let mSelected = infoMedia.slice();
-    const mIdx = mSelected.findIndex((m) => m.id === media.id);
+    const mIdx = mSelected.findIndex((m) => m._id === media._id);
 
-    if (mIdx > -1) mSelected = mSelected.filter((m) => m.id !== media.id);
+    if (mIdx > -1) mSelected = mSelected.filter((m) => m._id !== media._id);
     else mSelected.push(media);
 
     setInfoMedia(mSelected);
@@ -285,8 +285,8 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
                         elements.push(
                           <Draggable
-                            key={data.getPlaylistMedia[i].id}
-                            draggableId={data.getPlaylistMedia[i].id}
+                            key={data.getPlaylistMedia[i]._id}
+                            draggableId={data.getPlaylistMedia[i]._id}
                             index={i}
                           >
                             {(provided, _snapshot) => (
@@ -297,7 +297,8 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                                 media={data.getPlaylistMedia[i]}
                                 selected={
                                   infoMedia.findIndex(
-                                    (m) => m.id === data.getPlaylistMedia[i].id
+                                    (m) =>
+                                      m._id === data.getPlaylistMedia[i]._id
                                   ) > -1
                                 }
                                 onSelect={() =>
@@ -318,7 +319,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
                             id: playlist.id,
                             name: playlist.name,
                             mediaType: playlist.mediaType,
-                            offsetID: data.getPlaylistMedia.slice(-1)[0].id,
+                            offsetID: data.getPlaylistMedia.slice(-1)[0]._id,
                             reset: false,
                           });
                         }}

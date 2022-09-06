@@ -1,44 +1,55 @@
-const { ApolloServer } = require("apollo-server-lambda");
-const mongoose = require("mongoose");
-const express = require("express");
-const { addMediaPost } = require("./util/media");
-
-const typeDefs = require("./graphql/typedefs");
-const resolvers = require("./graphql/resolvers");
+import mongoose from "mongoose";
+import express from "express";
+import { ApolloServer } from "apollo-server-lambda";
+import { buildSchema } from "type-graphql";
+import { addMediaPost } from "./util/media";
+import { ApolloServerPluginLandingPageGraphQLPlayground } from 'apollo-server-core';
+import { resolvers } from "./graphql/resolvers";
 
 require("dotenv").config();
 
-const server = new ApolloServer({
-  typeDefs,
-  resolvers,
-  context: ({ event }) => ({ req: { headers: event.headers } }),
-});
+export const graphqlHandler = async (event, context, callback) => {
+  const server = new ApolloServer({
+    schema: await buildSchema({
+      resolvers,
+    }),
+    context: ({ event }) => ({ req: { headers: event.headers } }),
+    plugins: [
+      ApolloServerPluginLandingPageGraphQLPlayground(),
+    ],
+  });
 
-mongoose.connect(process.env.MONGODB, { directConnection: true }).then(() => {
-  console.log("Connected to database");
-});
+  mongoose
+    .connect(process.env.MONGODB!, {
+      directConnection: true,
+    })
+    .then(() => console.log("Connected to database"))
+    .catch((err) => console.log(err));
 
-mongoose.connection.on("error", (err) => {
-  console.log(err);
-});
+  mongoose.connection.on("error", (err) => {
+    console.log(err);
+  });
 
-mongoose.connection.on("disconnected", (err) => {
-  console.log(err);
-});
+  mongoose.connection.on("disconnected", (err) => {
+    console.log(err);
+  });
 
-exports.graphqlHandler = server.createHandler({
-  expressGetMiddlewareOptions: {
-    cors: {
-      origin: "*",
-      credentials: true,
+  const handler = server.createHandler({
+    expressGetMiddlewareOptions: {
+      cors: {
+        origin: "*",
+        credentials: true,
+      },
     },
-  },
-  expressAppFromMiddleware(middleware) {
-    const app = express();
+    expressAppFromMiddleware(middleware) {
+      const app = express();
 
-    app.post("/upload", express.json(), addMediaPost);
-    app.use(middleware);
+      app.post("/upload", express.json(), addMediaPost);
+      app.use(middleware);
 
-    return app;
-  },
-});
+      return app;
+    },
+  });
+
+  return handler(event, context, callback);
+};

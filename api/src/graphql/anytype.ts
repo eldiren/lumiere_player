@@ -1,4 +1,5 @@
-const { GraphQLScalarType, Kind } = require("graphql");
+import { GraphQLScalarType, Kind, ValueNode } from "graphql";
+
 const Anything = new GraphQLScalarType({
   name: "Anything",
   description: "Any value.",
@@ -7,7 +8,7 @@ const Anything = new GraphQLScalarType({
   serialize: (value) => value,
 });
 
-function parseLiteral(ast) {
+function parseLiteral(ast: ValueNode) {
   switch (ast.kind) {
     case Kind.BOOLEAN:
     case Kind.STRING:
@@ -29,4 +30,4 @@ function parseLiteral(ast) {
   }
 }
 
-module.exports = Anything;
+export default Anything;

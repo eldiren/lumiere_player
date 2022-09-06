@@ -277,19 +277,19 @@ const Nav: React.FC = () => {
                 data.search.map((res) => {
                   return (
                     <ListItemButton
-                      key={res.id}
+                      key={res._id}
                       divider
                       onClick={() => {
                         switch (res.mediaType) {
                           case MediaType.AudioTrack:
                           case MediaType.VideoTrack:
-                            getMedia(res.id);
+                            getMedia(res._id);
                             break;
                           case MediaType.Playlist:
                           case MediaType.Album:
                           case MediaType.Collection:
                             setPlaylist({
-                              id: res.id,
+                              id: res._id,
                               name: res.name,
                               mediaType: res.mediaType,
                               offsetID: "",

@@ -134,7 +134,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleAddBookmark = (time: number, note: string) => {
     addBookmark({
-      mediaID: currentMedia.id,
+      mediaID: currentMedia._id,
       time,
       note,
     });
@@ -144,7 +144,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleRemoveBookmark = (time: number) => {
     removeBookmark({
-      mediaID: currentMedia.id,
+      mediaID: currentMedia._id,
       time,
     });
   };
@@ -190,7 +190,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 <Typography>
                   {new Date(duration * 1000).toISOString().substr(11, 8)}
                 </Typography>
-                <AppMediaMenuButton mediaID={currentMedia.id} />
+                <AppMediaMenuButton media={currentMedia} />
               </div>
             </TimesContainer>
             <TimeTrack>
