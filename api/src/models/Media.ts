@@ -121,7 +121,9 @@ export class Media {
   public smartQuery: SmartQuery[];
 
   @Field()
-  public local: boolean;
+  local(): boolean {
+    return false;
+  }
 }
 
 export const MediaModel = getModelForClass(Media);

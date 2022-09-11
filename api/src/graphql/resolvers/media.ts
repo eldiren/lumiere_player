@@ -13,7 +13,6 @@ import {
   Int,
   Field,
   InputType,
-  FieldResolver,
   ID,
   Float,
 } from "type-graphql";
@@ -63,14 +62,6 @@ class MediaUpdateInput {
 
   @Field(() => Int)
   edit: number;
-}
-
-@Resolver((_of) => Media)
-export class MediaTypeResolvers {
-  @FieldResolver()
-  local() {
-    return false;
-  }
 }
 
 @Resolver()
