@@ -17,6 +17,8 @@ const PlayerStateContext = React.createContext({
   setCurrentPos: (c: number) => {},
   toggleFullscreen: false,
   setToggleFullscreen: (f: boolean) => {},
+  togglePip: false,
+  setTogglePip: (f: boolean) => {},
   duration: 0,
   setDuration: (d: number) => {},
   togglePlayPostion: false,
@@ -61,6 +63,7 @@ export const AppStateProvider = ({ children }: any) => {
   const [currentTime, setCurrentTime] = React.useState(0);
   const [currentPos, setCurrentPos] = React.useState(0);
   const [toggleFullscreen, setToggleFullscreen] = React.useState(false);
+  const [togglePip, setTogglePip] = React.useState(false);
   const [duration, setDuration] = React.useState(0);
   const [getMediaID, setGetMediaID] = React.useState("");
   const [navNotifications, setNavNotifications] = React.useState<JSX.Element[]>(
@@ -93,7 +96,7 @@ export const AppStateProvider = ({ children }: any) => {
   };
 
   if (typeof window.api !== "undefined") {
-    const { onOpenFile, onPreferences, onRecentFile } = window.api;
+    const { onOpenFile } = window.api;
 
     onOpenFile((data) => {
       setCurrentMedia(data);
@@ -136,6 +139,8 @@ export const AppStateProvider = ({ children }: any) => {
             setCurrentPos,
             toggleFullscreen,
             setToggleFullscreen,
+            togglePip,
+            setTogglePip,
             duration,
             setDuration,
             togglePlayPostion,

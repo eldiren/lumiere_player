@@ -2,7 +2,6 @@ import React from "react";
 import { useMediaState, usePlayerState } from "./AppStateContext";
 import { useMutation } from "urql";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
-import AppMediaMenu from "./AppMediaMenu";
 import AppMediaMenuButton from "./AppMediaMenuButton";
 
 import {
@@ -32,7 +31,9 @@ import {
   SkipPrevious,
   Delete,
   Menu,
+  PictureInPicture,
 } from "@mui/icons-material";
+
 import {
   AddBookmarkMutationData,
   AddBookmarkMutationVars,
@@ -115,6 +116,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     currentPos,
     setCurrentPos,
     setToggleFullscreen,
+    setTogglePip,
     duration,
   } = usePlayerState();
 
@@ -272,6 +274,10 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               <Button
                 startIcon={<Fullscreen />}
                 onClick={() => setToggleFullscreen(true)}
+              />
+              <Button
+                startIcon={<PictureInPicture />}
+                onClick={() => setTogglePip(true)}
               />
             </PlayerCtrls>
           </PlayerCtrlContainer>
