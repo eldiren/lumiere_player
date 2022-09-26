@@ -4,6 +4,8 @@ import AppMediaList from "./components/AppMediaList";
 import AppPlaylist from "./components/AppPlaylist";
 import AppCtrls from "./components/AppCtrls";
 import Nav from "./components/Nav";
+import AppMediaEditDialog from "./components/AppMediaEditDialog";
+import { useMediaState } from "./components/AppStateContext";
 
 import {
   useTheme,
@@ -90,12 +92,19 @@ const RightSection = styled("section")(() => ({
 
 const App: React.FC = () => {
   const [selectedTab, setSelectedTab] = React.useState(0);
+  const { openInfo, setOpenInfo, collections } = useMediaState();
 
   const theme = useTheme();
   const xsDown = useMediaQuery(theme.breakpoints.down("sm"));
 
   return (
     <Paper style={{ height: "100vh", overflow: "hidden" }}>
+      <AppMediaEditDialog
+        collections={collections}
+        //collections={[emptyMedia]}
+        open={openInfo}
+        close={() => setOpenInfo(false)}
+      />
       <AppMain>
         <NavContainer>
           <Nav />

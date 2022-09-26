@@ -1,9 +1,9 @@
 import React from "react";
-import { Help, Menu, Storage as MUIStorage } from "@mui/icons-material";
-import { emptyMedia, Media, MediaType } from "../interfaces/media";
+import { Help, Storage as MUIStorage } from "@mui/icons-material";
+import { Media, MediaType } from "../interfaces/media";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
-import AppMediaMenu from "./AppMediaMenu";
+import AppMediaMenuButton from "./AppMediaMenuButton";
 
 import {
   Avatar,
@@ -16,7 +16,6 @@ import {
   ListItemIcon,
   Checkbox,
 } from "@mui/material";
-import AppMediaMenuButton from "./AppMediaMenuButton";
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",

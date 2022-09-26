@@ -1,12 +1,12 @@
 import React from "react";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
 import { Add, Delete } from "@mui/icons-material";
 import { WithContext as ReactTags } from "react-tag-input";
+import { useMediaState } from "./AppStateContext";
 
 import {
   addToCollectionMutation,
   deleteCollectionMutation,
-  getCollectionsQuery,
   updateMediaMutation,
 } from "../graphql";
 
@@ -15,14 +15,12 @@ import {
   AddToCollectionMutationVars,
   DeleteCollectionMutationData,
   DeleteCollectionMutationVars,
-  GetCollectionsQueryData,
-  GetCollectionsQueryVars,
-  Media,
   MediaUpdateInput,
   MediaUpdateType,
   CollectionPositionType,
   UpdateMediaMutationData,
   UpdateMediaMutationVars,
+  Media,
 } from "../interfaces/media";
 
 import {
@@ -42,7 +40,7 @@ import {
 } from "@mui/material";
 
 interface ContainerProps {
-  media: Media[];
+  collections: Media[];
   open: boolean;
   close: () => void;
 }
@@ -58,14 +56,12 @@ const FlexRowContainer = styled("div")(() => ({
 }));
 
 const AppMediaEditDialog: React.FC<ContainerProps> = ({
-  media,
+  collections,
   open,
   close,
 }) => {
-  const [{ data }] = useQuery<
-    GetCollectionsQueryData,
-    GetCollectionsQueryVars
-  >({ query: getCollectionsQuery });
+  const { editMedia } = useMediaState();
+
   const [, updateMedia] = useMutation<
     UpdateMediaMutationData,
     UpdateMediaMutationVars
@@ -92,7 +88,9 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     if (dataIdx > -1) {
       nData[dataIdx].value = value;
     } else {
-      const mMeta = media[0].metadata.filter((m) => m.name === name).pop();
+      const mMeta = editMedia[0].metadata
+        .filter((m) => m.name === name)
+        .pop();
 
       nData.push({
         name,
@@ -120,7 +118,9 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
         nData = nData.filter((d) => d.name !== name);
       else nData[dataIdx].edit = MediaUpdateType.Delete;
     } else {
-      const mMeta = media[0].metadata.filter((m) => m.name === name).pop();
+      const mMeta = editMedia[0].metadata
+        .filter((m) => m.name === name)
+        .pop();
 
       if (mMeta) {
         nData.push({
@@ -149,10 +149,10 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
         nData[dataIdx].edit = MediaUpdateType.Edit;
     } else {
       let nVal: string[] = [];
-      const mTags = media[0].metadata.filter((m) => m.name === name);
+      const mTags = editMedia[0].metadata.filter((m) => m.name === name);
 
       if (name === "tags") {
-        nVal = media[0].tags.slice();
+        nVal = editMedia[0].tags.slice();
         nVal.splice(value.currPos, 1);
         nVal.splice(value.newPos, 0, value.tag.text);
       } else {
@@ -186,10 +186,10 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
       if (nData[dataIdx].edit !== MediaUpdateType.Add)
         nData[dataIdx].edit = MediaUpdateType.Edit;
     } else {
-      const mTags = media[0].metadata.filter((m) => m.name === name);
+      const mTags = editMedia[0].metadata.filter((m) => m.name === name);
       let nVal: string[] = [];
       if (name === "tags")
-        nVal = media[0].tags.filter((_tag, index) => index !== value);
+        nVal = editMedia[0].tags.filter((_tag, index) => index !== value);
       else
         nVal = mTags[0].value.filter(
           (_tag: string, index: number) => index !== value
@@ -218,9 +218,9 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
       if (nData[dataIdx].edit !== MediaUpdateType.Add)
         nData[dataIdx].edit = MediaUpdateType.Edit;
     } else {
-      const mTags = media[0].metadata.filter((m) => m.name === name);
+      const mTags = editMedia[0].metadata.filter((m) => m.name === name);
       let nVal = [];
-      if (name === "tags") nVal = [...media[0].tags, value.text];
+      if (name === "tags") nVal = [...editMedia[0].tags, value.text];
       else nVal = [...mTags[0].value, value.text];
 
       nData.push({
@@ -247,16 +247,21 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     } else {
       switch (n) {
         case "name":
-          metadata = { name: n, value: media[0].name };
+          metadata = { name: n, value: editMedia[0].name };
           break;
         case "tags":
           metadata = {
             name: n,
-            value: media[0].tags.map((tag) => ({ id: tag, text: tag })),
+            value: editMedia[0].tags.map((tag) => ({
+              id: tag,
+              text: tag,
+            })),
           };
           break;
         default:
-          const mMeta = media[0].metadata.filter((m) => m.name === n).pop();
+          const mMeta = editMedia[0].metadata
+            .filter((m) => m.name === n)
+            .pop();
 
           if (mMeta)
             metadata = {
@@ -288,21 +293,21 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
   const handleCollectionAdd = () => {
     addToCollection({
       collectionID: collectionSelect,
-      mediaID: media.map((m) => m._id),
+      mediaID: editMedia.map((m) => m._id),
       position: collectionPosition,
     });
   };
 
   const handleCollectionDelete = (id: string) => {
     deleteCollection({
-      mediaID: media.map((m) => m._id),
-      collectionID: id
+      mediaID: editMedia.map((m) => m._id),
+      collectionID: id,
     });
   };
 
   const editSubmit = () => {
     updateMedia({
-      mediaID: media.map((m) => m._id),
+      mediaID: editMedia.map((m) => m._id),
       updates: formValues,
     });
   };
@@ -314,16 +319,18 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
 
   return (
     <Dialog open={open} onClose={handleClose}>
-      <DialogTitle>Editing {media[0].name}</DialogTitle>
+      <DialogTitle>Editing {editMedia[0].name}</DialogTitle>
       <DialogContent>
         <Divider />
         <MarginContainer>
           <Typography variant="h5">Collections</Typography>
-          {media[0].parents.length > 0 ? (
-            media[0].parents.map((p) => (
+          {editMedia[0].parents.length > 0 ? (
+            editMedia[0].parents.map((p) => (
               <FlexRowContainer>
                 <Typography>{p.parent.name}</Typography>
-                <IconButton onClick={() => handleCollectionDelete(p.parent._id)}>
+                <IconButton
+                  onClick={() => handleCollectionDelete(p.parent._id)}
+                >
                   <Delete />
                 </IconButton>
               </FlexRowContainer>
@@ -345,11 +352,9 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
                 label="Collection"
                 onChange={(e) => setCollectionSelect(e.target.value)}
               >
-                {data
-                  ? data.getCollections.map((c) => (
-                      <MenuItem value={c._id}>{c.name}</MenuItem>
-                    ))
-                  : null}
+                {collections.map((c) => (
+                  <MenuItem value={c._id}>{c.name}</MenuItem>
+                ))}
               </Select>
             </FormControl>
             <FormControl size="small" style={{ paddingLeft: "10px" }}>
@@ -508,7 +513,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
                   </IconButton>
                 </div>
               ))}
-            {media[0].metadata.map((m, i) => {
+            {editMedia[0].metadata.map((m, i) => {
               const frozenMeta = [
                 "location",
                 "playDate",

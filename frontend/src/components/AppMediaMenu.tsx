@@ -2,14 +2,9 @@ import React from "react";
 import { useMutation } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { ChevronRight } from "@mui/icons-material";
-import AppMediaEditDialog from "./AppMediaEditDialog";
-import { useNavNotificationState } from "./AppStateContext";
+import { useMediaState, useNavNotificationState } from "./AppStateContext";
 import { NavOperationType } from "../interfaces/navnotification";
-
-import {
-  changeRatingMutation,
-  deleteMediaMutation,
-} from "../graphql";
+import { changeRatingMutation, deleteMediaMutation } from "../graphql";
 
 import {
   ChangeRatingMutationData,
@@ -45,8 +40,8 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
   anchorElement,
   close,
 }) => {
+  const { setOpenInfo, setEditMedia } = useMediaState();
   const { addNavNotification } = useNavNotificationState();
-  const [openInfo, setOpenInfo] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [, changeRating] = useMutation<
     ChangeRatingMutationData,
@@ -78,11 +73,6 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
 
   return (
     <>
-      <AppMediaEditDialog
-        open={openInfo}
-        media={media ? [media] : [emptyMedia]}
-        close={() => setOpenInfo(false)}
-      />
       <Popover onClose={close} open={open} anchorEl={anchorElement}>
         {media ? (
           <List>
@@ -102,6 +92,7 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
             <ListItemButton
               onClick={() => {
                 setOpenInfo(true);
+                setEditMedia([media])
                 close();
               }}
             >

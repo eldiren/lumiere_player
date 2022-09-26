@@ -1,10 +1,15 @@
 import React, { useContext } from "react";
 import { emptyMedia, GetMediaQueryData, Media } from "../interfaces/media";
-import { getMediaQuery } from "../graphql";
+import { getCollectionsQuery, getMediaQuery } from "../graphql";
 import { useQuery } from "urql";
 import { v4 as uuid } from "uuid";
 import AppNotification from "./AppNotification";
 import { NavNotification } from "../interfaces/navnotification";
+
+import {
+  GetCollectionsQueryData,
+  GetCollectionsQueryVars,
+} from "../interfaces/media";
 
 const PlayerStateContext = React.createContext({
   playing: false,
@@ -33,6 +38,11 @@ const MediaStateContext = React.createContext({
   toggleNextMedia: false,
   setToggleNextMedia: (t: boolean) => {},
   getMedia: (i: string) => {},
+  openInfo: false,
+  setOpenInfo: (i: boolean) => {},
+  editMedia: [emptyMedia],
+  setEditMedia: (m: Media[]) => {},
+  collections: [emptyMedia],
 });
 
 const NavNotificationStateContext = React.createContext({
@@ -54,7 +64,10 @@ export const useNavNotificationState = () => {
 };
 
 export const AppStateProvider = ({ children }: any) => {
+  const [openInfo, setOpenInfo] = React.useState(false);
+  const [editMedia, setEditMedia] = React.useState([emptyMedia]);
   const [currentMedia, setCurrentMedia] = React.useState(emptyMedia);
+  const [collections, setCollections] = React.useState([emptyMedia]);
   const [togglePrevMedia, setTogglePrevMedia] = React.useState(false);
   const [toggleNextMedia, setToggleNextMedia] = React.useState(false);
   const [togglePlayPostion, setTogglePlayPosition] = React.useState(false);
@@ -76,9 +89,20 @@ export const AppStateProvider = ({ children }: any) => {
     pause: getMediaID === "",
   });
 
+  const [{ data: collectionData }] = useQuery<
+  GetCollectionsQueryData,
+  GetCollectionsQueryVars
+>({
+  query: getCollectionsQuery,
+});
+
   React.useEffect(() => {
     if (data) setCurrentMedia(data.getMedia);
   }, [data]);
+
+  React.useEffect(() => {
+    if (collectionData) setCollections(collectionData.getCollections);
+  }, [collectionData]);
 
   const addNavNotification = (n: NavNotification) => {
     setNavNotifications([
@@ -125,6 +149,11 @@ export const AppStateProvider = ({ children }: any) => {
           toggleNextMedia,
           setToggleNextMedia,
           getMedia: setGetMediaID,
+          openInfo,
+          setOpenInfo,
+          editMedia,
+          setEditMedia,
+          collections,
         }}
       >
         <PlayerStateContext.Provider

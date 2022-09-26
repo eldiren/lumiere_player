@@ -2,10 +2,10 @@ import React from "react";
 import { useQuery, useMutation } from "urql";
 import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
-import AppMediaEditDialog from "./AppMediaEditDialog";
 import { MoreVert, Refresh } from "@mui/icons-material";
 import { Waypoint } from "react-waypoint";
 import AppMediaListItem from "./AppMediaListItem";
+import AppMediaMenuButton from "./AppMediaMenuButton";
 
 import {
   getMediaQuery,
@@ -41,7 +41,6 @@ import {
   Droppable,
   DropResult,
 } from "react-beautiful-dnd";
-import AppMediaMenuButton from "./AppMediaMenuButton";
 
 const ButtonContainer = styled("div")(() => ({
   display: "flex",
@@ -55,7 +54,7 @@ interface ContainerProps {
 
 const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
   const { playlist, setPlaylist } = usePlaylistState();
-  const [openInfo, setOpenInfo] = React.useState(false);
+  const { setOpenInfo, setEditMedia } = useMediaState();
   const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
   const [showSelect, setShowSelect] = React.useState(false);
   const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
@@ -113,12 +112,8 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
   }, [togglePrevMedia, toggleNextMedia]);
 
   const handleOpenInfo = (item: Media[]) => {
-    setInfoMedia(item);
+    setEditMedia(infoMedia);
     setOpenInfo(true);
-  };
-
-  const handleClose = () => {
-    setOpenInfo(false);
   };
 
   const handleOnDragEnd = (result: DropResult) => {
@@ -182,11 +177,6 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
   return (
     <>
-      <AppMediaEditDialog
-        open={openInfo}
-        media={infoMedia.length > 0 ? infoMedia : [emptyMedia]}
-        close={handleClose}
-      />
       <Box style={style} flexDirection="column">
         <List
           subheader={
