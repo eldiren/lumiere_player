@@ -2,16 +2,16 @@ import React from "react";
 import { useMutation } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { ChevronRight } from "@mui/icons-material";
-import { useMediaState, useNavNotificationState } from "./AppStateContext";
+import { useNavNotificationState } from "./AppStateContext";
 import { NavOperationType } from "../interfaces/navnotification";
 import { changeRatingMutation, deleteMediaMutation } from "../graphql";
+import { openInfo, editMedia } from "../utils/state";
 
 import {
   ChangeRatingMutationData,
   ChangeRatingMutationVars,
   DeleteMediaMutationData,
   DeleteMediaMutationVars,
-  emptyMedia,
   Media,
   MediaType,
 } from "../interfaces/media";
@@ -27,6 +27,7 @@ import {
   Typography,
 } from "@mui/material";
 
+
 interface ContainerProps {
   open: boolean;
   media: Media;
@@ -40,7 +41,6 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
   anchorElement,
   close,
 }) => {
-  const { setOpenInfo, setEditMedia } = useMediaState();
   const { addNavNotification } = useNavNotificationState();
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
   const [, changeRating] = useMutation<
@@ -91,8 +91,8 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
             </ListItem>
             <ListItemButton
               onClick={() => {
-                setOpenInfo(true);
-                setEditMedia([media])
+                openInfo.value = true;
+                editMedia.value =[media]
                 close();
               }}
             >

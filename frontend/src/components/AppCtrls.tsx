@@ -1,8 +1,21 @@
 import React from "react";
-import { useMediaState, usePlayerState } from "./AppStateContext";
 import { useMutation } from "urql";
 import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
 import AppMediaMenuButton from "./AppMediaMenuButton";
+
+import {
+  playing,
+  vol,
+  currentTime,
+  togglePlayPosition,
+  currentPos,
+  toggleFullscreen,
+  togglePip,
+  duration,
+  currentMedia,
+  togglePrevMedia,
+  toggleNextMedia,
+} from "../utils/state";
 
 import {
   Slider,
@@ -88,6 +101,54 @@ interface ContainerProps {
   style?: any;
 }
 
+const PlayTimeCounter: React.FC = () => {
+  return (
+    <Typography>{new Date(1000 * currentTime.value).toISOString().substr(11, 8)}</Typography>
+  );
+};
+
+const TimeSlider: React.FC = () => {
+  const MarkComponent: typeof SliderMarkLabel = (props) => {
+    const { children, ...other } = props;
+    let note = "";
+    if (children) note = children?.toString();
+
+    return (
+      <Tooltip key={note} disableFocusListener placement="right" title={note}>
+        <SliderMarkLabel key={note} {...other}>
+          <Bookmark />
+        </SliderMarkLabel>
+      </Tooltip>
+    );
+  };
+
+  return (
+    <Slider
+      min={0}
+      max={1}
+      step={0.01}
+      marks={
+        currentMedia.value.bookmarks.length > 1
+          ? currentMedia.value.bookmarks.map((bookmark) => {
+              return {
+                label: bookmark.note,
+                value: bookmark.time / duration.value,
+              };
+            })
+          : undefined
+      }
+      components={{ MarkLabel: MarkComponent }}
+      value={currentPos.value ? currentPos.value : 0}
+      onChange={(_e, v) => {
+        if (typeof v === "number") {
+          currentPos.value = v;
+          togglePlayPosition.value = true;
+        }
+      }}
+    />
+  );
+};
+
 const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
   const [bookmarkEditOpen, setBookmarkEditOpen] = React.useState(false);
   const [noteValue, setNoteValue] = React.useState("");
@@ -104,23 +165,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     RemoveBookmarkMutationVars
   >(removeBookmarkMutation);
 
-  const { currentMedia, setTogglePrevMedia, setToggleNextMedia } =
-    useMediaState();
-  const {
-    playing,
-    setPlaying,
-    vol,
-    setVol,
-    currentTime,
-    setTogglePlayPosition,
-    currentPos,
-    setCurrentPos,
-    setToggleFullscreen,
-    setTogglePip,
-    duration,
-  } = usePlayerState();
-
-
   const handleBookmarkEditClose = () => {
     setAnchorEl(null);
     setBookmarkEditOpen(false);
@@ -136,7 +180,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleAddBookmark = (time: number, note: string) => {
     addBookmark({
-      mediaID: currentMedia._id,
+      mediaID: currentMedia.value._id,
       time,
       note,
     });
@@ -146,24 +190,11 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
 
   const handleRemoveBookmark = (time: number) => {
     removeBookmark({
-      mediaID: currentMedia._id,
+      mediaID: currentMedia.value._id,
       time,
     });
   };
 
-  const MarkComponent: typeof SliderMarkLabel = (props) => {
-    const { children, ...other } = props;
-    let note = "";
-    if (children) note = children?.toString();
-
-    return (
-      <Tooltip key={note} disableFocusListener placement="right" title={note}>
-        <SliderMarkLabel key={note} {...other}>
-          <Bookmark />
-        </SliderMarkLabel>
-      </Tooltip>
-    );
-  };
 
   return (
     <div onClick={(e) => e.stopPropagation()}>
@@ -175,46 +206,26 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 min={0}
                 max={1}
                 step={0.01}
-                value={vol}
+                value={vol.value}
                 onChange={(_e, v) => {
-                  if (typeof v === "number") setVol(v);
+                  if (typeof v === "number") vol.value = v;
                 }}
               />
             </Vol>
             <TimesContainer>
-              <div>
-                {new Date(1000 * currentTime).toISOString().substr(11, 8)}
-              </div>
+              <PlayTimeCounter />
               <div style={{ display: "flex", flexDirection: "row" }}>
-                <TrackTitle variant="h6">{currentMedia.name}</TrackTitle>
+                <TrackTitle variant="h6">{currentMedia.value.name}</TrackTitle>
               </div>
               <div>
                 <Typography>
-                  {new Date(duration * 1000).toISOString().substr(11, 8)}
+                  {new Date(duration.value * 1000).toISOString().substr(11, 8)}
                 </Typography>
-                <AppMediaMenuButton media={currentMedia} />
+                <AppMediaMenuButton media={currentMedia.value} />
               </div>
             </TimesContainer>
             <TimeTrack>
-              <Slider
-                min={0}
-                max={1}
-                step={0.01}
-                marks={currentMedia.bookmarks.map((bookmark) => {
-                  return {
-                    label: bookmark.note,
-                    value: bookmark.time / duration,
-                  };
-                })}
-                components={{ MarkLabel: MarkComponent }}
-                value={currentPos ? currentPos : 0}
-                onChange={(_e, v) => {
-                  if (typeof v === "number") {
-                    setCurrentPos(v);
-                    setTogglePlayPosition(true);
-                  }
-                }}
-              />
+              <TimeSlider />
             </TimeTrack>
             <PlayerCtrls>
               <Button
@@ -234,12 +245,14 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                     }}
                   />
                   <Button
-                    onClick={() => handleAddBookmark(currentTime, noteValue)}
+                    onClick={() =>
+                      handleAddBookmark(currentTime.value, noteValue)
+                    }
                   >
                     Add
                   </Button>
                   <List>
-                    {currentMedia.bookmarks.map((bookmark) => (
+                    {currentMedia.value.bookmarks.map((bookmark) => (
                       <ListItemButton key={bookmark.time}>
                         <ListItemText
                           primary={bookmark.time}
@@ -259,25 +272,25 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
               </Popover>
               <Button
                 startIcon={<SkipPrevious />}
-                onClick={() => setTogglePrevMedia(true)}
+                onClick={() => (togglePrevMedia.value = true)}
               />
               <Button
-                startIcon={playing ? <Pause /> : <PlayCircleFilled />}
+                startIcon={playing.value ? <Pause /> : <PlayCircleFilled />}
                 onClick={() => {
-                  setPlaying(!playing);
+                  playing.value = !playing.value;
                 }}
               />
               <Button
                 startIcon={<SkipNext />}
-                onClick={() => setToggleNextMedia(true)}
+                onClick={() => (toggleNextMedia.value = true)}
               />
               <Button
                 startIcon={<Fullscreen />}
-                onClick={() => setToggleFullscreen(true)}
+                onClick={() => (toggleFullscreen.value = true)}
               />
               <Button
                 startIcon={<PictureInPicture />}
-                onClick={() => setTogglePip(true)}
+                onClick={() => (togglePip.value = true)}
               />
             </PlayerCtrls>
           </PlayerCtrlContainer>

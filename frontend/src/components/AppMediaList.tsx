@@ -1,6 +1,5 @@
 import React from "react";
-import { useQuery, useMutation } from "urql";
-import { useMediaState } from "./AppStateContext";
+import { useQuery, useMutation, useClient } from "urql";
 import { usePlaylistState } from "./AppPlaylistContext";
 import { MoreVert, Refresh } from "@mui/icons-material";
 import { Waypoint } from "react-waypoint";
@@ -42,6 +41,15 @@ import {
   DropResult,
 } from "react-beautiful-dnd";
 
+import {
+  currentMedia,
+  editMedia,
+  getMedia,
+  openInfo,
+  toggleNextMedia,
+  togglePrevMedia,
+} from "../utils/state";
+
 const ButtonContainer = styled("div")(() => ({
   display: "flex",
   alignItems: "center",
@@ -53,12 +61,10 @@ interface ContainerProps {
 }
 
 const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
+  const client = useClient();
   const { playlist, setPlaylist } = usePlaylistState();
-  const { setOpenInfo, setEditMedia } = useMediaState();
   const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
   const [showSelect, setShowSelect] = React.useState(false);
-  const { getMedia, currentMedia, togglePrevMedia, toggleNextMedia } =
-    useMediaState();
 
   const [{ data: playlistMedia }] = useQuery<GetMediaQueryData>({
     query: getMediaQuery,
@@ -89,31 +95,33 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
 
   React.useEffect(() => {
     if (data) {
-      if (togglePrevMedia) {
+      if (togglePrevMedia.value) {
         const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e._id === currentMedia._id
+          (e: Media) => e._id === currentMedia.value._id
         );
         if (mIdx > 0) {
           const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-          if (prevMedia) getMedia(prevMedia._id);
+          if (prevMedia) getMedia(client, prevMedia._id);
         }
+        togglePrevMedia.value = false;
       }
 
-      if (toggleNextMedia) {
+      if (toggleNextMedia.value) {
         const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e._id === currentMedia._id
+          (e: Media) => e._id === currentMedia.value._id
         );
         if (mIdx < data.getPlaylistMedia.length) {
           const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-          if (nextMedia) getMedia(nextMedia._id);
+          if (nextMedia) getMedia(client, nextMedia._id);
         }
+        toggleNextMedia.value = false;
       }
     }
-  }, [togglePrevMedia, toggleNextMedia]);
+  }, [togglePrevMedia.value, toggleNextMedia.value]);
 
   const handleOpenInfo = (item: Media[]) => {
-    setEditMedia(infoMedia);
-    setOpenInfo(true);
+    editMedia.value = infoMedia;
+    openInfo.value = true;
   };
 
   const handleOnDragEnd = (result: DropResult) => {

@@ -3,11 +3,23 @@ import { styled } from "@mui/material";
 import { useMutation } from "urql";
 import { addPlayMutation } from "../graphql";
 import useFullScreen from "../utils/useFullScreen";
-import { useMediaState, usePlayerState } from "./AppStateContext";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { useDatabaseState } from "./DatabaseStateContext";
 import AppCtrls from "./AppCtrls";
+
+import {
+  playing,
+  vol,
+  currentPos,
+  currentTime,
+  toggleFullscreen,
+  togglePip,
+  togglePlayPosition,
+  duration,
+  currentMedia,
+  toggleNextMedia,
+} from "../utils/state";
 
 import {
   AddPlayMutationData,
@@ -74,24 +86,7 @@ interface ContainerProps {
 }
 
 const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
-  const {
-    playing,
-    setPlaying,
-    vol,
-    currentPos,
-    setCurrentPos,
-    setCurrentTime,
-    toggleFullscreen,
-    togglePip,
-    togglePlayPostion,
-    setTogglePlayPosition,
-    setToggleFullscreen,
-    setTogglePip,
-    duration,
-    setDuration,
-  } = usePlayerState();
   const [lastID, setlastID] = React.useState("");
-  const { currentMedia, setToggleNextMedia } = useMediaState();
   const { getLocalFilename } = useDatabaseState();
 
   let videoPlayer = React.useRef<HTMLVideoElement>(null);
@@ -140,8 +135,8 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
 
-    if (videoEle) videoEle.volume = vol;
-  }, [vol]);
+    if (videoEle) videoEle.volume = vol.value;
+  }, [vol.value]);
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
@@ -150,7 +145,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         if (accumulatedTime > 60 || accumulatedTime > videoEle.duration * 0.4) {
           setAddedPlay(true);
           setAccumulatedTime(0);
-          addPlay({ mediaID: currentMedia._id });
+          addPlay({ mediaID: currentMedia.value._id });
         }
       }
   }, [accumulatedTime]);
@@ -160,9 +155,9 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
     let mediaUri = "";
 
     if (videoEle) {
-      if (lastID !== currentMedia._id) {
+      if (lastID !== currentMedia.value._id) {
         (async () => {
-          const mData = getLocalFilename(currentMedia._id);
+          const mData = getLocalFilename(currentMedia.value._id);
           if (mData) {
             if (Capacitor.getPlatform() === "web") {
               if (videoEle.src) URL.revokeObjectURL(videoEle.src);
@@ -186,42 +181,43 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
               }
             }
           } else {
-            mediaUri = currentMedia.metadata.find(
+            mediaUri = currentMedia.value.metadata.find(
               (e: any) => e.name === "location"
             )?.value;
           }
         })().then(() => {
-          setlastID(currentMedia._id);
+          setlastID(currentMedia.value._id);
           setAccumulatedTime(0);
           setAddedPlay(false);
 
           videoEle.src = mediaUri;
           videoEle.load();
-          if (playing) videoEle.play();
+          if (playing.value) videoEle.play();
         });
       }
     }
-  }, [currentMedia]);
+  }, [currentMedia.value]);
 
   React.useEffect(() => {
     const videoEle = videoPlayer.current;
 
     if (videoEle) {
       if (videoEle.src) {
-        if (!playing) videoEle.pause();
+        if (!playing.value) videoEle.pause();
         else {
-          if (currentPos) videoEle.currentTime = currentPos * duration;
+          if (currentPos.value)
+            videoEle.currentTime = currentPos.value * duration.value;
 
           videoEle.play();
         }
-      } else setPlaying(false);
+      } else playing.value = false;
     }
-  }, [playing]);
+  }, [playing.value]);
 
   const handleEnd = () => {
-    setCurrentPos(0);
-    setCurrentTime(0);
-    setToggleNextMedia(true);
+    currentPos.value = 0;
+    currentTime.value = 0;
+    toggleNextMedia.value = true;
   };
 
   const handleCtrls = () => {
@@ -235,18 +231,18 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   };
 
   React.useEffect(() => {
-    if (togglePlayPostion) {
+    if (togglePlayPosition.value) {
       const videoEle = videoPlayer.current;
 
       if (videoEle) {
-        videoEle.currentTime = currentPos * duration;
+        videoEle.currentTime = currentPos.value * duration.value;
       }
-      setTogglePlayPosition(false);
+      togglePlayPosition.value = false;
     }
-  }, [togglePlayPostion]);
+  }, [togglePlayPosition.value]);
 
   React.useEffect(() => {
-    if (toggleFullscreen) {
+    if (toggleFullscreen.value) {
       const videoRootEle = videoRoot.current;
 
       if (videoRootEle) {
@@ -254,16 +250,16 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
           ? document.exitFullscreen()
           : videoRootEle.requestFullscreen();
       }
-      setToggleFullscreen(false);
+      toggleFullscreen.value = false;
     }
-  }, [toggleFullscreen]);
+  }, [toggleFullscreen.value]);
 
   React.useEffect(() => {
     setCtrlsActive(false);
   }, [isFullscreen]);
 
   React.useEffect(() => {
-    if (togglePip) {
+    if (togglePip.value) {
       (async () => {
         try {
           const videoEle = videoPlayer.current;
@@ -282,31 +278,31 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
         }
       })();
 
-      setTogglePip(false);
+      togglePip.value = false;
     }
-  }, [togglePip]);
+  }, [togglePip.value]);
 
   return (
     <div ref={videoRoot}>
       <VideoContainer
         style={style}
         isFullscreen={isFullscreen}
-        media={currentMedia}
+        media={currentMedia.value}
         onMouseMove={handleCtrls}
       >
         <VideoElement
           playsInline
           ref={videoPlayer}
           onLoadedData={(e) => {
-            setDuration(e.currentTarget.duration);
+            duration.value = e.currentTarget.duration;
           }}
           onTimeUpdate={(e) => {
-            setCurrentTime(e.currentTarget.currentTime);
-            setCurrentPos(e.currentTarget.currentTime / duration);
+            currentTime.value = e.currentTarget.currentTime;
+            currentPos.value = e.currentTarget.currentTime / duration.value;
             setAccumulatedTime(accumulatedTime + 0.2);
           }}
           onEnded={handleEnd}
-          onClick={() => setPlaying(!playing)}
+          onClick={() => (playing.value = !playing.value)}
         />
         <CtrlsContainer displayCtrls={ctrlsActive}>
           <AppCtrls />

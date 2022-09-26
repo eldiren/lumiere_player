@@ -1,9 +1,10 @@
 import React from "react";
 import { Help, Storage as MUIStorage } from "@mui/icons-material";
 import { Media, MediaType } from "../interfaces/media";
-import { useMediaState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import AppMediaMenuButton from "./AppMediaMenuButton";
+import { useClient } from "urql";
+import { getMedia } from "../utils/state";
 
 import {
   Avatar,
@@ -16,6 +17,7 @@ import {
   ListItemIcon,
   Checkbox,
 } from "@mui/material";
+
 
 const TrackTitle = styled(Typography)(() => ({
   width: "30vw",
@@ -39,7 +41,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
   showSelect = false,
   ...props
 }) => {
-  const { getMedia } = useMediaState();
+  const client = useClient();
   const { setPlaylist } = usePlaylistState();
 
   return (
@@ -70,7 +72,7 @@ const AppMediaListItem: React.FC<ContainerProps> = ({
           switch (media.mediaType) {
             case MediaType.AudioTrack:
             case MediaType.VideoTrack:
-              getMedia(media._id);
+              getMedia(client, media._id);
               break;
             case MediaType.Playlist:
             case MediaType.Album:

@@ -1,8 +1,9 @@
 import React from "react";
-import { useQuery, useMutation } from "urql";
-import { useMediaState, useNavNotificationState } from "./AppStateContext";
+import { useQuery, useMutation, useClient } from "urql";
+import { useNavNotificationState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import debounce from "../utils/debounce";
+import { getCollections, getMedia } from "../utils/state";
 
 import {
   addMediaFromFolderMutation,
@@ -77,7 +78,7 @@ const NotificationContainer = styled("div")(() => ({
 }));
 
 const Nav: React.FC = () => {
-  const { getMedia } = useMediaState();
+  const client = useClient();
   const { setPlaylist } = usePlaylistState();
   const { navNotifications } = useNavNotificationState();
   const [currentNotification, setCurrentNotification] = React.useState(0);
@@ -98,6 +99,7 @@ const Nav: React.FC = () => {
     AddPlaylistMutationData,
     AddPlaylistMutationVars
   >(addPlaylistMutation);
+
   const [, addMediaFromFolder] = useMutation<
     AddMediaFromFolderMutationData,
     AddMediaFromFolderMutationVars
@@ -133,6 +135,10 @@ const Nav: React.FC = () => {
     addPlaylist({
       name: playlistName,
       type: playlistType,
+    }).then((res) => {
+      if (res.data) {
+        getCollections(client);
+      }
     });
   };
 
@@ -283,7 +289,7 @@ const Nav: React.FC = () => {
                         switch (res.mediaType) {
                           case MediaType.AudioTrack:
                           case MediaType.VideoTrack:
-                            getMedia(res._id);
+                            getMedia(client, res._id);
                             break;
                           case MediaType.Playlist:
                           case MediaType.Album:
