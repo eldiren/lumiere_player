@@ -4,6 +4,8 @@ import { useNavNotificationState } from "./AppStateContext";
 import { usePlaylistState } from "./AppPlaylistContext";
 import debounce from "../utils/debounce";
 import { getCollections, getMedia } from "../utils/state";
+import DefaultProfile from "../assets/img/default.png";
+import { useUserState } from "./UserStateContext";
 
 import {
   addMediaFromFolderMutation,
@@ -80,6 +82,7 @@ const NotificationContainer = styled("div")(() => ({
 const Nav: React.FC = () => {
   const client = useClient();
   const { setPlaylist } = usePlaylistState();
+  const { currentUser } = useUserState();
   const { navNotifications } = useNavNotificationState();
   const [currentNotification, setCurrentNotification] = React.useState(0);
   const [searchAnchorEl, setSearchAnchorEl] =
@@ -99,7 +102,6 @@ const Nav: React.FC = () => {
     AddPlaylistMutationData,
     AddPlaylistMutationVars
   >(addPlaylistMutation);
-
   const [, addMediaFromFolder] = useMutation<
     AddMediaFromFolderMutationData,
     AddMediaFromFolderMutationVars
@@ -149,10 +151,19 @@ const Nav: React.FC = () => {
     });
   };
 
+
   return (
     <MainContainer>
       <LogoContainer>
-        <Typography>Lumiere Player</Typography>
+        <div style={{ display: "flex", gap: "5px", flexDirection: "row" }}>
+          <img
+            style={{ width: "30px", height: "30px" }}
+            src={
+              currentUser.profileimg ? currentUser.profileimg : DefaultProfile
+            }
+          />
+          <Typography>{currentUser.username}</Typography>
+        </div>
         <Tooltip title="Add Playlist or Collection">
           <IconButton
             onClick={(e) => {

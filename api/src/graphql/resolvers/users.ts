@@ -1,140 +1,64 @@
+import mongoose from "mongoose";
 import bcrpyt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { User, UserModel } from "../../models/User";
 import { UserInputError } from "apollo-server-lambda";
 import checkAuth from "../../util/check-auth";
-import { Query, Mutation, Arg, Field, Ctx, InputType } from "type-graphql";
-import { Context } from "src/interfaces/context";
+import { Context } from "../../interfaces/context";
+import signature from "cookie-signature";
+import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
+import { Query, Mutation, Arg, Field, Ctx, InputType, ID } from "type-graphql";
 
 require("dotenv").config();
 
-function generateTokens(user: User) {
-  return [
-    jwt.sign(
-      {
-        id: user._id,
-        email: user.email,
-        username: user.username,
-        firstName: user.firstName,
-        lastName: user.lastName,
-      },
-      process.env.SECRET_KEY!,
-      { expiresIn: "5s" }
-    ),
-    jwt.sign(
-      {
-        id: user._id,
-        //session: session.id,
-      },
-      process.env.SECRET_KEY!,
-      { expiresIn: "1y" }
-    ),
-  ];
-}
+const genQid = (ctx: Context) => {
+  const signed =
+    "s:" + signature.sign(ctx.req.session.id, process.env.SECRET_KEY!);
+  const token = "qid=" + encodeURIComponent(signed);
+
+  return token;
+};
 
 @InputType()
 class RegisterInput {
   @Field()
+  @Length(4, 20)
+  @IsAlphanumeric()
   username: string;
 
   @Field()
+  @IsEmail()
+  @Length(6, 140)
   email: string;
 
   @Field()
+  @Length(6, 32)
   password: string;
 
   @Field()
+  @Length(6, 32)
   confirmPassword: string;
+}
 
+@InputType()
+class AuthInput {
   @Field()
-  firstName: string;
+  @Length(6, 32)
+  password: string;
 
-  @Field()
-  lastName: string;
+  @Field({ nullable: true })
+  @Length(4, 20)
+  @IsAlphanumeric()
+  @IsOptional()
+  username?: string;
 
-  @Field()
-  phonenum: string;
-
-  @Field()
-  dateOfBirth: string;
-
-  @Field()
-  gender: string;
+  @Field({ nullable: true })
+  @IsEmail()
+  @Length(6, 140)
+  @IsOptional()
+  email?: string;
 }
 
 export class UserResolvers {
-  @Query(() => User)
-  async auth(
-    @Arg("password") password: string,
-    @Arg("username", { nullable: true }) username?: string,
-    @Arg("email", { nullable: true }) email?: string,
-    @Arg("phonenum", { nullable: true }) phonenum?: string
-  ) {
-    const errors = { username: "", email: "", password: "" };
-
-    if (!username && !email && !phonenum)
-      errors.username = "Username, Email, or Phone number must be provided.";
-
-    if (username) {
-      username = username.toLowerCase();
-
-      if (!username.match("^[a-zA-Z0-9_]+$"))
-        errors.username = "Username is invalid";
-
-      if (username.length < 4 || username.length > 20)
-        errors.username = "Username must be between 4 and 20 characters";
-    } else username = "";
-
-    if (email) {
-      email = email.toLowerCase();
-
-      if (!email.match("^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+.[a-zA-Z0-9-.]+$"))
-        errors.email = "Invalid email address.";
-
-      if (email.length < 6 || email.length > 140)
-        errors.email = "Email must be between 6 and 32 characters long.";
-    } else email = "";
-
-    if (!phonenum) phonenum = "";
-
-    if (password.length < 6 || password.length > 32)
-      errors.password = "Password must be between 6 and 32 characters";
-
-    if (!(Object.keys(errors).length < 1))
-      throw new UserInputError("Errors", { errors });
-
-    const user = await UserModel.findOne({
-      $or: [{ username }, { email }, { phonenum }],
-    });
-
-    if (!user) {
-      throw new UserInputError("User not registered.", {
-        errors: {
-          username: "User not registered.",
-        },
-      });
-    }
-
-    const match = await bcrpyt.compare(password, user.password);
-
-    if (!match) {
-      throw new UserInputError("Wrong password", {
-        errors: {
-          password: "Wrong password.",
-        },
-      });
-    }
-
-    const tokens = generateTokens(user);
-
-    return {
-      ...user,
-      _id: user._id,
-      accessToken: tokens[0],
-      refreshToken: tokens[1],
-    };
-  }
-
   @Query(() => [User])
   async getFollowing(@Ctx() context: Context) {
     const user = checkAuth(context);
@@ -177,70 +101,83 @@ export class UserResolvers {
   }
 
   @Query(() => User)
-  async getUserInfo(@Arg("username") username: string) {
-    const user = await UserModel.findOne({ username: username });
-    if (user) {
-      return {
-        ...user,
-        id: user._id,
-      };
-    }
+  async getUserInfo(
+    @Ctx() context: Context,
+    @Arg("id", () => ID, { nullable: true })
+    id?: string | mongoose.Types.ObjectId,
+    @Arg("username", { nullable: true }) username?: string
+  ): Promise<User> {
+    let lookup: any[] = [];
+    const userID = context.req.session.userID;
+
+    if (id) lookup.push({ _id: new mongoose.Types.ObjectId(id) });
+    if (username) lookup.push({ username: username });
+    if (lookup.length < 1 && userID)
+      lookup.push({ _id: new mongoose.Types.ObjectId(userID) });
+    else throw new UserInputError("User not found");
+
+    const user = await UserModel.findOne({ $or: lookup });
+    if (user) return { ...(user as any)._doc, token: genQid(context) };
 
     throw new UserInputError("User not found");
   }
 
   @Mutation(() => User)
+  async auth(
+    @Arg("authInput") { password, username, email }: AuthInput,
+    @Ctx() context: Context
+  ): Promise<User> {
+    if (!username && !email)
+      throw new UserInputError("Username, or Email must be provided.");
+
+    if (username) username = username.toLowerCase();
+    else username = "";
+
+    if (email) email = email.toLowerCase();
+    else email = "";
+
+    const user = await UserModel.findOne({
+      $or: [{ username }, { email }],
+    });
+
+    if (!user) {
+      throw new UserInputError("User not registered.", {
+        errors: {
+          username: "User not registered.",
+        },
+      });
+    }
+
+    const match = await bcrpyt.compare(password, user.password);
+
+    if (!match) {
+      throw new UserInputError("Wrong password", {
+        errors: {
+          password: "Wrong password.",
+        },
+      });
+    }
+
+    context.req.session.userID = user._id.toString();
+
+    return {
+      ...(user as any)._doc,
+      token: genQid(context),
+    };
+  }
+
+  @Mutation(() => User)
   async register(
     @Arg("registerInput")
-    {
-      username,
-      email,
-      password,
-      confirmPassword,
-      firstName,
-      lastName,
-      phonenum,
-      dateOfBirth,
-      gender,
-    }: RegisterInput
-  ) {
-    // Validate the data
-    const errors = {
-      username: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-      firstName: "",
-      lastName: "",
-      phonenum: "",
-      dateOfBirth: "",
-      gender: "",
-    };
-    if (!username.toLowerCase().match("^[a-zA-Z0-9_]+$"))
-      errors.username =
-        "Invalid username, must contain only letters and numbers";
-    if (
-      !email
-        .toLowerCase()
-        .match("^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+.[a-zA-Z0-9-.]+$")
-    )
-      errors.email = "Invalid email address.";
-    if (username.length < 4 || username.length > 20)
-      errors.username = "Username must be between 3 and 20 characters long.";
-    if (password.length < 6 || password.length > 32)
-      errors.password = "Password must be between 6 and 32 characters long.";
-    if (email.length < 6 || email.length > 140)
-      errors.email = "Email must be between 6 and 32 characters long.";
-    if (password !== confirmPassword)
-      errors.confirmPassword = "Passwords must match.";
-    if (!firstName) errors.firstName = "First Name is required.";
-    if (!lastName) errors.lastName = "Last Name is required.";
-    if (!phonenum) errors.phonenum = "Phone number is required.";
-    if (!dateOfBirth) errors.dateOfBirth = "Date of birth is required.";
-    if (!gender) errors.gender = "Gender is required.";
+    { username, email, password, confirmPassword }: RegisterInput,
+    @Ctx() context: Context
+  ): Promise<User> {
+    const errors: { [key: string]: string }[] = [];
 
-    if (!(Object.keys(errors).length < 1))
-      throw new UserInputError("Errors", { errors });
+    if (password !== confirmPassword)
+      errors.push({ confirmPassword: "Passwords must match." });
+
+    if (!(errors.length < 1)) throw new UserInputError("Errors", { errors });
 
     const user = await UserModel.findOne({ email });
 
@@ -253,34 +190,26 @@ export class UserResolvers {
       });
     }
 
-    const hashed_password = await bcrpyt.hash(password, 12);
+    const hashedPassword = await bcrpyt.hash(password, 12);
 
     // insert user into database
     const newUserID = await UserModel.collection.insertOne({
-      isVerified: false,
-      official: false,
-      firstName,
-      lastName,
+      role: [],
       email: email.toLowerCase(),
-      phonenum,
       username: username.toLowerCase(),
-      password: hashed_password,
-      profileimg: "assets/img/default.png",
-      dateOfBirth,
-      gender,
+      password: hashedPassword,
+      profileimg: "",
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     const newUser = await UserModel.findById(newUserID.insertedId);
     if (newUser) {
-      const tokens = generateTokens(newUser);
+      context.req.session.userID = newUser._id.toString();
 
       return {
-        ...newUser,
-        id: newUser._id,
-        accessToken: tokens[0],
-        refreshToken: tokens[1],
+        ...(newUser as any)._doc,
+        token: genQid(context),
       };
     }
 

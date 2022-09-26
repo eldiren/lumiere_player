@@ -1,28 +1,37 @@
 import React, { useContext } from "react";
-import { emptyUser } from "../interfaces/user";
 import { offlineExchange } from "@urql/exchange-graphcache";
 import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
 import { Playlist } from "../interfaces/media";
 import { useDatabaseState } from "./DatabaseStateContext";
+import { getUserInfoQuery } from "../graphql";
+import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
+import { Capacitor } from "@capacitor/core";
+
+import {
+  emptyUser,
+  GetUserInfoData,
+  GetUserInfoVars,
+  User,
+} from "../interfaces/user";
 
 import {
   createClient,
   dedupExchange,
+  errorExchange,
   fetchExchange,
   gql,
   Provider,
   stringifyVariables,
 } from "urql";
 
-
 const UserStateContext = React.createContext<{
-  currentUser: any;
-  loggedIn: boolean;
-  setCurrentUser: (v: any) => void;
+  currentUser: User;
+  fetchingUser: boolean;
+  setCurrentUser: (u: User) => void;
 }>({
-  currentUser: "",
-  loggedIn: false,
-  setCurrentUser: (v: any) => {},
+  currentUser: emptyUser,
+  fetchingUser: true,
+  setCurrentUser: (u: User) => {},
 });
 
 export const useUserState = () => {
@@ -30,20 +39,10 @@ export const useUserState = () => {
 };
 
 export const UserStateProvider: React.FC = ({ children }) => {
-  const [loggedIn, setLoggedIn] = React.useState(false);
   const { isLocal } = useDatabaseState();
 
-
-  const [currentUser, setCurrentUser] = React.useState(() => {
-    const user = JSON.parse(localStorage.getItem("user") as any);
-    if (user) {
-      setLoggedIn(true);
-
-      return user;
-    }
-    setLoggedIn(false);
-    return emptyUser;
-  });
+  const [currentUser, setCurrentUser] = React.useState<User>(emptyUser);
+  const [fetchingUser, setFetchingUser] = React.useState(true);
 
   const cache = offlineExchange({
     keys: {
@@ -172,24 +171,69 @@ export const UserStateProvider: React.FC = ({ children }) => {
 
   const client = createClient({
     url: import.meta.env.VITE_APP_API_URL,
-    exchanges: [dedupExchange, cache, fetchExchange],
+    exchanges: [
+      dedupExchange,
+      cache,
+      errorExchange({
+        onError(err) {
+          console.log(err);
+          setFetchingUser(false);
+          if (err.graphQLErrors[0].extensions.code === "UNAUTHENTICATED")
+            setCurrentUser(emptyUser);
+        },
+      }),
+      fetchExchange,
+    ],
     requestPolicy: "cache-and-network",
+    fetchOptions: {
+      credentials: "include",
+      headers: {
+        authorization: currentUser.token,
+      },
+    },
   });
 
   React.useEffect(() => {
-    if (currentUser.token) {
-      localStorage.setItem("user", JSON.stringify(currentUser));
-      setLoggedIn(true);
-    } else {
-      localStorage.removeItem("user");
-      setLoggedIn(false);
-    }
-  }, [currentUser]);
+    (async () => {
+      let token = "";
+
+      if (["ios", "android"].includes(Capacitor.getPlatform())) {
+        try {
+          const res = await SecureStoragePlugin.get({ key: "sessionID" });
+          token = res.value;
+        } catch (err) {
+          console.log(err);
+        }
+      }
+
+      try {
+        const res = await client
+          .query<GetUserInfoData, GetUserInfoVars>(
+            getUserInfoQuery,
+            undefined,
+            token
+              ? {
+                  fetchOptions: { headers: { authorization: token } },
+                }
+              : undefined
+          )
+          .toPromise();
+
+        if (res.data) {
+          setCurrentUser(res.data.getUserInfo);
+        }
+
+        setFetchingUser(false);
+      } catch (err) {
+        console.log(err);
+      }
+    })();
+  }, []);
 
   return (
     <Provider value={client}>
       <UserStateContext.Provider
-        value={{ currentUser, loggedIn, setCurrentUser }}
+        value={{ currentUser, fetchingUser, setCurrentUser }}
       >
         {children}
       </UserStateContext.Provider>

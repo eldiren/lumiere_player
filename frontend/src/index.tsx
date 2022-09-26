@@ -7,6 +7,7 @@ import { grey, orange } from "@mui/material/colors";
 import { AppStateProvider } from "./components/AppStateContext";
 import { AppPlaylistProvider } from "./components/AppPlaylistContext";
 import { UserStateProvider } from "./components/UserStateContext";
+import { BrowserRouter } from "react-router-dom";
 import { DatabaseStateProvider } from "./components/DatabaseStateContext";
 
 const theme = createTheme({
@@ -28,13 +29,15 @@ ReactDOM.render(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
       <DatabaseStateProvider>
-        <UserStateProvider>
-          <AppPlaylistProvider>
-            <AppStateProvider>
-              <App />
-            </AppStateProvider>
-          </AppPlaylistProvider>
-        </UserStateProvider>
+        <BrowserRouter>
+            <UserStateProvider>
+              <AppPlaylistProvider>
+                <AppStateProvider>
+                  <App />
+                </AppStateProvider>
+              </AppPlaylistProvider>
+            </UserStateProvider>
+        </BrowserRouter>
       </DatabaseStateProvider>
     </ThemeProvider>
   </React.StrictMode>,

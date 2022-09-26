@@ -1,11 +1,17 @@
 import mongoose from "mongoose";
-import express from "express";
+import express, { Request, Response } from "express";
 import { ApolloServer } from "apollo-server-lambda";
 import { ApolloServer as ApolloServerExpress } from "apollo-server-express";
 import { buildSchema } from "type-graphql";
 import { addMediaPost } from "./util/media";
-import { ApolloServerPluginLandingPageGraphQLPlayground } from "apollo-server-core";
 import { resolvers } from "./graphql/resolvers";
+import Session from "express-session";
+import MongoStore from "connect-mongo";
+
+import {
+  ApolloServerPluginLandingPageGraphQLPlayground,
+  AuthenticationError,
+} from "apollo-server-core";
 
 require("dotenv").config();
 
@@ -14,6 +20,14 @@ const devEnv = ["local", "dev"].includes(process.env.NODE_ENV!);
 export const graphqlHandler = async (event, context, callback) => {
   const schema = buildSchema({
     resolvers,
+    authChecker: ({ context: { req } }, roles) => {
+      if (req.session.userID) {
+        roles;
+        return true;
+      }
+
+      throw new AuthenticationError("Not authenticated.");
+    },
   });
 
   try {
@@ -34,9 +48,39 @@ export const graphqlHandler = async (event, context, callback) => {
     console.log(err);
   });
 
+  const session = Session({
+    secret: process.env.SECRET_KEY!,
+    store: MongoStore.create({
+      client: mongoose.connection.getClient(),
+      collectionName: "usersessions",
+    }),
+    name: "qid",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: !devEnv,
+      sameSite: devEnv ? false : "none",
+      maxAge: 1000 * 60 * 60 * 24 * 365, // 1 year
+    },
+  });
+
+  const insertSession = (req: Request, _res: Response, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (authHeader) {
+      const sessionCookie = authHeader;
+      req.headers.cookie = sessionCookie;
+    }
+
+    next();
+  };
+
   const app = express();
 
   app.use(express.json());
+  app.use(insertSession);
+  app.use(session);
 
   app.post("/upload", addMediaPost);
 
@@ -52,7 +96,7 @@ export const graphqlHandler = async (event, context, callback) => {
     apolloServer.applyMiddleware({
       app,
       cors: {
-        origin: "*",
+        origin: process.env.ORIGIN!,
         credentials: true,
       },
     });
@@ -70,13 +114,13 @@ export const graphqlHandler = async (event, context, callback) => {
         context,
         req: express.req,
       }),
-      plugins: [ApolloServerPluginLandingPageGraphQLPlayground()],
+      plugins: devEnv ? [ApolloServerPluginLandingPageGraphQLPlayground()] : [],
     });
 
     const handler = server.createHandler({
       expressGetMiddlewareOptions: {
         cors: {
-          origin: "*",
+          origin: process.env.ORIGIN!,
           credentials: true,
         },
       },

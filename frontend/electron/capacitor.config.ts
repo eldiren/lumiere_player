@@ -14,6 +14,9 @@ const config: CapacitorElectronConfig = {
   electron: {
     splashScreenEnabled: true,
   },
+  server:{
+    hostname: "player.example.com"
+  }
 };
 
 export default config;

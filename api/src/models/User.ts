@@ -19,13 +19,7 @@ export class User {
   @prop()
   public _id: mongoose.Types.ObjectId;
 
-  @Field()
   @prop()
-  public firstName: string;
-
-  @Field()
-  @prop()
-  public lastName: string;
 
   @Field()
   @prop()
@@ -33,27 +27,14 @@ export class User {
 
   @Field()
   @prop()
-  public phonenum: string;
-
-  @Field()
-  @prop()
   public username: string;
 
-  @Field()
   @prop()
   public password: string;
 
   @Field()
   @prop()
   public profileimg: string;
-
-  @Field()
-  @prop()
-  public dateOfBirth: Date;
-
-  @Field()
-  @prop()
-  public gender: string;
 
   @Field()
   @prop()
@@ -70,6 +51,9 @@ export class User {
   @Field(() => [Follower])
   @prop({ _id: false, type: [Follower] })
   public followers: Follower[];
+
+  @Field()
+  public token: string;
 }
 
 export const UserModel = getModelForClass(User);

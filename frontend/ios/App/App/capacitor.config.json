@@ -11,5 +11,8 @@
 	"cordova": {},
 	"electron": {
 		"splashScreenEnabled": true
+	},
+	"server": {
+		"hostname": "player.example.com"
 	}
 }

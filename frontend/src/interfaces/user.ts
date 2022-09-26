@@ -3,59 +3,25 @@ export interface RegisterInput {
   email: string;
   password: string;
   confirmPassword: string;
-  firstName: string;
-  lastName: string;
-  phonenum: string;
-  dateOfBirth: string;
-  gender: string;
-  seller: boolean;
 }
 
-export const registerInputDefault: RegisterInput = {
-  username: '',
-  email: '',
-  password: '',
-  confirmPassword: '',
-  firstName: '',
-  lastName: '',
-  phonenum: '',
-  dateOfBirth: '',
-  gender: '',
-  seller: false,
-};
+export interface AuthInput {
+  username?: string;
+  email?: string;
+  phonenum?: string;
+  password: string;
+}
 
 export interface User {
-  id: string;
-  seller: boolean;
+  _id: string;
   email: string;
-  isVerified: boolean;
-  official: boolean;
-  firstName: string;
-  lastName: string;
-  phonenum: string;
   username: string;
   profileimg: string;
-  dateOfBirth: string;
-  gender: string;
-  createdAt: string;
+  createdAt: Date;
+  updatedAt: Date;
   token: string;
   followers: User[];
   following: User[];
-  postCount: number;
-  followerCount: number;
-  followingCount: number;
-  sellerAccountUrl: string;
-}
-
-export interface UserState {
-  currentUser: User;
-  profileUser: User;
-  loaded: boolean;
-  loading: boolean;
-  hasError: boolean;
-  errors: any;
-  loggedIn: boolean;
-  isFollowing: boolean;
 }
 
 export enum UserInfoType {
@@ -64,24 +30,38 @@ export enum UserInfoType {
 }
 
 export const emptyUser: User = {
-  id: '',
-  seller: false,
-  email: '',
-  isVerified: false,
-  official: false,
-  firstName: '',
-  lastName: '',
-  phonenum: '',
-  username: '',
-  profileimg: '',
-  dateOfBirth: '',
-  gender: '',
-  createdAt: '',
-  token: '',
+  _id: "",
+  email: "",
+  username: "",
+  profileimg: "",
+  createdAt: new Date,
+  updatedAt: new Date,
+  token: "",
   followers: [],
   following: [],
-  postCount: 0,
-  followerCount: 0,
-  followingCount: 0,
-  sellerAccountUrl: '',
 };
+
+export interface AuthMutationData {
+  auth: User;
+}
+
+export interface AuthMutationVars {
+  authInput: AuthInput;
+}
+
+export interface RegisterMutationData {
+  register: User;
+}
+
+export interface RegisterMutationVars {
+  registerInput: RegisterInput;
+}
+
+export interface GetUserInfoData {
+  getUserInfo: User;
+}
+
+export interface GetUserInfoVars {
+  username: string;
+  id: string;
+}

@@ -195,6 +195,26 @@ export class ElectronCapacitorApp {
       }
     });
 
+    // CORS
+    this.MainWindow.webContents.session.webRequest.onBeforeSendHeaders(
+      (details, callback) => {
+        const { requestHeaders } = details;
+        UpsertKeyValue(requestHeaders, 'Access-Control-Allow-Origin', ['https://player.example.com']);
+        //UpsertKeyValue(requestHeaders, 'Cookie', ['capacitor-electron://-']);
+        console.log(requestHeaders)
+        callback({ requestHeaders });
+      },
+    );
+
+    this.MainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+      const { responseHeaders } = details;
+      UpsertKeyValue(responseHeaders, 'Access-Control-Allow-Origin', ['capacitor-electron://-']);
+      UpsertKeyValue(responseHeaders, 'Access-Control-Allow-Credentials', ['true']);
+      callback({
+        responseHeaders,
+      });
+    });
+
     // Link electron plugins into the system.
     setupCapacitorElectronPlugins();
 
@@ -230,4 +250,18 @@ export function setupContentSecurityPolicy(customScheme: string): void {
       },
     });
   });
+}
+
+function UpsertKeyValue(obj, keyToChange, value) {
+  const keyToChangeLower = keyToChange.toLowerCase();
+  for (const key of Object.keys(obj)) {
+    if (key.toLowerCase() === keyToChangeLower) {
+      // Reassign old key
+      obj[key] = value;
+      // Done
+      return;
+    }
+  }
+  // Insert at end instead
+  obj[keyToChange] = value;
 }

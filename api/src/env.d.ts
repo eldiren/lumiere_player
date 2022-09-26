@@ -10,6 +10,7 @@ declare global {
       S3_ENDPOINT: string;
       S3_ACCESS_KEY_ID: string;
       S3_ACCESS_SECRET_KEY: string;
+      ORIGIN: string;
     }
   }
 }

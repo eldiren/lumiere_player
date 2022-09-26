@@ -1,22 +1,11 @@
 import { gql } from "urql/core";
 
-export const loginQuery = gql`
-  query login(
-    $username: String
-    $email: String
-    $phonenum: String
-    $password: String!
-  ) {
-    auth(
-      username: $username
-      email: $email
-      phonenum: $phonenum
-      password: $password
-    ) {
+export const loginMutation = gql`
+  mutation login($authInput: AuthInput!) {
+    auth(authInput: $authInput) {
       _id
       username
       email
-      gender
       profileimg
       token
     }
@@ -28,7 +17,6 @@ export const registerMutation = gql`
     register(registerInput: $registerInput) {
       _id
       email
-      phonenum
       username
       profileimg
       token
@@ -54,12 +42,13 @@ export const isFollowingQuery = gql`
 `;
 
 export const getUserInfoQuery = gql`
-  query getUserInfo($username: String!) {
-    getUserInfo(username: $username) {
+  query getUserInfo($username: String, $id: ID ) {
+    getUserInfo(username: $username, id: $id) {
+      _id
+      username
+      email
       profileimg
-      postCount
-      followerCount
-      followingCount
+      token
     }
   }
 `;
