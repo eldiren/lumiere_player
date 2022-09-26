@@ -48,11 +48,11 @@ const AppMediaMenu: React.FC<ContainerProps> = ({
   const { addNavNotification } = useNavNotificationState();
   const [openInfo, setOpenInfo] = React.useState(false);
   const [collectionMenuOpen, setCollectionMenuOpen] = React.useState(false);
-  const [changeRatingResult, changeRating] = useMutation<
+  const [, changeRating] = useMutation<
     ChangeRatingMutationData,
     ChangeRatingMutationVars
   >(changeRatingMutation);
-  const [deleteMediaResult, deleteMedia] = useMutation<
+  const [, deleteMedia] = useMutation<
     DeleteMediaMutationData,
     DeleteMediaMutationVars
   >(deleteMediaMutation);

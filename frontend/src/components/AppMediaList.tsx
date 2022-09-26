@@ -83,7 +83,7 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
     },
   });
 
-  const [reorderPlaylistResult, reorderPlaylist] = useMutation<
+  const [, reorderPlaylist] = useMutation<
     ReorderPlaylistMutationData,
     ReorderPlaylistMutationVars
   >(reorderPlaylistMutation);

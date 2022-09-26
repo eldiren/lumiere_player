@@ -62,19 +62,19 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
   open,
   close,
 }) => {
-  const [{ data, fetching }] = useQuery<
+  const [{ data }] = useQuery<
     GetCollectionsQueryData,
     GetCollectionsQueryVars
   >({ query: getCollectionsQuery });
-  const [updateMediaResult, updateMedia] = useMutation<
+  const [, updateMedia] = useMutation<
     UpdateMediaMutationData,
     UpdateMediaMutationVars
   >(updateMediaMutation);
-  const [addToCollectionResult, addToCollection] = useMutation<
+  const [, addToCollection] = useMutation<
     AddToCollectionMutationData,
     AddToCollectionMutationVars
   >(addToCollectionMutation);
-  const [deleteCollectionResult, deleteCollection] = useMutation<
+  const [, deleteCollection] = useMutation<
     DeleteCollectionMutationData,
     DeleteCollectionMutationVars
   >(deleteCollectionMutation);

@@ -95,11 +95,11 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     null
   );
 
-  const [addBookmarkResult, addBookmark] = useMutation<
+  const [, addBookmark] = useMutation<
     AddBookmarkMutationData,
     AddBookmarkMutationVars
   >(addBookmarkMutation);
-  const [removeBookmarkResult, removeBookmark] = useMutation<
+  const [, removeBookmark] = useMutation<
     RemoveBookmarkMutationData,
     RemoveBookmarkMutationVars
   >(removeBookmarkMutation);

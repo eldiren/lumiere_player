@@ -50,7 +50,7 @@ const AppPlaylist: React.FC = () => {
     GetPlaylistsData,
     GetPlaylistsVars
   >({ query: getPlaylistsQuery });
-  const [createMediaUrlsResult, createMediaUrls] = useMutation<
+  const [, createMediaUrls] = useMutation<
     CreateMediaUrlsMutationData,
     CreateMediaUrlsMutationVars
   >(createMediaUrlsMutation);
@@ -95,7 +95,7 @@ const AppPlaylist: React.FC = () => {
           <ListItem
             divider
             button
-            onClick={(e) =>
+            onClick={() =>
               setPlaylist({
                 id: "000000000000000000000000",
                 name: "Library",
@@ -110,7 +110,7 @@ const AppPlaylist: React.FC = () => {
           <ListItem
             divider
             button
-            onClick={(e) =>
+            onClick={() =>
               setPlaylist({
                 id: "000000000000000000000000",
                 name: "Albums",
@@ -125,7 +125,7 @@ const AppPlaylist: React.FC = () => {
           <ListItem
             divider
             button
-            onClick={(e) =>
+            onClick={() =>
               setPlaylist({
                 id: "000000000000000000000000",
                 name: "videos",
@@ -147,23 +147,23 @@ const AppPlaylist: React.FC = () => {
         {fetching ? (
           <CircularProgress />
         ) : data ? (
-          data.getPlaylists.map((playlist: Media) => {
+          data.getPlaylists.map((p) => {
             return (
               <ListItem
-                key={playlist._id}
+                key={p._id}
                 divider
                 button
                 onClick={(e) =>
                   setPlaylist({
-                    id: playlist._id,
-                    name: playlist.name,
-                    mediaType: playlist.mediaType,
+                    id: p._id,
+                    name: p.name,
+                    mediaType: p.mediaType,
                     offsetID: "",
                     reset: false,
                   })
                 }
               >
-                <ListItemText primary={playlist.name} />
+                <ListItemText primary={p.name} />
               </ListItem>
             );
           })

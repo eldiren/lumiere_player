@@ -94,11 +94,11 @@ const Nav: React.FC = () => {
   const [searchQuery, setSearchQuery] = React.useState("");
   const playlistAddOpen = Boolean(playlistAddAnchorEl);
   const mediaFolderAddOpen = Boolean(mediaFolderAddAnchorEl);
-  const [addPlaylistResult, addPlaylist] = useMutation<
+  const [, addPlaylist] = useMutation<
     AddPlaylistMutationData,
     AddPlaylistMutationVars
   >(addPlaylistMutation);
-  const [addMediaFromFolderResult, addMediaFromFolder] = useMutation<
+  const [, addMediaFromFolder] = useMutation<
     AddMediaFromFolderMutationData,
     AddMediaFromFolderMutationVars
   >(addMediaFromFolderMutation);
