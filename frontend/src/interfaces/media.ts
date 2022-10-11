@@ -124,6 +124,7 @@ export interface GetSearchResultsQueryData {
 export interface GetSearchResultsQueryVars {
   query: string;
   limit: number;
+  offset: number;
 }
 
 export interface UpdateMediaMutationData {

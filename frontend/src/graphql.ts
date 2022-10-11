@@ -193,8 +193,8 @@ export const changeRatingMutation = gql`
 `;
 
 export const getSearchResultsQuery = gql`
-  query search($query: String!, $limit: Int!) {
-    search(query: $query, limit: $limit) {
+  query search($query: String!, $limit: Int!, $offset: Int!) {
+    search(query: $query, limit: $limit, offset: $offset) {
       _id
       name
       mediaType

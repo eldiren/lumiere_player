@@ -106,6 +106,49 @@ export const UserStateProvider: React.FC = ({ children }) => {
 
           return undefined;
         },
+        search(parent, args, cache, info) {
+          const { parentKey: entityKey, fieldName } = info;
+
+          const allFields = cache.inspectFields(entityKey);
+          const fieldInfos = allFields.filter(
+            (info) => info.fieldName === fieldName
+          );
+          const size = fieldInfos.length;
+
+          if (size === 0) return undefined;
+
+          const searchArg = args.query as string;
+
+          const keyFieldInfos = fieldInfos.filter(
+            (info) => (info.arguments?.query as string) === searchArg
+          );
+
+          if (info.variables.reset) {
+            keyFieldInfos.forEach((fInfo) => {
+              cache.invalidate(entityKey, fInfo.fieldName, fInfo.arguments);
+            });
+
+            return undefined;
+          }
+
+          const results: string[] = [];
+
+          // partial allows Urql to make a query if the data is not in the cache
+          const fieldKey = `${fieldName}(${stringifyVariables(args)})`;
+          const inCache = cache.resolve(entityKey, fieldKey);
+          info.partial = !inCache;
+
+          if (keyFieldInfos.length > 0) {
+            keyFieldInfos.forEach((fInfo) => {
+              const data = cache.resolve(entityKey, fInfo.fieldKey) as string[];
+              results.push(...data);
+            });
+
+            return results;
+          }
+
+          return undefined;
+        },
       },
     },
     optimistic: {

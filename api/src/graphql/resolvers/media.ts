@@ -84,14 +84,18 @@ export class MediaResolvers {
   @Query(() => [Media])
   async search(
     @Arg("query") query: string,
-    @Arg("limit", () => Int) _limit: number
+    @Arg("limit", () => Int) limit: number,
+    @Arg("offset", () => Int) offset: number
   ) {
     const { body } = await client.search({
       index: "lumiereplayer",
+      sort: "_id:asc",
+      from: offset,
+      size: offset + limit,
       body: {
         query: {
           simple_query_string: {
-            query: query,
+            query: `"${query}"`,
             fields: [],
           },
         },

@@ -12,7 +12,6 @@ import {
   CreateMediaUrlsMutationVars,
   GetPlaylistsData,
   GetPlaylistsVars,
-  Media,
   MediaType,
 } from "../interfaces/media";
 

@@ -6,6 +6,7 @@ import debounce from "../utils/debounce";
 import { getCollections, getMedia } from "../utils/state";
 import DefaultProfile from "../assets/img/default.png";
 import { useUserState } from "./UserStateContext";
+import { Waypoint } from "react-waypoint";
 
 import {
   addMediaFromFolderMutation,
@@ -42,6 +43,7 @@ import {
   Button,
   styled,
   Tooltip,
+  ListItem,
 } from "@mui/material";
 
 import {
@@ -79,6 +81,11 @@ const NotificationContainer = styled("div")(() => ({
   flexDirection: "row",
 }));
 
+const SearchListContainer = styled("div")(() => ({
+  width: "55vw",
+  height: "45vh",
+}));
+
 const Nav: React.FC = () => {
   const client = useClient();
   const { setPlaylist } = usePlaylistState();
@@ -96,6 +103,7 @@ const Nav: React.FC = () => {
     React.useState<HTMLButtonElement | null>(null);
   const searchOpen = Boolean(searchAnchorEl);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [searchOffset, setSearchOffset] = React.useState(0);
   const playlistAddOpen = Boolean(playlistAddAnchorEl);
   const mediaFolderAddOpen = Boolean(mediaFolderAddAnchorEl);
   const [, addPlaylist] = useMutation<
@@ -107,20 +115,13 @@ const Nav: React.FC = () => {
     AddMediaFromFolderMutationVars
   >(addMediaFromFolderMutation);
 
-  const [{ data, fetching }, getSearchResults] = useQuery<
+  const [{ data, fetching, stale }] = useQuery<
     GetSearchResultsQueryData,
     GetSearchResultsQueryVars
   >({
     query: getSearchResultsQuery,
-    variables: { query: searchQuery, limit: 10 },
-    pause: true,
+    variables: { query: searchQuery, limit: 10, offset: searchOffset },
   });
-
-  React.useEffect(() => {
-    getSearchResults({
-      variables: { query: searchQuery, limit: 10 },
-    });
-  }, [searchQuery]);
 
   const searchMediaCall = (e: any) => {
     setSearchQuery(e.target.value);
@@ -150,7 +151,6 @@ const Nav: React.FC = () => {
       folder: folderLocation,
     });
   };
-
 
   return (
     <MainContainer>
@@ -287,65 +287,79 @@ const Nav: React.FC = () => {
               overflowY: "scroll",
             }}
           >
-            <List>
-              {fetching ? (
-                <CircularProgress />
-              ) : data ? (
-                data.search.map((res) => {
-                  return (
-                    <ListItemButton
-                      key={res._id}
-                      divider
-                      onClick={() => {
-                        switch (res.mediaType) {
-                          case MediaType.AudioTrack:
-                          case MediaType.VideoTrack:
-                            getMedia(client, res._id);
-                            break;
-                          case MediaType.Playlist:
-                          case MediaType.Album:
-                          case MediaType.Collection:
-                            setPlaylist({
-                              id: res._id,
-                              name: res.name,
-                              mediaType: res.mediaType,
-                              offsetID: "",
-                              reset: false,
-                            });
-                            break;
-                        }
-
-                        setSearchAnchorEl(null);
-                      }}
-                    >
-                      <ListItemAvatar>
-                        <Avatar variant="square">
-                          <Help />
-                        </Avatar>
-                      </ListItemAvatar>
-                      <ListItemText
-                        primary={res.name}
-                        secondary={(() => {
-                          let artist = res.metadata.find(
-                            (e: any) => e.name === "artist"
-                          )?.value;
-                          artist = artist ? artist + " - " : "";
-                          return `${artist}${
-                            {
-                              [MediaType.AudioTrack]: "Track",
-                              [MediaType.VideoTrack]: "Video",
-                              [MediaType.Playlist]: "Playlist",
-                              [MediaType.Album]: "Album",
-                              [MediaType.Collection]: "Collection",
-                            }[res.mediaType]
-                          }`;
-                        })()}
-                      />
-                    </ListItemButton>
-                  );
-                })
-              ) : null}
-            </List>
+            <SearchListContainer>
+              <List>
+                {data ? (
+                  data.search.length > 0 ? (
+                    data.search.map((res) => {
+                      return (
+                        <ListItemButton
+                          key={res._id}
+                          divider
+                          onClick={() => {
+                            switch (res.mediaType) {
+                              case MediaType.AudioTrack:
+                              case MediaType.VideoTrack:
+                                getMedia(client, res._id);
+                                break;
+                              case MediaType.Playlist:
+                              case MediaType.Album:
+                              case MediaType.Collection:
+                                setPlaylist({
+                                  id: res._id,
+                                  name: res.name,
+                                  mediaType: res.mediaType,
+                                  offsetID: "",
+                                  reset: false,
+                                });
+                                break;
+                            }
+                            setSearchAnchorEl(null);
+                          }}
+                        >
+                          <ListItemAvatar>
+                            <Avatar variant="square">
+                              <Help />
+                            </Avatar>
+                          </ListItemAvatar>
+                          <ListItemText
+                            primary={res.name}
+                            secondary={(() => {
+                              let artist = res.metadata.find(
+                                (e: any) => e.name === "artist"
+                              )?.value;
+                              artist = artist ? artist + " - " : "";
+                              return `${artist}${
+                                {
+                                  [MediaType.AudioTrack]: "Track",
+                                  [MediaType.VideoTrack]: "Video",
+                                  [MediaType.Playlist]: "Playlist",
+                                  [MediaType.Album]: "Album",
+                                  [MediaType.Collection]: "Collection",
+                                }[res.mediaType]
+                              }`;
+                            })()}
+                          />
+                        </ListItemButton>
+                      );
+                    })
+                  ) : (
+                    <Typography>No results</Typography>
+                  )
+                ) : (
+                  <Typography>Type into search</Typography>
+                )}
+                {fetching || stale ? (
+                  <CircularProgress />
+                ) : (
+                  <Waypoint
+                    onEnter={() => {
+                      setSearchOffset(data ? data.search.length : 0);
+                    }}
+                  />
+                )}
+              </List>
+            </SearchListContainer>
           </div>
         </ClickAwayListener>
       </Popper>
