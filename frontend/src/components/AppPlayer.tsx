@@ -7,6 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { useDatabaseState } from "./DatabaseStateContext";
 import AppCtrls from "./AppCtrls";
+import useTimeout from "../utils/useTimeout";
 
 import {
   playing,
@@ -26,7 +27,6 @@ import {
   AddPlayMutationVars,
   Media,
 } from "../interfaces/media";
-import useTimeout from "../utils/useTimeout";
 
 interface CtrlsContainerProps {
   displayCtrls: boolean | (() => void);
@@ -97,7 +97,9 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
   );
   const [accumulatedTime, setAccumulatedTime] = React.useState(0);
   const [addedPlay, setAddedPlay] = React.useState(false);
-  const [isFullscreen] = useFullScreen(videoRoot);
+  const [isFullscreen, setFullscreen] = useFullScreen(
+    Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot
+  );
   const [ctrlsActive, setCtrlsActive] = React.useState(false);
   const [ctrlsDelay, setCtrlsDelay] = React.useState<number | null>(null);
 
@@ -243,13 +245,8 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
 
   React.useEffect(() => {
     if (toggleFullscreen.value) {
-      const videoRootEle = videoRoot.current;
-
-      if (videoRootEle) {
-        isFullscreen
-          ? document.exitFullscreen()
-          : videoRootEle.requestFullscreen();
-      }
+      setFullscreen();
+      
       toggleFullscreen.value = false;
     }
   }, [toggleFullscreen.value]);

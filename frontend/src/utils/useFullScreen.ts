@@ -1,4 +1,5 @@
 import React from "react";
+import { Capacitor } from "@capacitor/core";
 
 export default function useFullscreenStatus(elRef: any) {
   const [isFullscreen, setIsFullscreen] = React.useState(
@@ -8,16 +9,28 @@ export default function useFullscreenStatus(elRef: any) {
   const setFullscreen = () => {
     if (elRef.current == null) return;
 
-    elRef.current
-      .requestFullscreen()
-      .then(() => {
-        setIsFullscreen(
-          (document as any)[getBrowserFullscreenElementProp()] != null
-        );
-      })
-      .catch(() => {
-        setIsFullscreen(false);
-      });
+    if((document as any)[getBrowserFullscreenElementProp()]) {
+      document.exitFullscreen()
+      setIsFullscreen(false)
+      
+      return;
+    }
+
+    if (Capacitor.getPlatform() === "ios") {
+      elRef.current.webkitEnterFullscreen();
+      setIsFullscreen(true);
+    } else {
+      elRef.current
+        .requestFullscreen()
+        .then(() => {
+          setIsFullscreen(
+            (document as any)[getBrowserFullscreenElementProp()] != null
+          );
+        })
+        .catch(() => {
+          setIsFullscreen(false);
+        });
+    }
   };
 
   React.useLayoutEffect(() => {
@@ -29,7 +42,7 @@ export default function useFullscreenStatus(elRef: any) {
     return () => ((document as any).onfullscreenchange = undefined);
   });
 
-  return [isFullscreen, setFullscreen];
+  return [isFullscreen, setFullscreen] as const;
 }
 
 function getBrowserFullscreenElementProp() {
