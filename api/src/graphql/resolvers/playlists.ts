@@ -72,7 +72,7 @@ const processSmartQuery = async (
           if (sQuery.field === "id")
             finalMatch.push({
               $match: {
-                id: { [sField]: mediaID },
+                _id: { [sField]: mediaID },
               },
             });
           else {
@@ -231,13 +231,13 @@ export class PlaylistsResolvers {
       if (playlist.name === "Library") {
         if (mediaID)
           finalMatch.push({
-            $match: { id: { $gt: mediaID } },
+            $match: { _id: { $gt: mediaID } },
           });
       } else if (playlist.name === "Albums") {
         if (mediaID)
           finalMatch.push({
             $match: {
-              $and: [{ id: { $gt: mediaID } }, { mediaType: MediaType.ALBUM }],
+              $and: [{ _id: { $gt: mediaID } }, { mediaType: MediaType.ALBUM }],
             },
           });
         else finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
