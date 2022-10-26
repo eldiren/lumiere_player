@@ -78,6 +78,7 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
   const [collectionSelect, setCollectionSelect] = React.useState("");
   const [collectionPosition, setCollectionPosition] = React.useState(0);
   const [newMetadataName, setNewMetadataName] = React.useState("");
+  const [, setCollectionChange] = React.useState(false);
 
   React.useEffect(() => {
     getCollections(client);
@@ -299,6 +300,11 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
       collectionID: collectionSelect,
       mediaID: editMedia.value.map((m) => m._id),
       position: collectionPosition,
+    }).then((res) => {
+      if (res.data) {
+        editMedia.value[0].parents = res.data.addToCollection[0].parents;
+        setCollectionChange((current) => !current);
+      }
     });
   };
 
@@ -306,6 +312,11 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     deleteCollection({
       mediaID: editMedia.value.map((m) => m._id),
       collectionID: id,
+    }).then((res) => {
+      if (res.data) {
+        editMedia.value[0].parents = res.data.deleteCollection[0].parents;
+        setCollectionChange((current) => !current);
+      }
     });
   };
 
@@ -313,6 +324,11 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     updateMedia({
       mediaID: editMedia.value.map((m) => m._id),
       updates: formValues,
+    }).then((res) => {
+      if (res.data) {
+        editMedia.value[0] = res.data.updateMedia[0];
+        setFormValues([]);
+      }
     });
   };
 
