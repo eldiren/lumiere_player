@@ -69,12 +69,23 @@ export class SmartQuery {
   criteria: SmartCriteria;
 }
 
+export class MediaACL {
+  @prop()
+  userID: mongoose.Types.ObjectId;
+
+  @prop()
+  roles: number[];
+}
+
 @modelOptions({ schemaOptions: { collection: "media" } })
 @ObjectType()
 export class Media {
   @Field(() => ID)
   @prop()
   public _id: mongoose.Types.ObjectId;
+
+  @prop({ type: [MediaACL] })
+  public acl: MediaACL[];
 
   @Field(() => Int)
   @prop({ type: Number })

@@ -4,6 +4,8 @@ import { Client } from "@elastic/elasticsearch";
 import moment from "moment";
 import { Request } from "express";
 import Anything from "../anytype";
+import { Context } from "../../interfaces/context";
+import { authCheck } from "../../util/check-auth";
 
 import {
   Resolver,
@@ -15,6 +17,8 @@ import {
   InputType,
   ID,
   Float,
+  Authorized,
+  Ctx,
 } from "type-graphql";
 
 import {
@@ -66,10 +70,19 @@ class MediaUpdateInput {
 
 @Resolver()
 export class MediaResolvers {
+  @Authorized()
   @Query(() => Media)
-  async getMedia(@Arg("mediaID", () => ID) mediaID: string) {
+  async getMedia(
+    @Ctx() context: Context,
+    @Arg("mediaID", () => ID) mediaID: string
+  ) {
+    const userID = (context.req.session as any).userID;
+
     try {
-      const media = await MediaModel.findById(mediaID).populate({
+      const media = await MediaModel.findOne({
+        _id: mediaID,
+        acl: await authCheck(userID),
+      }).populate({
         path: "parents.parent",
         model: "Media",
       });
@@ -81,12 +94,16 @@ export class MediaResolvers {
     }
   }
 
+  @Authorized()
   @Query(() => [Media])
   async search(
+    @Ctx() context: Context,
     @Arg("query") query: string,
     @Arg("limit", () => Int) limit: number,
     @Arg("offset", () => Int) offset: number
   ) {
+    const userID = (context.req.session as any).userID;
+
     const { body } = await client.search({
       index: "lumiereplayer",
       sort: "_id:asc",
@@ -106,13 +123,15 @@ export class MediaResolvers {
       return hit._id;
     });
 
-    const media = await MediaModel.find({ _id: { $in: res } }).populate(
-      "parents.parent"
-    );
+    const media = await MediaModel.find({
+      _id: { $in: res },
+      acl: await authCheck(userID),
+    }).populate("parents.parent");
 
     return addLocation(media);
   }
 
+  @Authorized()
   @Mutation(() => [String])
   async createMediaUrls(
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
@@ -146,6 +165,7 @@ export class MediaResolvers {
     return pUrls;
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async addPlay(@Arg("mediaID", () => ID) mediaID: string) {
     let media = await MediaModel.findOneAndUpdate(
@@ -190,6 +210,7 @@ export class MediaResolvers {
     else throw new Error("Media not found.");
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async changeRating(
     @Arg("mediaID", () => ID) mediaID: string,
@@ -206,6 +227,7 @@ export class MediaResolvers {
     throw new Error("Media doesn't exist.");
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async addBookmark(
     @Arg("mediaID", () => ID) mediaID: string,
@@ -223,6 +245,7 @@ export class MediaResolvers {
     throw new Error("Media doesn't exist.");
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async removeBookmark(
     @Arg("mediaID", () => ID) mediaID: string,
@@ -239,6 +262,7 @@ export class MediaResolvers {
     throw new Error("Media doesn't exist.");
   }
 
+  @Authorized()
   @Mutation(() => [Media])
   async updateMedia(
     @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],
@@ -312,6 +336,7 @@ export class MediaResolvers {
     return [];
   }
 
+  @Authorized()
   @Mutation(() => Boolean)
   async addMediaFromFolder(@Arg("folder") folder: string) {
     const s3 = new AWS.S3({
@@ -387,6 +412,7 @@ export class MediaResolvers {
     return false;
   }
 
+  @Authorized()
   @Mutation(() => [Media])
   async deleteMedia(
     @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[]

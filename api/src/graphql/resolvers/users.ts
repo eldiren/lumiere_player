@@ -2,11 +2,20 @@ import mongoose from "mongoose";
 import bcrpyt from "bcryptjs";
 import { User, UserModel } from "../../models/User";
 import { UserInputError } from "apollo-server-lambda";
-import checkAuth from "../../util/check-auth";
 import { Context } from "../../interfaces/context";
 import signature from "cookie-signature";
 import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
-import { Query, Mutation, Arg, Field, Ctx, InputType, ID } from "type-graphql";
+
+import {
+  Query,
+  Mutation,
+  Arg,
+  Field,
+  Ctx,
+  InputType,
+  ID,
+  Authorized,
+} from "type-graphql";
 
 require("dotenv").config();
 
@@ -59,47 +68,64 @@ class AuthInput {
 }
 
 export class UserResolvers {
+  @Authorized()
   @Query(() => [User])
   async getFollowing(@Ctx() context: Context) {
-    const user = checkAuth(context);
+    const userID = context.req.session.userID ? context.req.session.userID : "";
 
-    let users: User[] = [];
-    const userdata = await UserModel.findById(user._id).populate(
-      "following.user"
-    );
+    const user = await UserModel.findById(userID);
 
-    if (userdata) {
-      userdata.following.forEach((element) => {
-        if (element.user) {
-          users.push({
-            ...(element.user as User),
-          });
-        }
-      });
+    if (user) {
+      let users: User[] = [];
+      const userdata = await UserModel.findById(user._id).populate(
+        "following.user"
+      );
 
-      return users;
-    }
-    return [];
+      if (userdata) {
+        userdata.following.forEach((element) => {
+          if (element.user) {
+            users.push({
+              ...(element.user as User),
+            });
+          }
+        });
+
+        return users;
+      }
+      return [];
+    } 
+    
+    throw new UserInputError("User(s) does not exist");
   }
 
+  @Authorized()
   @Query(() => Boolean)
   async isFollowing(
     @Arg("username") username: string,
     @Ctx() context: Context
   ) {
-    checkAuth(context);
-    username = username.toLowerCase();
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+    const user = await UserModel.findById(userID);
 
-    const fuser = await UserModel.findOne({ username });
+    if (user) {
+      username = username.toLowerCase();
 
-    if (fuser) {
-      const userdata = await UserModel.findOne({ "following.user": fuser._id });
-      if (userdata) return true;
-    }
+      const fuser = await UserModel.findOne({ username });
 
-    return false;
+      if (fuser) {
+        const userdata = await UserModel.findOne({
+          "following.user": fuser._id,
+        });
+        if (userdata) return true;
+      }
+
+      return false;
+    } 
+    
+    throw new UserInputError("User(s) does not exist");
   }
 
+  @Authorized()
   @Query(() => User)
   async getUserInfo(
     @Ctx() context: Context,
@@ -218,48 +244,55 @@ export class UserResolvers {
 
   @Mutation(() => Boolean)
   async followUser(@Arg("username") username: string, @Ctx() context: Context) {
-    const cuser: User = checkAuth(context);
-    username = username.toLowerCase();
+    const userID = context.req.session.userID ? context.req.session.userID : "";
 
-    const user = await UserModel.findOne({ _id: cuser._id });
-    const fuser = await UserModel.findOne({ username });
+    const cuser = await UserModel.findById(userID);
 
-    if (user && fuser) {
-      if (
-        user.following.some((f) => f.user?.toString() === fuser._id.toString())
-      ) {
-        // follower exists, remove
-        await UserModel.findByIdAndUpdate(
-          cuser._id,
-          { $pull: { "user.following": fuser._id } },
-          { new: true }
-        );
+    if (cuser) {
+      username = username.toLowerCase();
 
-        await UserModel.findByIdAndUpdate(
-          fuser.id,
-          { $pull: { "user.followers": cuser._id } },
-          { new: true }
-        );
+      const user = await UserModel.findOne({ _id: cuser._id });
+      const fuser = await UserModel.findOne({ username });
 
-        return true;
-      } else {
-        // add follower
-        const cdate = new Date();
+      if (user && fuser) {
+        if (
+          user.following.some(
+            (f) => f.user?.toString() === fuser._id.toString()
+          )
+        ) {
+          // follower exists, remove
+          await UserModel.findByIdAndUpdate(
+            cuser._id,
+            { $pull: { "user.following": fuser._id } },
+            { new: true }
+          );
 
-        user.following.unshift({
-          user: fuser._id,
-          createdAt: cdate,
-        });
+          await UserModel.findByIdAndUpdate(
+            fuser.id,
+            { $pull: { "user.followers": cuser._id } },
+            { new: true }
+          );
 
-        fuser.followers.unshift({
-          user: cuser._id,
-          createdAt: cdate,
-        });
+          return true;
+        } else {
+          // add follower
+          const cdate = new Date();
 
-        await user.save();
-        await fuser.save();
+          user.following.unshift({
+            user: fuser._id,
+            createdAt: cdate,
+          });
 
-        return true;
+          fuser.followers.unshift({
+            user: cuser._id,
+            createdAt: cdate,
+          });
+
+          await user.save();
+          await fuser.save();
+
+          return true;
+        }
       }
     }
 

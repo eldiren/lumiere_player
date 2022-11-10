@@ -2,6 +2,12 @@ import { ObjectType, Field, ID } from "type-graphql";
 import { prop, Ref, getModelForClass } from "@typegoose/typegoose";
 import mongoose from "mongoose";
 
+export enum Role {
+  ADMIN = 0,
+  READ,
+  EDIT
+}
+
 @ObjectType()
 export class Follower {
   @Field(() => User)
@@ -20,6 +26,7 @@ export class User {
   public _id: mongoose.Types.ObjectId;
 
   @prop()
+  role: Role[];
 
   @Field()
   @prop()

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import { Media, MediaModel, SmartQuery } from "../../models/Media";
+import { Context } from "../../interfaces/context";
+import { authCheck } from "../../util/check-auth";
 
 import {
   Resolver,
@@ -10,6 +12,8 @@ import {
   Field,
   ID,
   InputType,
+  Authorized,
+  Ctx,
 } from "type-graphql";
 
 import {
@@ -37,7 +41,8 @@ class PlaylistInput {
 const processSmartQuery = async (
   playlist: PlaylistInput,
   smartQuery: SmartQuery[],
-  mediaID: mongoose.Types.ObjectId | string
+  mediaID: mongoose.Types.ObjectId | string,
+  userID: string
 ) => {
   let finalQuery: any[] = [];
   let finalMatch: any[] = [];
@@ -72,7 +77,7 @@ const processSmartQuery = async (
           if (sQuery.field === "id")
             finalMatch.push({
               $match: {
-                _id: { [sField]: mediaID },
+                _id: { [sField]: mediaID, acl: await authCheck(userID) },
               },
             });
           else {
@@ -100,14 +105,25 @@ const processSmartQuery = async (
             ]).allowDiskUse(true);
 
             finalMatch.push({
-              $match: { [sQuery.field]: { [sField]: lMedia[0][sQuery.field] } },
+              $match: {
+                [sQuery.field]: { [sField]: lMedia[0][sQuery.field] },
+                acl: await authCheck(userID),
+              },
             });
           }
+        } else {
+          finalMatch.push({
+            $match: { acl: await authCheck(userID) },
+          });
         }
         break;
       case "limit":
         finalLimit.push({
           $limit: sQuery.criteria.value,
+        });
+
+        finalMatch.push({
+          $match: { acl: await authCheck(userID) },
         });
         break;
       case "match":
@@ -117,6 +133,7 @@ const processSmartQuery = async (
         finalQuery.push({
           $match: {
             [sQuery.field]: opVal,
+            acl: await authCheck(userID),
           },
         });
 
@@ -129,38 +146,22 @@ const processSmartQuery = async (
 
 @Resolver()
 export class PlaylistsResolvers {
+  @Authorized()
   @Query(() => [Media])
   async getPlaylists(
+    @Ctx() context: Context,
     @Arg("limit", () => Int, { nullable: true }) limit?: number,
     @Arg("offset", () => Int, { nullable: true }) offset?: number
   ) {
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+
     try {
       limit = limit ? limit : 0;
       offset = offset ? offset : 0;
 
-      const playlists = await MediaModel.find({ mediaType: MediaType.PLAYLIST })
-        .limit(limit)
-        .skip(offset);
-
-      return playlists;
-    } catch (err) {
-      throw new Error(err);
-    }
-  }
-
-  @Query(() => [Media])
-  async getCollections(
-    @Arg("limit", () => Int, { nullable: true }) limit?: number,
-    @Arg("offset", () => Int, { nullable: true }) offset?: number
-  ) {
-    try {
-      limit = limit ? limit : 0;
-      offset = offset ? offset : 0;
       const playlists = await MediaModel.find({
-        $or: [
-          { mediaType: MediaType.PLAYLIST },
-          { mediaType: MediaType.COLLECTION },
-        ],
+        acl: await authCheck(userID),
+        mediaType: MediaType.PLAYLIST,
       })
         .limit(limit)
         .skip(offset);
@@ -171,12 +172,44 @@ export class PlaylistsResolvers {
     }
   }
 
+  @Authorized()
+  @Query(() => [Media])
+  async getCollections(
+    @Ctx() context: Context,
+    @Arg("limit", () => Int, { nullable: true }) limit?: number,
+    @Arg("offset", () => Int, { nullable: true }) offset?: number
+  ) {
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+
+    try {
+      limit = limit ? limit : 0;
+      offset = offset ? offset : 0;
+      const playlists = await MediaModel.find({
+        $or: [
+          { mediaType: MediaType.PLAYLIST },
+          { mediaType: MediaType.COLLECTION },
+        ],
+        acl: await authCheck(userID),
+      })
+        .limit(limit)
+        .skip(offset);
+
+      return playlists;
+    } catch (err) {
+      throw new Error(err);
+    }
+  }
+
+  @Authorized()
   @Query(() => [Media])
   async getPlaylistMedia(
+    @Ctx() context: Context,
     @Arg("playlist") playlist: PlaylistInput,
     @Arg("limit", () => Int) limit: number,
     @Arg("mediaID", () => ID) mediaID: string | mongoose.Types.ObjectId
   ) {
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+
     if (mediaID) mediaID = new mongoose.Types.ObjectId(mediaID);
     try {
       limit = limit ? limit : 0;
@@ -189,7 +222,7 @@ export class PlaylistsResolvers {
       if (mediaID) {
         lMedia = await MediaModel.aggregate([
           {
-            $match: { _id: mediaID },
+            $match: { _id: mediaID, acl: await authCheck(userID) },
           },
           ...flattenMetadataQuery,
           playlist.mediaType === MediaType.ALBUM
@@ -231,16 +264,31 @@ export class PlaylistsResolvers {
       if (playlist.name === "Library") {
         if (mediaID)
           finalMatch.push({
-            $match: { _id: { $gt: mediaID } },
+            $match: { _id: { $gt: mediaID }, acl: await authCheck(userID) },
           });
+        else {
+          finalMatch.push({
+            $match: { acl: await authCheck(userID) },
+          });
+        }
       } else if (playlist.name === "Albums") {
         if (mediaID)
           finalMatch.push({
             $match: {
-              $and: [{ _id: { $gt: mediaID } }, { mediaType: MediaType.ALBUM }],
+              $and: [
+                { _id: { $gt: mediaID } },
+                { mediaType: MediaType.ALBUM },
+                { acl: await authCheck(userID) },
+              ],
             },
           });
-        else finalQuery.push({ $match: { mediaType: MediaType.ALBUM } });
+        else
+          finalQuery.push({
+            $match: {
+              mediaType: MediaType.ALBUM,
+              acl: await authCheck(userID),
+            },
+          });
       } else if (
         [MediaType.PLAYLIST, MediaType.COLLECTION].includes(playlist.mediaType)
       ) {
@@ -248,11 +296,17 @@ export class PlaylistsResolvers {
 
         if (plistType?.smart) {
           [finalQuery, finalSort, finalMatch, finalLimit] =
-            await processSmartQuery(playlist, plistType.smartQuery, mediaID);
+            await processSmartQuery(
+              playlist,
+              plistType.smartQuery,
+              mediaID,
+              userID
+            );
         } else {
           finalQuery.push({
             $match: {
               "parents.parent": new mongoose.Types.ObjectId(playlist.id),
+              acl: await authCheck(userID),
             },
           });
 
@@ -289,7 +343,7 @@ export class PlaylistsResolvers {
         }
       } else if (playlist.mediaType === MediaType.ALBUM) {
         finalQuery.push({
-          $match: { album: playlist.name },
+          $match: { album: playlist.name, acl: await authCheck(userID) },
         });
 
         finalQuery.push({
@@ -346,6 +400,7 @@ export class PlaylistsResolvers {
     }
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async addPlaylist(
     @Arg("name") name: string,
@@ -361,6 +416,7 @@ export class PlaylistsResolvers {
       tags: [],
       parents: [],
       bookmarks: [],
+      acl: [],
     });
 
     const nMedia = await MediaModel.findById(insertRes.insertedId);
@@ -368,6 +424,7 @@ export class PlaylistsResolvers {
     else throw new Error("Error adding playlist.");
   }
 
+  @Authorized()
   @Mutation(() => Media)
   async reorderPlaylist(
     @Arg("playlist") playlist: PlaylistInput,
@@ -448,6 +505,7 @@ export class PlaylistsResolvers {
     throw new Error("Update failed");
   }
 
+  @Authorized()
   @Mutation(() => [Media])
   async addToCollection(
     @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],
@@ -464,7 +522,6 @@ export class PlaylistsResolvers {
 
     collectionID = new mongoose.Types.ObjectId(collectionID);
 
-    console.log(typeof collectionID);
     const plistType = await MediaModel.findById(collectionID);
 
     if (!plistType?.smart) {
@@ -539,6 +596,7 @@ export class PlaylistsResolvers {
     return addLocation(nMedia);
   }
 
+  @Authorized()
   @Mutation(() => [Media])
   async deleteCollection(
     @Arg("mediaID", () => [ID], { nullable: "items" })

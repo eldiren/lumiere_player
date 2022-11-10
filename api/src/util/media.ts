@@ -4,7 +4,7 @@ import { makeTokenizer } from "@tokenizer/http";
 import https from "https";
 import { ITokenizer } from "strtok3";
 import { IncomingHttpHeaders } from "http";
-import {Request, Response} from "express";
+import { Request, Response } from "express";
 
 require("dotenv").config();
 
@@ -97,6 +97,7 @@ export const addAlbum = async (media: Media[]) => {
           tags: [],
           parents: [],
           bookmarks: [],
+          acl: [],
         });
       }
     }
@@ -264,6 +265,7 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
     tags: [],
     parents: [],
     bookmarks: [],
+    acl: [],
   });
 
   const nMedia = await MediaModel.findById(insertRes.insertedId);

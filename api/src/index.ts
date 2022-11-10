@@ -51,7 +51,7 @@ export const graphqlHandler = async (event, context, callback) => {
   const session = Session({
     secret: process.env.SECRET_KEY!,
     store: MongoStore.create({
-      client: mongoose.connection.getClient(),
+      client: mongoose.connection.getClient() as any,
       collectionName: "usersessions",
     }),
     name: "qid",

@@ -200,8 +200,6 @@ export class ElectronCapacitorApp {
       (details, callback) => {
         const { requestHeaders } = details;
         UpsertKeyValue(requestHeaders, 'Access-Control-Allow-Origin', ['https://player.example.com']);
-        //UpsertKeyValue(requestHeaders, 'Cookie', ['capacitor-electron://-']);
-        console.log(requestHeaders)
         callback({ requestHeaders });
       },
     );
