@@ -425,8 +425,7 @@ export class MediaResolvers {
       ) {
         await MediaModel.updateMany(
           { "parents.parent": media[i]._id },
-          { $pull: { "parents.parent": media[i]._id } },
-          { new: true }
+          { $pull: { "parents.parent": media[i]._id } }
         );
       }
     }

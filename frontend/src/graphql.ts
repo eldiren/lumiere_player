@@ -42,13 +42,14 @@ export const isFollowingQuery = gql`
 `;
 
 export const getUserInfoQuery = gql`
-  query getUserInfo($username: String, $id: ID ) {
+  query getUserInfo($username: String, $id: ID) {
     getUserInfo(username: $username, id: $id) {
       _id
       username
       email
       profileimg
       token
+      isAdmin
     }
   }
 `;
@@ -337,6 +338,51 @@ export const deleteMediaMutation = gql`
   mutation deleteMedia($mediaID: [ID]!) {
     deleteMedia(mediaID: $mediaID) {
       _id
+    }
+  }
+`;
+
+export const getUsersQuery = gql`
+  query getUsers {
+    getUsers {
+      _id
+      username
+    }
+}`;
+
+export const setPermissionsMutation = gql`
+  mutation setPermissionsMutation(
+    $principleID: ID!
+    $mediaID: [ID]!
+    $recursive: Boolean!
+    $roles: [Int]!
+  ) {
+    setPermissions(
+      principleID: $principleID
+      mediaID: $mediaID
+      recursive: $recursive
+      roles: $roles
+    ) {
+      _id
+      name
+      mediaType
+      tags
+      parents {
+        parent {
+          _id
+          name
+        }
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+      bookmarks {
+        time
+        note
+      }
     }
   }
 `;

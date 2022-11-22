@@ -1,10 +1,13 @@
 import mongoose from "mongoose";
 import bcrpyt from "bcryptjs";
 import { User, UserModel } from "../../models/User";
-import { UserInputError } from "apollo-server-lambda";
+import { AuthenticationError, UserInputError } from "apollo-server-lambda";
 import { Context } from "../../interfaces/context";
 import signature from "cookie-signature";
 import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
+import { isAdmin } from "../../util/check-auth";
+import { Media, MediaModel } from "../../models/Media";
+import { MediaType } from "../../util/media";
 
 import {
   Query,
@@ -15,6 +18,7 @@ import {
   InputType,
   ID,
   Authorized,
+  Int,
 } from "type-graphql";
 
 require("dotenv").config();
@@ -93,8 +97,8 @@ export class UserResolvers {
         return users;
       }
       return [];
-    } 
-    
+    }
+
     throw new UserInputError("User(s) does not exist");
   }
 
@@ -120,8 +124,8 @@ export class UserResolvers {
       }
 
       return false;
-    } 
-    
+    }
+
     throw new UserInputError("User(s) does not exist");
   }
 
@@ -143,9 +147,27 @@ export class UserResolvers {
     else throw new UserInputError("User not found");
 
     const user = await UserModel.findOne({ $or: lookup });
-    if (user) return { ...(user as any)._doc, token: genQid(context) };
+    if (user)
+      return {
+        ...(user as any)._doc,
+        token: genQid(context),
+        isAdmin: await isAdmin(userID),
+      };
 
     throw new UserInputError("User not found");
+  }
+
+  @Authorized()
+  @Query(() => [User])
+  async getUsers(@Ctx() context: Context): Promise<User[]> {
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+
+    if (!(await isAdmin(userID)))
+      throw new AuthenticationError("Must be admin");
+
+    const users = await UserModel.find({});
+
+    return users;
   }
 
   @Mutation(() => User)
@@ -242,6 +264,7 @@ export class UserResolvers {
     throw new Error("User creation error.");
   }
 
+  @Authorized()
   @Mutation(() => Boolean)
   async followUser(@Arg("username") username: string, @Ctx() context: Context) {
     const userID = context.req.session.userID ? context.req.session.userID : "";
@@ -297,5 +320,85 @@ export class UserResolvers {
     }
 
     throw new UserInputError("User(s) does not exist");
+  }
+
+  @Authorized()
+  @Mutation(() => [Media], { nullable: "items" })
+  async setPermissions(
+    @Arg("principleID", () => ID) principleID: string,
+    @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],
+    @Arg("recursive") recursive: boolean,
+    @Arg("roles", () => [Int], { nullable: "items" }) roles: number[],
+    @Ctx() context: Context
+  ) {
+    const userID = context.req.session.userID ? context.req.session.userID : "";
+
+    if (!isAdmin(userID)) throw new AuthenticationError("Must be admin");
+
+    const puser = await UserModel.findById(principleID);
+
+    if (!puser) throw new UserInputError("User not found");
+
+    const updateACL = async (query: any): Promise<Media[] | null> => {
+      await MediaModel.updateMany(query, {
+        $pull: {
+          acl: {
+            userID: new mongoose.Types.ObjectId(principleID),
+          },
+        },
+      });
+
+      if (roles.length) {
+        await MediaModel.updateMany(query, {
+          $push: {
+            acl: {
+              userID: new mongoose.Types.ObjectId(principleID),
+              role: roles,
+            },
+          },
+        });
+      }
+
+      return MediaModel.find(query).populate({
+        path: "parents.parent",
+        model: "Media",
+      });
+    };
+
+    let uMedia: Media[] = [];
+
+    for (let i = 0; i < mediaID.length; i++) {
+      let cmedia = await updateACL({
+        _id: new mongoose.Types.ObjectId(mediaID[i]),
+      });
+
+      if (!cmedia) continue;
+
+      uMedia.push(cmedia[0]);
+
+      if (recursive) {
+        let recursiveQuery = {};
+
+        if (
+          [MediaType.PLAYLIST, MediaType.COLLECTION].includes(
+            cmedia[0].mediaType
+          )
+        ) {
+          if (!cmedia[0].smart) {
+            recursiveQuery = {
+              "parents.parent": new mongoose.Types.ObjectId(cmedia[0]._id),
+            };
+          }
+        } else if (cmedia[0].mediaType === MediaType.ALBUM) {
+          recursiveQuery = { album: cmedia[0].name };
+        }
+
+        const media = await updateACL(recursiveQuery);
+
+        if (media) uMedia.push(...media);
+      }
+    }
+
+    return uMedia;
   }
 }

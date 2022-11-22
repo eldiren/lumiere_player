@@ -60,6 +60,10 @@ export class User {
   public followers: Follower[];
 
   @Field()
+  @prop()
+  public isAdmin: boolean;
+
+  @Field()
   public token: string;
 }
 

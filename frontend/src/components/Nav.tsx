@@ -36,14 +36,10 @@ import {
   Typography,
   IconButton,
   Popover,
-  FormControl,
-  InputLabel,
-  Select,
   MenuItem,
   Button,
   styled,
   Tooltip,
-  ListItem,
 } from "@mui/material";
 
 import {
@@ -179,19 +175,18 @@ const Nav: React.FC = () => {
           anchorEl={playlistAddAnchorEl}
         >
           <div style={{ padding: "10px" }}>
-            <FormControl fullWidth>
-              <InputLabel id="playlistType">Type</InputLabel>
-              <Select
-                labelId="playlistType"
-                id="playlistTypeSelect"
-                value={playlistType}
-                label="Type"
-                onChange={(e) => setPlaylistType(Number(e.target.value))}
-              >
-                <MenuItem value={2}>Playlist</MenuItem>
-                <MenuItem value={4}>Collection</MenuItem>
-              </Select>
-            </FormControl>
+            <TextField
+              select
+              id="playlistTypeSelect"
+              value={playlistType}
+              label="Type"
+              variant="outlined"
+              fullWidth
+              onChange={(e) => setPlaylistType(Number(e.target.value))}
+            >
+              <MenuItem value={2}>Playlist</MenuItem>
+              <MenuItem value={4}>Collection</MenuItem>
+            </TextField>
             <TextField
               fullWidth
               name="playlistName"

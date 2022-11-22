@@ -1,3 +1,5 @@
+import { Media } from "./media";
+
 export interface RegisterInput {
   username: string;
   email: string;
@@ -12,6 +14,12 @@ export interface AuthInput {
   password: string;
 }
 
+export enum Role {
+  ADMIN = 0,
+  READ,
+  EDIT
+}
+
 export interface User {
   _id: string;
   email: string;
@@ -20,6 +28,7 @@ export interface User {
   createdAt: Date;
   updatedAt: Date;
   token: string;
+  isAdmin: boolean;
   followers: User[];
   following: User[];
 }
@@ -34,9 +43,10 @@ export const emptyUser: User = {
   email: "",
   username: "",
   profileimg: "",
-  createdAt: new Date,
-  updatedAt: new Date,
+  createdAt: new Date(),
+  updatedAt: new Date(),
   token: "",
+  isAdmin: false,
   followers: [],
   following: [],
 };
@@ -61,7 +71,22 @@ export interface GetUserInfoData {
   getUserInfo: User;
 }
 
+export interface GetUsersData {
+  getUsers: User[];
+}
+
 export interface GetUserInfoVars {
   username: string;
   id: string;
+}
+
+export interface SetPermissionsMutationData {
+  setPermissions: Media[];
+}
+
+export interface SetPermissionsMutationVars {
+  principleID: string;
+  mediaID: string[];
+  recursive: boolean;
+  roles: number[];
 }

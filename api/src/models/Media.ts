@@ -74,7 +74,7 @@ export class MediaACL {
   userID: mongoose.Types.ObjectId;
 
   @prop()
-  roles: number[];
+  role: number[];
 }
 
 @modelOptions({ schemaOptions: { collection: "media" } })
@@ -84,7 +84,7 @@ export class Media {
   @prop()
   public _id: mongoose.Types.ObjectId;
 
-  @prop({ type: [MediaACL] })
+  @prop({ _id: false, type: [MediaACL] })
   public acl: MediaACL[];
 
   @Field(() => Int)

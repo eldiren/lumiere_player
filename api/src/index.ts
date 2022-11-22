@@ -20,9 +20,8 @@ const devEnv = ["local", "dev"].includes(process.env.NODE_ENV!);
 export const graphqlHandler = async (event, context, callback) => {
   const schema = buildSchema({
     resolvers,
-    authChecker: ({ context: { req } }, roles) => {
+    authChecker: ({ context: { req } }) => {
       if (req.session.userID) {
-        roles;
         return true;
       }
 

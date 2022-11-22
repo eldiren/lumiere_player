@@ -1,11 +1,21 @@
-import React, { useEffect } from "react";
-import { useClient, useMutation } from "urql";
+import React from "react";
+import { useClient, useMutation, useQuery } from "urql";
 import { Add, Delete } from "@mui/icons-material";
-import { WithContext as ReactTags } from "react-tag-input";
+import { Tag, WithContext as ReactTags } from "react-tag-input";
+import { editMedia, getCollections } from "../utils/state";
+import {
+  GetUsersData,
+  Role,
+  SetPermissionsMutationData,
+  SetPermissionsMutationVars,
+} from "../interfaces/user";
+import { useUserState } from "./UserStateContext";
 
 import {
   addToCollectionMutation,
   deleteCollectionMutation,
+  getUsersQuery,
+  setPermissionsMutation,
   updateMediaMutation,
 } from "../graphql";
 
@@ -24,20 +34,18 @@ import {
 
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogTitle,
   Divider,
-  FormControl,
+  FormControlLabel,
   IconButton,
-  InputLabel,
   MenuItem,
-  Select,
   styled,
   TextField,
   Typography,
 } from "@mui/material";
-import { editMedia, getCollections } from "../utils/state";
 
 interface ContainerProps {
   collections: Media[];
@@ -55,12 +63,82 @@ const FlexRowContainer = styled("div")(() => ({
   alignItems: "center",
 }));
 
+const FlexColumnContainer = styled("div")(() => ({
+  display: "flex",
+  flexDirection: "column",
+}));
+
+const LoReactTags: React.FC<{
+  tags: Tag[];
+  setTags: (t: Tag[]) => void;
+  suggestions?: Tag[];
+  suggestionRequired?: boolean;
+}> = ({ tags, setTags, suggestions, suggestionRequired }) => {
+  const handleArrayInputDrag = (e: {
+    target: { name: string; value: any };
+  }) => {
+    const { value } = e.target;
+
+    let nData = tags.slice();
+
+    nData.splice(value.currPos, 1);
+    nData.splice(value.newPos, 0, value.tag);
+
+    setTags(nData);
+  };
+
+  const handleArrayInputDelete = (idx: number) => {
+    let nData = tags.slice();
+    nData.splice(idx, 1);
+
+    setTags(nData);
+  };
+
+  const handleArrayInputAddition = (e: {
+    target: { name: string; value: Tag };
+  }) => {
+    const { value } = e.target;
+
+    let nData = tags.slice();
+    if (suggestionRequired) {
+      if (!tags.map((t) => t.text).includes(value.text)) nData.push(value);
+    } else nData.push(value);
+
+    setTags(nData);
+  };
+
+  return (
+    <ReactTags
+      tags={tags}
+      handleDelete={(i) => handleArrayInputDelete(i)}
+      handleAddition={(tag) =>
+        handleArrayInputAddition({
+          target: { name: "permissions", value: tag },
+        })
+      }
+      handleDrag={(tag, currPos, newPos) =>
+        handleArrayInputDrag({
+          target: {
+            name: "permissions",
+            value: { tag, currPos, newPos },
+          },
+        })
+      }
+      inputFieldPosition="bottom"
+      autocomplete
+      allowUnique
+      suggestions={suggestions}
+    />
+  );
+};
+
 const AppMediaEditDialog: React.FC<ContainerProps> = ({
   collections,
   open,
   close,
 }) => {
   const client = useClient();
+  const { currentUser } = useUserState();
 
   const [, updateMedia] = useMutation<
     UpdateMediaMutationData,
@@ -74,11 +152,22 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
     DeleteCollectionMutationData,
     DeleteCollectionMutationVars
   >(deleteCollectionMutation);
+  const [, setPermissions] = useMutation<
+    SetPermissionsMutationData,
+    SetPermissionsMutationVars
+  >(setPermissionsMutation);
   const [formValues, setFormValues] = React.useState<MediaUpdateInput[]>([]);
   const [collectionSelect, setCollectionSelect] = React.useState("");
   const [collectionPosition, setCollectionPosition] = React.useState(0);
   const [newMetadataName, setNewMetadataName] = React.useState("");
   const [, setCollectionChange] = React.useState(false);
+  const userSelect = React.useRef<HTMLInputElement>();
+  const recursive = React.useRef<HTMLInputElement | null>(null);
+  const [newPermissions, setNewPermissions] = React.useState<Tag[]>([]);
+
+  const [{ data: users }] = useQuery<GetUsersData>({
+    query: getUsersQuery,
+  });
 
   React.useEffect(() => {
     getCollections(client);
@@ -363,39 +452,103 @@ const AppMediaEditDialog: React.FC<ContainerProps> = ({
         <MarginContainer>
           <Typography variant="h5">Add to Collection</Typography>
           <FlexRowContainer>
-            <FormControl style={{ width: "60%" }} size="small">
-              <InputLabel id="collection">Collection</InputLabel>
-              <Select
-                labelId="collection"
-                id="collectionSelect"
-                value={collectionSelect}
-                label="Collection"
-                onChange={(e) => setCollectionSelect(e.target.value)}
-              >
-                {collections.map((c) => (
-                  <MenuItem value={c._id}>{c.name}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl size="small" style={{ paddingLeft: "10px" }}>
-              <InputLabel id="collectionPosition">Position</InputLabel>
-              <Select
-                labelId="collectionPosition"
-                id="collectionPosition"
-                value={collectionPosition}
-                label="Position"
-                autoWidth
-                onChange={(e) => setCollectionPosition(Number(e.target.value))}
-              >
-                <MenuItem value={CollectionPositionType.Front}>Front</MenuItem>
-                <MenuItem value={CollectionPositionType.Back}>Back</MenuItem>
-              </Select>
-            </FormControl>
+            <TextField
+              style={{ width: "60%" }}
+              size="small"
+              id="collectionSelect"
+              value={collectionSelect}
+              label="Collection"
+              variant="outlined"
+              select
+              onChange={(e) => setCollectionSelect(e.target.value)}
+            >
+              {collections.map((c) => (
+                <MenuItem key={c._id} value={c._id}>
+                  {c.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              size="small"
+              style={{ paddingLeft: "10px" }}
+              id="collectionPosition"
+              value={collectionPosition}
+              label="Position"
+              variant="outlined"
+              select
+              onChange={(e) => setCollectionPosition(Number(e.target.value))}
+            >
+              <MenuItem value={CollectionPositionType.Front}>Front</MenuItem>
+              <MenuItem value={CollectionPositionType.Back}>Back</MenuItem>
+            </TextField>
             <IconButton onClick={handleCollectionAdd}>
               <Add />
             </IconButton>
           </FlexRowContainer>
         </MarginContainer>
+        {currentUser.isAdmin ? (
+          <>
+            <Divider />
+            <MarginContainer>
+              <Typography variant="h5">Add User Permissions</Typography>
+              <FlexColumnContainer>
+                <FlexRowContainer>
+                  <TextField
+                    style={{ width: "60%" }}
+                    id="userSelect"
+                    label="User"
+                    inputRef={userSelect}
+                    inputMode="numeric"
+                    defaultValue=""
+                    variant="outlined"
+                    select
+                  >
+                    {users
+                      ? users.getUsers.map((u) => (
+                          <MenuItem key={u._id} value={u._id}>
+                            {u.username}
+                          </MenuItem>
+                        ))
+                      : null}
+                  </TextField>
+                </FlexRowContainer>
+                <FormControlLabel
+                  control={<Checkbox inputRef={recursive} />}
+                  label="Recursive"
+                />
+                <FlexRowContainer>
+                  <FlexColumnContainer>
+                    <Typography>Permissions</Typography>
+                    <LoReactTags
+                      tags={newPermissions}
+                      setTags={setNewPermissions}
+                      suggestions={[
+                        { id: Role.ADMIN.toString(), text: "Admin" },
+                        { id: Role.EDIT.toString(), text: "Edit" },
+                        { id: Role.READ.toString(), text: "Read" },
+                      ]}
+                      suggestionRequired
+                    />
+                  </FlexColumnContainer>
+                  <Button
+                    style={{ margin: "10px" }}
+                    variant="contained"
+                    onClick={() => {
+                      setPermissions({
+                        principleID: userSelect.current!.value,
+                        mediaID: editMedia.value.map((m) => m._id),
+                        recursive: recursive.current!.checked,
+                        roles: newPermissions.map((p) => parseInt(p.id)),
+                      });
+                    }}
+                  >
+                    Set Permissions
+                  </Button>
+                </FlexRowContainer>
+              </FlexColumnContainer>
+            </MarginContainer>
+          </>
+        ) : null}
         <Divider />
         <form style={{ padding: "20px" }} noValidate>
           <TextField

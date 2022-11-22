@@ -12,3 +12,11 @@ export const authCheck = async (userID: string) => {
     ? { $exists: true }
     : { $elemMatch: { userID: user._id, role: Role.READ } };
 };
+
+export const isAdmin = async (userID: string) => {
+  const user = await UserModel.findById(userID);
+
+  if (user) {
+    return user.role.includes(Role.ADMIN);
+  } else throw new Error("User not found");
+};
