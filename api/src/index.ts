@@ -67,7 +67,7 @@ export const graphqlHandler = async (event, context, callback) => {
   const insertSession = (req: Request, _res: Response, next) => {
     const authHeader = req.headers.authorization;
 
-    if (authHeader) {
+    if (authHeader && !req.headers.cookie) {
       const sessionCookie = authHeader;
       req.headers.cookie = sessionCookie;
     }
