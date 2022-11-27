@@ -163,7 +163,7 @@ export class UserResolvers {
     const userID = context.req.session.userID ? context.req.session.userID : "";
 
     if (!(await isAdmin(userID)))
-      throw new AuthenticationError("Must be admin");
+      throw new UserInputError("Must be admin");
 
     const users = await UserModel.find({});
 
