@@ -6,6 +6,7 @@ import { Request } from "express";
 import Anything from "../anytype";
 import { Context } from "../../interfaces/context";
 import { authCheck } from "../../util/check-auth";
+import axios from "axios";
 
 import {
   Resolver,
@@ -29,6 +30,7 @@ import {
   flattenMetadataQuery,
   MediaType,
 } from "../../util/media";
+import mongoose from "mongoose";
 
 require("dotenv").config();
 
@@ -100,8 +102,10 @@ export class MediaResolvers {
     @Ctx() context: Context,
     @Arg("query") query: string,
     @Arg("limit", () => Int) limit: number,
-    @Arg("offset", () => Int) offset: number
+    @Arg("offset", () => Int) offset: number,
+    @Arg("youtube", { nullable: true }) youtube?: boolean
   ) {
+    let ytMedia: Media[] = [];
     const userID = (context.req.session as any).userID;
 
     const { body } = await client.search({
@@ -128,7 +132,67 @@ export class MediaResolvers {
       acl: await authCheck(userID),
     }).populate("parents.parent");
 
-    return addLocation(media);
+    if (youtube) {
+      const ytSearch = await axios.get(
+        `https://yt.lemnoslife.com/noKey/search?part=snippet&q=${query}&type=video&maxResults=${limit}`
+      );
+
+      if (ytSearch) {
+        const vIDs = ytSearch.data.items.map((itm) => itm.id.videoId);
+        const ytVidList = await axios.get(
+          `https://yt.lemnoslife.com/noKey/videos?part=snippet&id=${vIDs}`
+        );
+        const ytChapters = await axios.get(
+          `https://yt.lemnoslife.com/videos?part=chapters&id=${vIDs}`
+        );
+
+        if (ytChapters && ytVidList) {
+          for (let i = 0; i < ytVidList.data.items.length; i++) {
+            ytMedia.push({
+              _id: new mongoose.Types.ObjectId(),
+              rating: 0,
+              name: ytVidList.data.items[i].snippet.title,
+              bookmarks: ytChapters.data.items[i].chapters.map(
+                (c: { title: string; time: number }) => ({
+                  note: c.title,
+                  time: c.time,
+                })
+              ),
+              mediaType: MediaType.YOUTUBE,
+              metadata: [
+                { name: "youtubeID", value: ytVidList.data.items[i].id },
+                {
+                  name: "artist",
+                  value: ytVidList.data.items[i].snippet.channelTitle,
+                },
+                {
+                  name: "description",
+                  value: ytVidList.data.items[i].snippet.description,
+                },
+                {
+                  name: "year",
+                  value: new Date(
+                    ytVidList.data.items[i].snippet.publishedAt
+                  ).getFullYear(),
+                },
+              ],
+              dateAdded: new Date(ytVidList.data.items[i].snippet.publishedAt),
+              tags: ytVidList.data.items[i].snippet.tags
+                ? ytVidList.data.items[i].snippet.tags
+                : [],
+              acl: [],
+              dateModified: new Date(),
+              parents: [],
+              smart: false,
+              smartQuery: [],
+              local: () => false,
+            });
+          }
+        }
+      }
+    }
+
+    return [...addLocation(media), ...ytMedia];
   }
 
   @Authorized()

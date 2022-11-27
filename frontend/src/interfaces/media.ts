@@ -4,6 +4,7 @@ export enum MediaType {
   Playlist,
   Album,
   Collection,
+  YouTube
 }
 
 export enum MediaUpdateType {
@@ -125,6 +126,7 @@ export interface GetSearchResultsQueryVars {
   query: string;
   limit: number;
   offset: number;
+  youtube: boolean;
 }
 
 export interface UpdateMediaMutationData {

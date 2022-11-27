@@ -14,6 +14,7 @@ export enum MediaType {
   PLAYLIST,
   ALBUM,
   COLLECTION,
+  YOUTUBE
 }
 
 export const MediaUpdateType = {
