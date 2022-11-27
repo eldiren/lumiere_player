@@ -43,7 +43,6 @@ import {
   SkipNext,
   SkipPrevious,
   Delete,
-  Menu,
   PictureInPicture,
 } from "@mui/icons-material";
 
@@ -101,10 +100,12 @@ interface ContainerProps {
   style?: any;
 }
 
+const millisecondsToTime = (time: number) => {
+  return new Date(1000 * time).toISOString().substr(11, 8);
+};
+
 const PlayTimeCounter: React.FC = () => {
-  return (
-    <Typography>{new Date(1000 * currentTime.value).toISOString().substr(11, 8)}</Typography>
-  );
+  return <Typography>{millisecondsToTime(currentTime.value)}</Typography>;
 };
 
 const TimeSlider: React.FC = () => {
@@ -195,7 +196,6 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
     });
   };
 
-
   return (
     <div onClick={(e) => e.stopPropagation()}>
       <MainContainer style={style}>
@@ -218,9 +218,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                 <TrackTitle variant="h6">{currentMedia.value.name}</TrackTitle>
               </div>
               <div>
-                <Typography>
-                  {new Date(duration.value * 1000).toISOString().substr(11, 8)}
-                </Typography>
+                <Typography>{millisecondsToTime(duration.value)}</Typography>
                 <AppMediaMenuButton media={currentMedia.value} />
               </div>
             </TimesContainer>
@@ -255,7 +253,7 @@ const AppCtrls: React.FC<ContainerProps> = ({ style }) => {
                     {currentMedia.value.bookmarks.map((bookmark) => (
                       <ListItemButton key={bookmark.time}>
                         <ListItemText
-                          primary={bookmark.time}
+                          primary={millisecondsToTime(bookmark.time)}
                           secondary={bookmark.note}
                         />
                         <ListItemSecondaryAction>
