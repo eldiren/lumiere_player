@@ -295,7 +295,7 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
           }}
           onTimeUpdate={(e) => {
             currentTime.value = e.currentTarget.currentTime;
-            currentPos.value = e.currentTarget.currentTime / duration.value;
+            currentPos.value = duration.value ? e.currentTarget.currentTime / duration.value : 0;
             setAccumulatedTime(accumulatedTime + 0.2);
           }}
           onEnded={handleEnd}
