@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import bcrpyt from "bcryptjs";
 import { User, UserModel } from "../../models/User";
-import { AuthenticationError, UserInputError } from "apollo-server-lambda";
+import { UserInputError } from "apollo-server-lambda";
 import { Context } from "../../interfaces/context";
 import signature from "cookie-signature";
 import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
@@ -162,8 +162,7 @@ export class UserResolvers {
   async getUsers(@Ctx() context: Context): Promise<User[]> {
     const userID = context.req.session.userID ? context.req.session.userID : "";
 
-    if (!(await isAdmin(userID)))
-      throw new UserInputError("Must be admin");
+    if (!(await isAdmin(userID))) throw new UserInputError("Must be admin");
 
     const users = await UserModel.find({});
 
@@ -333,7 +332,7 @@ export class UserResolvers {
   ) {
     const userID = context.req.session.userID ? context.req.session.userID : "";
 
-    if (!isAdmin(userID)) throw new AuthenticationError("Must be admin");
+    if (!isAdmin(userID)) throw new UserInputError("Must be admin");
 
     const puser = await UserModel.findById(principleID);
 

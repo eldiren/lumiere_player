@@ -298,7 +298,7 @@ export class PlaylistsResolvers {
           [finalQuery, finalSort, finalMatch, finalLimit] =
             await processSmartQuery(
               playlist,
-              plistType.smartQuery,
+              plistType.smartQuery!,
               mediaID,
               userID
             );

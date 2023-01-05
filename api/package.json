@@ -17,7 +17,7 @@
     "apollo-server-core": "^3.10.1",
     "apollo-server-express": "^3.10.2",
     "apollo-server-lambda": "^3.6.3",
-    "axios": "^1.2.0",
+    "axios": "^1.2.1",
     "bcryptjs": "^2.4.3",
     "class-validator": "^0.13.2",
     "connect-mongo": "^4.6.0",

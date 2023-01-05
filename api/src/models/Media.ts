@@ -125,11 +125,11 @@ export class Media {
 
   @Field({ nullable: true })
   @prop()
-  public smart: boolean;
+  public smart?: boolean;
 
   @Field(() => [SmartQuery], { nullable: "itemsAndList" })
   @prop({ _id: false, type: [SmartQuery] })
-  public smartQuery: SmartQuery[];
+  public smartQuery?: SmartQuery[];
 
   @Field()
   local(): boolean {

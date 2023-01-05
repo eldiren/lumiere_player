@@ -73,7 +73,7 @@ class MediaUpdateInput {
 @Resolver()
 export class MediaResolvers {
   @Authorized()
-  @Query(() => Media)
+  @Query(() => Media, { nullable: true })
   async getMedia(
     @Ctx() context: Context,
     @Arg("mediaID", () => ID) mediaID: string
@@ -90,10 +90,11 @@ export class MediaResolvers {
       });
 
       if (media) return addLocation([media])[0];
-      else throw new Error("Media not found.");
     } catch (err) {
-      throw new Error(err);
+      console.log(err);
     }
+    
+    return null;
   }
 
   @Authorized()
@@ -183,8 +184,6 @@ export class MediaResolvers {
               acl: [],
               dateModified: new Date(),
               parents: [],
-              smart: false,
-              smartQuery: [],
               local: () => false,
             });
           }
