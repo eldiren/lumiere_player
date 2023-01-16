@@ -7,6 +7,7 @@ import Anything from "../anytype";
 import { Context } from "../../interfaces/context";
 import { authCheck } from "../../util/check-auth";
 import axios from "axios";
+import mongoose from "mongoose";
 
 import {
   Resolver,
@@ -30,7 +31,6 @@ import {
   flattenMetadataQuery,
   MediaType,
 } from "../../util/media";
-import mongoose from "mongoose";
 
 require("dotenv").config();
 
@@ -147,13 +147,14 @@ export class MediaResolvers {
           `https://yt.lemnoslife.com/videos?part=chapters&id=${vIDs}`
         );
 
-        if (ytChapters && ytVidList) {
+        
+        if (ytChapters && ytVidList && ytChapters.data && ytVidList.data) {
           for (let i = 0; i < ytVidList.data.items.length; i++) {
             ytMedia.push({
               _id: new mongoose.Types.ObjectId(),
               rating: 0,
               name: ytVidList.data.items[i].snippet.title,
-              bookmarks: ytChapters.data.items[i].chapters.map(
+              bookmarks: ytChapters.data.items[i].chapters.chapters.map(
                 (c: { title: string; time: number }) => ({
                   note: c.title,
                   time: c.time,
