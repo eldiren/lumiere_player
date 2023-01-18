@@ -1,162 +1,216 @@
-import React from "react";
-import { useQuery, useMutation, useClient } from "urql";
-import { usePlaylistState } from "./AppPlaylistContext";
-import { MoreVert, Refresh } from "@mui/icons-material";
-import { Waypoint } from "react-waypoint";
-import AppMediaListItem from "./AppMediaListItem";
-import AppMediaMenuButton from "./AppMediaMenuButton";
+<script lang="ts">
+  import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import Waypoint from "svelte-waypoint";
+  import AppMediaListItem from "./AppMediaListItem.svelte";
+  import CircularProgress from "@smui/circular-progress";
+  import IconButton from "@smui/icon-button";
+  import Button from "@smui/button";
+  import List, { Subheader } from "@smui/list";
+  import { flip } from "svelte/animate";
 
-import {
-  getMediaQuery,
-  getPlaylistMediaQuery,
-  reorderPlaylistMutation,
-} from "../graphql";
+  import {
+    dndzone,
+    overrideItemIdKeyNameBeforeInitialisingDndZones,
+    type DndEvent,
+  } from "svelte-dnd-action";
 
-import {
-  Box,
-  List,
-  CircularProgress,
-  ListSubheader,
-  Button,
-  IconButton,
-  Typography,
-  styled,
-} from "@mui/material";
+  import {
+    playlist,
+    getMedia,
+    toggleNextMedia,
+    togglePrevMedia,
+    currentMedia,
+    editMedia,
+    openInfo,
+    appDrawerOpen,
+  } from "./AppStore";
 
-import {
-  emptyMedia,
-  GetMediaQueryData,
-  GetPlaylistMediaData,
-  GetPlaylistMediaVars,
-  Media,
-  MediaType,
-  ReorderPlaylistMutationData,
-  ReorderPlaylistMutationVars,
-} from "../interfaces/media";
+  import {
+    getMediaQuery,
+    getPlaylistMediaQuery,
+    reorderPlaylistMutation,
+  } from "../graphql";
 
-import {
-  DragDropContext,
-  Draggable,
-  Droppable,
-  DropResult,
-} from "react-beautiful-dnd";
+  import {
+    emptyMedia,
+    type GetPlaylistMediaData,
+    type GetPlaylistMediaVars,
+    type Media,
+    MediaType,
+    type ReorderPlaylistMutationData,
+    type ReorderPlaylistMutationVars,
+    type GetMediaQueryData,
+    type GetMediaQueryVars,
+  } from "../interfaces/media";
 
-import {
-  currentMedia,
-  editMedia,
-  getMedia,
-  openInfo,
-  toggleNextMedia,
-  togglePrevMedia,
-} from "../utils/state";
+  export let style: any = undefined;
+  const client = getContextClient();
+  let infoMedia: Media[] = [];
+  let showSelect = false;
+  let dragDisabled = true;
+  let getPlaylistMediaResult: OperationResultStore<
+    GetPlaylistMediaData,
+    GetPlaylistMediaVars
+  >;
+  let listItems: Media[];
+  let diskHeads: { head: string; idx: number }[];
+  const flipDurationMs = 200;
+  let getMediaResult: OperationResultStore<
+    GetMediaQueryData,
+    GetMediaQueryVars
+  >;
 
-const ButtonContainer = styled("div")(() => ({
-  display: "flex",
-  alignItems: "center",
-  flexDirection: "row",
-}));
+  overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
 
-interface ContainerProps {
-  style?: any;
-}
-
-const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
-  const client = useClient();
-  const { playlist, setPlaylist } = usePlaylistState();
-  const [infoMedia, setInfoMedia] = React.useState<Media[]>([]);
-  const [showSelect, setShowSelect] = React.useState(false);
-
-  const [{ data: playlistMedia }] = useQuery<GetMediaQueryData>({
+  $: getMediaResult = queryStore<GetMediaQueryData, GetMediaQueryVars>({
+    client,
     query: getMediaQuery,
-    variables: { mediaID: playlist.id },
+    variables: { mediaID: $playlist.id },
   });
 
-  const [{ data, fetching }] = useQuery<
+  $: getPlaylistMediaResult = queryStore<
     GetPlaylistMediaData,
     GetPlaylistMediaVars
   >({
+    client,
     query: getPlaylistMediaQuery,
     variables: {
       playlist: {
-        id: playlist.id,
-        name: playlist.name,
-        mediaType: playlist.mediaType,
+        id: $playlist.id,
+        name: $playlist.name,
+        mediaType: $playlist.mediaType,
       },
       limit: 10,
-      mediaID: playlist.offsetID,
-      reset: playlist.reset,
+      mediaID: $playlist.offsetID,
+      reset: $playlist.reset,
     },
   });
 
-  const [, reorderPlaylist] = useMutation<
-    ReorderPlaylistMutationData,
-    ReorderPlaylistMutationVars
-  >(reorderPlaylistMutation);
-
-  React.useEffect(() => {
-    if (data) {
-      if (togglePrevMedia.value) {
-        const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e._id === currentMedia.value._id
-        );
-        if (mIdx > 0) {
-          const prevMedia: Media = data.getPlaylistMedia[mIdx - 1];
-          if (prevMedia) getMedia(client, prevMedia._id);
-        }
-        togglePrevMedia.value = false;
-      }
-
-      if (toggleNextMedia.value) {
-        const mIdx = data.getPlaylistMedia.findIndex(
-          (e: Media) => e._id === currentMedia.value._id
-        );
-        if (mIdx < data.getPlaylistMedia.length) {
-          const nextMedia: Media = data.getPlaylistMedia[mIdx + 1];
-          if (nextMedia) getMedia(client, nextMedia._id);
-        }
-        toggleNextMedia.value = false;
-      }
-    }
-  }, [togglePrevMedia.value, toggleNextMedia.value]);
-
-  const handleOpenInfo = (item: Media[]) => {
-    editMedia.value = infoMedia;
-    openInfo.value = true;
+  const refetchPlaylistMedia = () => {
+    queryStore<GetPlaylistMediaData, GetPlaylistMediaVars>({
+      client,
+      query: getPlaylistMediaQuery,
+      variables: {
+        playlist: {
+          id: $playlist.id,
+          name: $playlist.name,
+          mediaType: $playlist.mediaType,
+        },
+        limit: 10,
+        mediaID: "",
+        reset: true,
+      },
+    });
   };
 
-  const handleOnDragEnd = (result: DropResult) => {
-    if (
-      !result.destination ||
-      (result.destination.droppableId === result.source.droppableId &&
-        result.destination.index === result.source.index)
-    )
-      return;
+  $: if (
+    $getPlaylistMediaResult &&
+    !$getPlaylistMediaResult.fetching &&
+    $getPlaylistMediaResult.data
+  ) {
+    listItems = $getPlaylistMediaResult.data.getPlaylistMedia.slice();
+
+    diskHeads = [];
+
+    if ($playlist.mediaType === MediaType.Album) {
+      let oldDiskNumber = -1;
+
+      listItems.forEach((mItem, idx) => {
+        let dIdx = mItem.metadata.findIndex((m) => m.name === "diskNumber");
+        let dnIdx = mItem.metadata.findIndex((m) => m.name === "diskName");
+
+        if (dIdx > -1) {
+          const diskNumber = mItem.metadata[dIdx].value;
+          if (diskNumber !== oldDiskNumber) {
+            oldDiskNumber = diskNumber;
+            dnIdx > -1
+              ? diskHeads.push({ head: mItem.metadata[dnIdx].value, idx })
+              : diskHeads.push({ head: `Disk ${diskNumber}`, idx });
+          }
+        }
+      });
+    }
+  }
+
+  $: if (
+    ($togglePrevMedia || $toggleNextMedia) &&
+    $getPlaylistMediaResult.data
+  ) {
+    if ($togglePrevMedia) {
+      const mIdx = $getPlaylistMediaResult.data.getPlaylistMedia.findIndex(
+        (e: Media) => e._id === $currentMedia._id
+      );
+      if (mIdx > 0) {
+        const prevMedia: Media =
+          $getPlaylistMediaResult.data.getPlaylistMedia[mIdx - 1];
+        if (prevMedia) getMedia(client, prevMedia._id);
+      }
+      togglePrevMedia.set(false);
+    }
+
+    if ($toggleNextMedia) {
+      const mIdx = $getPlaylistMediaResult.data.getPlaylistMedia.findIndex(
+        (e: Media) => e._id === $currentMedia._id
+      );
+      if (mIdx < $getPlaylistMediaResult.data.getPlaylistMedia.length) {
+        const nextMedia: Media =
+          $getPlaylistMediaResult.data.getPlaylistMedia[mIdx + 1];
+        if (nextMedia) getMedia(client, nextMedia._id);
+      }
+      toggleNextMedia.set(false);
+    }
+  }
+
+  const handleOpenInfo = (item: Media[]) => {
+    editMedia.set(infoMedia);
+    openInfo.set(true);
+  };
+
+  const handleConsider = (evt: CustomEvent<DndEvent<Media>>) => {
+    console.log("considering");
+    listItems = evt.detail.items;
+  };
+
+  const handleOnDragEnd = (evt: CustomEvent<DndEvent<Media>>) => {
+    listItems = evt.detail.items;
 
     if (
-      [MediaType.Playlist, MediaType.Collection].includes(playlist.mediaType)
+      [MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
     ) {
-      const media = data?.getPlaylistMedia;
+      const media: Media[] = $getPlaylistMediaResult.data.getPlaylistMedia;
       if (media) {
-        const srcIdx = result.source.index;
-        const destIdx = result.destination.index;
+        const srcIdx = media.findIndex((m) => m._id === evt.detail.info.id);
+        const destIdx = evt.detail.items.findIndex(
+          (m: Media) => m._id === evt.detail.info.id
+        );
         const pIdx = media[destIdx].parents.findIndex(
-          (p) => p.parent._id === playlist.id
+          (p) => p.parent._id === $playlist.id
         );
 
-        if (pIdx > -1) {
-          reorderPlaylist({
-            playlist: {
-              id: playlist.id,
-              name: playlist.name,
-              mediaType: playlist.mediaType,
+        if (srcIdx > -1 && destIdx > -1 && pIdx > -1) {
+          mutationStore<
+            ReorderPlaylistMutationData,
+            ReorderPlaylistMutationVars
+          >({
+            client,
+            query: reorderPlaylistMutation,
+            variables: {
+              playlist: {
+                id: $playlist.id,
+                name: $playlist.name,
+                mediaType: $playlist.mediaType,
+              },
+              mediaID: evt.detail.info.id,
+              destinationOrder: media[destIdx].parents[pIdx].order,
+              after: srcIdx < destIdx,
             },
-            mediaID: media[srcIdx]._id,
-            destinationOrder: media[destIdx].parents[pIdx].order,
-            after: srcIdx < destIdx,
           });
         }
       }
     }
+
+    dragDisabled = true;
   };
 
   const handleSelect = (media: Media) => {
@@ -166,175 +220,137 @@ const AppMediaList: React.FC<ContainerProps> = ({ style }) => {
     if (mIdx > -1) mSelected = mSelected.filter((m) => m._id !== media._id);
     else mSelected.push(media);
 
-    setInfoMedia(mSelected);
+    infoMedia = mSelected;
   };
 
   const handleSelectAll = () => {
     let mSelected: Media[] = [];
 
-    data?.getPlaylistMedia.forEach((m) => {
+    $getPlaylistMediaResult.data.getPlaylistMedia.forEach((m) => {
       mSelected.push(m);
     });
 
-    setInfoMedia(mSelected);
+    infoMedia = mSelected;
   };
 
-  React.useEffect(() => {
-    if (!showSelect) setInfoMedia([]);
-  }, [showSelect]);
+  $: if (!showSelect) infoMedia = [];
 
-  return (
-    <>
-      <Box style={style} flexDirection="column">
-        <List
-          subheader={
-            <ListSubheader
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-              }}
-            >
-              <ButtonContainer>
-                <div>{playlist.name}</div>
-                <IconButton
-                  onClick={() => {
-                    setPlaylist({
-                      id: playlist.id,
-                      name: playlist.name,
-                      mediaType: playlist.mediaType,
-                      offsetID: "",
-                      reset: true,
-                    });
-                  }}
-                >
-                  <Refresh />
-                </IconButton>
-                <AppMediaMenuButton
-                  media={playlistMedia ? playlistMedia.getMedia : emptyMedia}
-                />
-                {showSelect ? (
-                  <Button variant="contained" onClick={() => handleSelectAll()}>
-                    <Typography>Select All</Typography>
-                  </Button>
-                ) : null}
-              </ButtonContainer>
-              <ButtonContainer>
-                <Button
-                  variant="contained"
-                  onClick={() => setShowSelect(!showSelect)}
-                >
-                  {showSelect ? (
-                    <Typography>Cancel</Typography>
-                  ) : (
-                    <Typography>Select</Typography>
-                  )}
-                </Button>
-                {showSelect ? (
-                  <IconButton onClick={() => handleOpenInfo(infoMedia)}>
-                    <MoreVert />
-                  </IconButton>
-                ) : null}
-              </ButtonContainer>
-            </ListSubheader>
-          }
+  const startDrag = () => {
+    dragDisabled = false;
+  };
+  const stopDrag = () => {
+    dragDisabled = true;
+  };
+
+  const diskHead = (idx: number): string => {
+    const hIdx = diskHeads.findIndex((h) => h.idx === idx);
+
+    return hIdx > -1 ? diskHeads[hIdx].head : "";
+  };
+</script>
+
+<div style={`${style} display: flex; flex-direction: column`}>
+  <List twoLine avatarList>
+    <Subheader
+      style="display: flex; justify-content: space-between; position:sticky; top: 0; z-index: 1; background-color:black; margin:0; align-items: center;"
+    >
+      <div class="buttonContainer">
+        <div>{$playlist.name}</div>
+        <IconButton class="material-icons" on:click={refetchPlaylistMedia}>
+          refresh
+        </IconButton>
+        <IconButton
+          class="material-icons"
+          on:click={() => {
+            editMedia.set([
+              $getMediaResult &&
+              !$getMediaResult.fetching &&
+              $getMediaResult.data
+                ? $getMediaResult.data.getMedia
+                : emptyMedia,
+            ]);
+            appDrawerOpen.set(true);
+          }}
         >
-          {fetching ? (
-            <CircularProgress />
-          ) : data ? (
-            <DragDropContext onDragEnd={handleOnDragEnd}>
-              <Droppable droppableId="mediaDroppable">
-                {(provided, _snapshot) => (
-                  <div ref={provided.innerRef} {...provided.droppableProps}>
-                    {(() => {
-                      let elements: JSX.Element[] = [];
-                      let oldDiskNumber = -1;
-                      let diskNumber = undefined;
+          menu
+        </IconButton>
+        {#if showSelect}
+          <Button variant="raised" on:click={() => handleSelectAll()}>
+            <p>Select All</p>
+          </Button>
+        {/if}
+      </div>
+      <div class="buttonContainer">
+        <Button variant="raised" on:click={() => (showSelect = !showSelect)}>
+          {#if showSelect}
+            <p>Cancel</p>
+          {:else}
+            <p>Select</p>
+          {/if}
+        </Button>
+        {#if showSelect}
+          <IconButton
+            class="material-icons"
+            on:click={() => handleOpenInfo(infoMedia)}
+          >
+            more_vert
+          </IconButton>
+        {/if}
+      </div>
+    </Subheader>
+    {#if $getPlaylistMediaResult && $getPlaylistMediaResult.fetching}
+      <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+    {:else if $getPlaylistMediaResult && !$getPlaylistMediaResult.fetching && $getPlaylistMediaResult.data}
+      <div
+        use:dndzone={{
+          items: listItems,
+          dragDisabled,
+          flipDurationMs,
+        }}
+        on:consider={handleConsider}
+        on:finalize={handleOnDragEnd}
+      >
+        {#each listItems as media, idx (media._id)}
+          <div animate:flip={{ duration: flipDurationMs }}>
+            {#if diskHead(idx)}
+              <p>{diskHead(idx)}</p>
+            {/if}
+            <AppMediaListItem
+              {media}
+              selected={infoMedia.findIndex((m) => m._id === media._id) > -1}
+              on:select={() => handleSelect(media)}
+              on:startDrag={startDrag}
+              on:stopDrag={stopDrag}
+              {showSelect}
+            />
+          </div>
+        {/each}
+      </div>
+      {#if $getPlaylistMediaResult && !$getPlaylistMediaResult.fetching && $getPlaylistMediaResult.data}
+        <Waypoint
+          once={false}
+          on:enter={() => {
+            playlist.set({
+              id: $playlist.id,
+              name: $playlist.name,
+              mediaType: $playlist.mediaType,
+              offsetID:
+                $getPlaylistMediaResult.data.getPlaylistMedia.slice(-1)[0]._id,
+              reset: false,
+            });
+          }}
+        />
+      {/if}
+    {:else}
+      <p>No Media</p>
+    {/if}
+  </List>
+</div>
 
-                      for (let i = 0; i < data.getPlaylistMedia.length; i++) {
-                        let dIdx = data.getPlaylistMedia[i].metadata.findIndex(
-                          (m) => m.name === "diskNumber"
-                        );
-                        let dnIdx = data.getPlaylistMedia[i].metadata.findIndex(
-                          (m) => m.name === "diskNames"
-                        );
-
-                        if (
-                          dIdx > -1 &&
-                          playlist.mediaType === MediaType.Album
-                        ) {
-                          diskNumber =
-                            data.getPlaylistMedia[i].metadata[dIdx].value;
-                          if (diskNumber !== oldDiskNumber) {
-                            oldDiskNumber = diskNumber;
-                            elements.push(
-                              dnIdx > -1 ? (
-                                <Typography>
-                                  {
-                                    data.getPlaylistMedia[i].metadata[dnIdx]
-                                      .value[diskNumber - 1]
-                                  }
-                                </Typography>
-                              ) : (
-                                <Typography>Disk {diskNumber}</Typography>
-                              )
-                            );
-                          }
-                        }
-
-                        elements.push(
-                          <Draggable
-                            key={data.getPlaylistMedia[i]._id}
-                            draggableId={data.getPlaylistMedia[i]._id}
-                            index={i}
-                          >
-                            {(provided, _snapshot) => (
-                              <AppMediaListItem
-                                innerRef={provided.innerRef}
-                                {...provided.draggableProps}
-                                {...provided.dragHandleProps}
-                                media={data.getPlaylistMedia[i]}
-                                selected={
-                                  infoMedia.findIndex(
-                                    (m) =>
-                                      m._id === data.getPlaylistMedia[i]._id
-                                  ) > -1
-                                }
-                                onSelect={() =>
-                                  handleSelect(data.getPlaylistMedia[i])
-                                }
-                                showSelect={showSelect}
-                              />
-                            )}
-                          </Draggable>
-                        );
-                      }
-                      return elements;
-                    })()}
-                    {fetching ? null : (
-                      <Waypoint
-                        onEnter={() => {
-                          setPlaylist({
-                            id: playlist.id,
-                            name: playlist.name,
-                            mediaType: playlist.mediaType,
-                            offsetID: data.getPlaylistMedia.slice(-1)[0]._id,
-                            reset: false,
-                          });
-                        }}
-                      />
-                    )}
-                    {provided.placeholder}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
-          ) : (
-            <p>No Media</p>
-          )}
-        </List>
-      </Box>
-    </>
-  );
-};
-
-export default AppMediaList;
+<style>
+  .buttonContainer {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+  }
+</style>

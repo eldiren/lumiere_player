@@ -1,365 +1,321 @@
-import React from "react";
-import { useQuery, useMutation, useClient } from "urql";
-import { useNavNotificationState } from "./AppStateContext";
-import { usePlaylistState } from "./AppPlaylistContext";
-import debounce from "../utils/debounce";
-import { getCollections, getMedia } from "../utils/state";
-import DefaultProfile from "../assets/img/default.png";
-import { useUserState } from "./UserStateContext";
-import { Waypoint } from "react-waypoint";
+<script lang="ts">
+  import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { MediaType } from "../interfaces/media";
+  import DefaultProfile from "../assets/img/default.png";
+  import Waypoint from "svelte-waypoint";
+  import Tooltip, { Wrapper } from "@smui/tooltip";
+  import CircularProgress from "@smui/circular-progress";
+  import TextField from "@smui/textfield";
+  import IconButton from "@smui/icon-button";
+  import Select, { Option } from "@smui/select";
+  import Menu from "@smui/menu";
+  import Button from "@smui/button";
+  import Badge from "@smui-extra/badge";
 
-import {
-  addMediaFromFolderMutation,
-  addPlaylistMutation,
-  getSearchResultsQuery,
-} from "../graphql";
+  import {
+    currentUser,
+    playlist,
+    navNotifications,
+    getCollections,
+    getMedia,
+    notificationDrawerOpen,
+    currentMedia,
+  } from "./AppStore";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Help,
-  PermMedia,
-  PlaylistAdd,
-  Search,
-} from "@mui/icons-material";
+  import List, {
+    Item,
+    Separator,
+    Text,
+    PrimaryText,
+    SecondaryText,
+    Graphic,
+  } from "@smui/list";
 
-import {
-  Avatar,
-  CircularProgress,
-  ClickAwayListener,
-  List,
-  ListItemButton,
-  ListItemAvatar,
-  ListItemText,
-  Popper,
-  TextField,
-  Typography,
-  IconButton,
-  Popover,
-  MenuItem,
-  Button,
-  styled,
-  Tooltip,
-} from "@mui/material";
+  import {
+    addMediaFromFolderMutation,
+    addPlaylistMutation,
+    getSearchResultsQuery,
+  } from "../graphql";
 
-import {
-  AddMediaFromFolderMutationData,
-  AddMediaFromFolderMutationVars,
-  AddPlaylistMutationData,
-  AddPlaylistMutationVars,
-  GetSearchResultsQueryData,
-  GetSearchResultsQueryVars,
-  MediaType,
-} from "../interfaces/media";
+  import type {
+    AddMediaFromFolderMutationData,
+    AddMediaFromFolderMutationVars,
+    AddPlaylistMutationData,
+    AddPlaylistMutationVars,
+    GetSearchResultsQueryData,
+    GetSearchResultsQueryVars,
+  } from "../interfaces/media";
 
-const MainContainer = styled("nav")(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "repeat(3, auto)",
-  padding: "10px",
-  alignItems: "center",
-  backgroundColor: theme.palette.primary.main,
-}));
-
-const LogoContainer = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "row",
-  alignItems: "center",
-}));
-
-const SearchContainer = styled("div")(() => ({
-  display: "flex",
-  alignItems: "flex-end",
-  justifyContent: "flex-end",
-}));
-
-const NotificationContainer = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "row",
-}));
-
-const SearchListContainer = styled("div")(() => ({
-  width: "55vw",
-  height: "45vh",
-}));
-
-const Nav: React.FC = () => {
-  const client = useClient();
-  const { setPlaylist } = usePlaylistState();
-  const { currentUser } = useUserState();
-  const { navNotifications } = useNavNotificationState();
-  const [currentNotification, setCurrentNotification] = React.useState(0);
-  const [searchAnchorEl, setSearchAnchorEl] =
-    React.useState<null | HTMLElement>(null);
-  const [playlistType, setPlaylistType] = React.useState(2);
-  const [playlistName, setPlaylistName] = React.useState("");
-  const [folderLocation, setFolderLocation] = React.useState("");
-  const [playlistAddAnchorEl, setPlaylistAddAnchorEl] =
-    React.useState<HTMLButtonElement | null>(null);
-  const [mediaFolderAddAnchorEl, setMediaFolderAddAnchorEl] =
-    React.useState<HTMLButtonElement | null>(null);
-  const searchOpen = Boolean(searchAnchorEl);
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [searchOffset, setSearchOffset] = React.useState(0);
-  const playlistAddOpen = Boolean(playlistAddAnchorEl);
-  const mediaFolderAddOpen = Boolean(mediaFolderAddAnchorEl);
-  const [, addPlaylist] = useMutation<
+  let searchMenu: Menu;
+  let playlistAddMenu: Menu;
+  let mediaFolderAddMenu: Menu;
+  let playlistType = 2;
+  let playlistName = "";
+  let folderLocation = "";
+  let searchInput = "";
+  let searchQuery = "";
+  let searchOffset = 0;
+  let searchResult: OperationResultStore<
+    GetSearchResultsQueryData,
+    GetSearchResultsQueryVars
+  >;
+  let addPlaylistResult: OperationResultStore<
     AddPlaylistMutationData,
     AddPlaylistMutationVars
-  >(addPlaylistMutation);
-  const [, addMediaFromFolder] = useMutation<
+  >;
+  let addMediaFromFolderResult: OperationResultStore<
     AddMediaFromFolderMutationData,
     AddMediaFromFolderMutationVars
-  >(addMediaFromFolderMutation);
+  >;
+  let timer: NodeJS.Timeout;
 
-  const [{ data, fetching, stale }] = useQuery<
+  const client = getContextClient();
+
+  $: searchResult = queryStore<
     GetSearchResultsQueryData,
     GetSearchResultsQueryVars
   >({
+    client,
     query: getSearchResultsQuery,
-    variables: { query: searchQuery, limit: 10, offset: searchOffset },
+    variables: {
+      query: searchQuery,
+      limit: 10,
+      offset: searchOffset,
+    },
   });
 
-  const searchMediaCall = (e: any) => {
-    setSearchQuery(e.target.value);
+  const genSearchLine = (res) => {
+    let artist = res.metadata.find((e: any) => e.name === "artist")?.value;
+    artist = artist ? artist + " - " : "";
+    return `${artist}${
+      {
+        [MediaType.AudioTrack]: "Track",
+        [MediaType.VideoTrack]: "Video",
+        [MediaType.Playlist]: "Playlist",
+        [MediaType.Album]: "Album",
+        [MediaType.Collection]: "Collection",
+      }[res.mediaType]
+    }`;
   };
 
-  const searchMedia = React.useCallback(debounce(searchMediaCall), []);
-
-  const handleOpenSearch = (e: any) => {
-    if (!searchAnchorEl) setSearchAnchorEl(e.currentTarget);
+  const searchMedia = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      searchQuery = searchInput;
+    }, 1500);
   };
+
+  $: if ($addPlaylistResult && $addPlaylistResult.data) {
+    getCollections(client);
+  }
 
   const handleAddPlaylist = () => {
-    setPlaylistAddAnchorEl(null);
-    addPlaylist({
-      name: playlistName,
-      type: playlistType,
-    }).then((res) => {
-      if (res.data) {
-        getCollections(client);
-      }
+    playlistAddMenu.setOpen(false);
+
+    addPlaylistResult = mutationStore<
+      any,
+      AddPlaylistMutationData,
+      AddPlaylistMutationVars
+    >({
+      client,
+      query: addPlaylistMutation,
+      variables: {
+        name: playlistName,
+        type: playlistType,
+      },
     });
+
+    playlistName = "";
   };
 
   const handleAddMediaFolder = () => {
-    setMediaFolderAddAnchorEl(null);
-    addMediaFromFolder({
-      folder: folderLocation,
+    mediaFolderAddMenu.setOpen(false);
+
+    addMediaFromFolderResult = mutationStore<
+      any,
+      AddMediaFromFolderMutationData,
+      AddMediaFromFolderMutationVars
+    >({
+      client,
+      query: addMediaFromFolderMutation,
+      variables: { folder: folderLocation },
     });
+
+    folderLocation = "";
   };
+</script>
 
-  return (
-    <MainContainer>
-      <LogoContainer>
-        <div style={{ display: "flex", gap: "5px", flexDirection: "row" }}>
-          <img
-            style={{ width: "30px", height: "30px" }}
-            src={
-              currentUser.profileimg ? currentUser.profileimg : DefaultProfile
-            }
-          />
-          <Typography>{currentUser.username}</Typography>
-        </div>
-        <Tooltip title="Add Playlist or Collection">
-          <IconButton
-            onClick={(e) => {
-              setPlaylistAddAnchorEl(e.currentTarget);
-            }}
-          >
-            <PlaylistAdd />
-          </IconButton>
-        </Tooltip>
-        <Popover
-          onClose={() => setPlaylistAddAnchorEl(null)}
-          open={playlistAddOpen}
-          anchorEl={playlistAddAnchorEl}
-        >
-          <div style={{ padding: "10px" }}>
-            <TextField
-              select
-              id="playlistTypeSelect"
-              value={playlistType}
-              label="Type"
-              variant="outlined"
-              fullWidth
-              onChange={(e) => setPlaylistType(Number(e.target.value))}
-            >
-              <MenuItem value={2}>Playlist</MenuItem>
-              <MenuItem value={4}>Collection</MenuItem>
-            </TextField>
-            <TextField
-              fullWidth
-              name="playlistName"
-              label="Name"
-              onChange={(e: any) => setPlaylistName(e.target.value)}
-            />
-            <Button
-              variant="contained"
-              style={{ marginTop: "5px" }}
-              onClick={handleAddPlaylist}
-            >
-              Add
-            </Button>
-          </div>
-        </Popover>
-        <Tooltip title="Add Media from folder">
-          <IconButton
-            onClick={(e) => {
-              setMediaFolderAddAnchorEl(e.currentTarget);
-            }}
-          >
-            <PermMedia />
-          </IconButton>
-        </Tooltip>
-        <Popover
-          onClose={() => setMediaFolderAddAnchorEl(null)}
-          open={mediaFolderAddOpen}
-          anchorEl={mediaFolderAddAnchorEl}
-        >
-          <div style={{ padding: "10px" }}>
-            <TextField
-              fullWidth
-              name="folderLocation"
-              label="Folder"
-              onChange={(e: any) => setFolderLocation(e.target.value)}
-            />
-            <Button
-              variant="contained"
-              style={{ marginTop: "5px" }}
-              onClick={handleAddMediaFolder}
-            >
-              Add
-            </Button>
-          </div>
-        </Popover>
-      </LogoContainer>
-      {navNotifications.length > 0 ? (
-        <NotificationContainer>
-          <IconButton
-            onClick={() => {
-              if (currentNotification - 1 < 0)
-                setCurrentNotification(navNotifications.length - 1);
-              else setCurrentNotification(currentNotification - 1);
-            }}
-          >
-            <ChevronLeft />
-          </IconButton>
-          {navNotifications[currentNotification]}
-          <IconButton
-            onClick={() => {
-              if (currentNotification + 1 > navNotifications.length - 1)
-                setCurrentNotification(0);
-              else setCurrentNotification(currentNotification + 1);
-            }}
-          >
-            <ChevronRight />
-          </IconButton>
-        </NotificationContainer>
-      ) : (
-        <div></div>
-      )}
-      <SearchContainer>
-        <div>
-          <Search />
-        </div>
-        <TextField
-          onClick={handleOpenSearch}
-          onChange={searchMedia}
-          style={{ width: 200 }}
-        />
-      </SearchContainer>
-      <Popper
-        open={searchOpen}
-        anchorEl={searchAnchorEl}
-        placement="bottom-start"
-        style={{ zIndex: 2 }}
+<nav class="mainContainer">
+  <div class="logoContainer">
+    <div style="display: flex; gap: 5px; flex-direction: row;">
+      <img
+        style="width: 30px; height: 30px"
+        src={$currentUser.profileimg ? $currentUser.profileimg : DefaultProfile}
+        alt="profile"
+      />
+      <p>{$currentUser.username}</p>
+    </div>
+
+    <Wrapper>
+      <IconButton
+        class="material-icons"
+        on:click={() => playlistAddMenu.setOpen(true)}
       >
-        <ClickAwayListener onClickAway={() => setSearchAnchorEl(null)}>
-          <div
-            style={{
-              backgroundColor: "#333",
-              height: "30vh",
-              overflowY: "scroll",
-            }}
-          >
-            <SearchListContainer>
-              <List>
-                {data ? (
-                  data.search.length > 0 ? (
-                    data.search.map((res) => {
-                      return (
-                        <ListItemButton
-                          key={res._id}
-                          divider
-                          onClick={() => {
-                            switch (res.mediaType) {
-                              case MediaType.AudioTrack:
-                              case MediaType.VideoTrack:
-                                getMedia(client, res._id);
-                                break;
-                              case MediaType.Playlist:
-                              case MediaType.Album:
-                              case MediaType.Collection:
-                                setPlaylist({
-                                  id: res._id,
-                                  name: res.name,
-                                  mediaType: res.mediaType,
-                                  offsetID: "",
-                                  reset: false,
-                                });
-                                break;
-                            }
-                            setSearchAnchorEl(null);
-                          }}
-                        >
-                          <ListItemAvatar>
-                            <Avatar variant="square">
-                              <Help />
-                            </Avatar>
-                          </ListItemAvatar>
-                          <ListItemText
-                            primary={res.name}
-                            secondary={(() => {
-                              let artist = res.metadata.find(
-                                (e: any) => e.name === "artist"
-                              )?.value;
-                              artist = artist ? artist + " - " : "";
-                              return `${artist}${
-                                {
-                                  [MediaType.AudioTrack]: "Track",
-                                  [MediaType.VideoTrack]: "Video",
-                                  [MediaType.Playlist]: "Playlist",
-                                  [MediaType.Album]: "Album",
-                                  [MediaType.Collection]: "Collection",
-                                }[res.mediaType]
-                              }`;
-                            })()}
-                          />
-                        </ListItemButton>
-                      );
-                    })
-                  ) : (
-                    <Typography>No results</Typography>
-                  )
-                ) : (
-                  <Typography>Type into search</Typography>
-                )}
-                {fetching || stale ? (
-                  <CircularProgress />
-                ) : (
-                  <Waypoint
-                    onEnter={() => {
-                      setSearchOffset(data ? data.search.length : 0);
-                    }}
-                  />
-                )}
-              </List>
-            </SearchListContainer>
-          </div>
-        </ClickAwayListener>
-      </Popper>
-    </MainContainer>
-  );
-};
+        playlist_add
+      </IconButton>
+      <Tooltip>Add Playlist or Collection</Tooltip>
+    </Wrapper>
+    <Menu bind:this={playlistAddMenu}>
+      <div style="padding: 10px">
+        <Select id="playlistTypeSelect" label="Type" bind:value={playlistType}>
+          <Option value={2}>Playlist</Option>
+          <Option value={4}>Collection</Option>
+        </Select>
+        <TextField name="playlistName" label="Name" bind:value={playlistName} />
+        <Button
+          variant="raised"
+          style="margin-top: 5px"
+          on:click={handleAddPlaylist}
+        >
+          Add
+        </Button>
+      </div>
+    </Menu>
 
-export default Nav;
+    <Wrapper>
+      <IconButton
+        class="material-icons"
+        on:click={() => mediaFolderAddMenu.setOpen(true)}
+      >
+        perm_media
+      </IconButton>
+      <Tooltip>Add Media from folder</Tooltip>
+    </Wrapper>
+    <Menu bind:this={mediaFolderAddMenu}>
+      <div style="padding: 10px">
+        <TextField
+          name="folderLocation"
+          label="Folder"
+          bind:value={folderLocation}
+        />
+        <Button
+          variant="raised"
+          style="margin-top: 5px"
+          on:click={handleAddMediaFolder}
+        >
+          Add
+        </Button>
+      </div>
+    </Menu>
+  </div>
+  <div class="searchContainer">
+    <div class="material-icons">search</div>
+    <TextField
+      on:click={() => searchMenu.setOpen(true)}
+      on:keyup={searchMedia}
+      name="search"
+      bind:value={searchInput}
+      style="height:auto;"
+    />
+    <div>
+      <IconButton style="position: relative;">
+        <IconButton
+          class="material-icons"
+          on:click={() => notificationDrawerOpen.set(true)}>info</IconButton
+        >
+        {#if $navNotifications.length > 0}
+          <Badge aria-label="unread notification count"
+            >{$navNotifications.length}</Badge
+          >
+        {/if}
+      </IconButton>
+    </div>
+  </div>
+  <Menu bind:this={searchMenu} style="z-index: 2">
+    <div style=" background-color: #333; height: 30vh; overflow-y: scroll; ">
+      <div class="searchListContainer">
+        <List twoLine avatarList>
+          {#if $searchResult && !$searchResult.fetching && $searchResult.data && $searchResult.data.search.length > 0}
+            {#each $searchResult.data.search as res (res._id)}
+              <Item
+                on:click={() => {
+                  switch (res.mediaType) {
+                    case MediaType.AudioTrack:
+                    case MediaType.VideoTrack:
+                      getMedia(client, res._id);
+                      break;
+                    case MediaType.Playlist:
+                    case MediaType.Album:
+                    case MediaType.Collection:
+                      playlist.set({
+                        id: res._id,
+                        name: res.name,
+                        mediaType: res.mediaType,
+                        offsetID: "",
+                        reset: false,
+                      });
+                      break;
+                  }
+                  searchMenu.setOpen(false);
+                }}
+              >
+                <Graphic>
+                  <div class="material-icons">help</div>
+                </Graphic>
+                <Text>
+                  <PrimaryText>{res.name}</PrimaryText>
+                  <SecondaryText>{genSearchLine(res)}</SecondaryText>
+                </Text>
+              </Item>
+              <Separator />
+            {/each}
+          {:else}
+            <p>No results</p>
+          {/if}
+          {#if $searchResult && ($searchResult.fetching || $searchResult.stale)}
+            <CircularProgress
+              style="height: 32px; width: 32px;"
+              indeterminate
+            />
+          {:else}
+            <Waypoint
+              once={false}
+              on:enter={() => {
+                searchOffset = $searchResult.data?.search.length || 0;
+              }}
+            />
+          {/if}
+        </List>
+      </div>
+    </div>
+  </Menu>
+</nav>
+
+<style>
+  .mainContainer {
+    display: flex;
+    padding: 10px;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--mdc-theme--primary-bg);
+  }
+
+  .logoContainer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .searchContainer {
+    display: flex;
+    align-self: flex-end;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .searchListContainer {
+    width: 55vw;
+    height: 45vh;
+  }
+</style>

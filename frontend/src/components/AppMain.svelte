@@ -1,147 +1,192 @@
-import React from "react";
-import AppPlayer from "./AppPlayer";
-import AppMediaList from "./AppMediaList";
-import AppPlaylist from "./AppPlaylist";
-import AppCtrls from "./AppCtrls";
-import Nav from "./Nav";
-import { MusicNote, PlayArrow, PlaylistPlay } from "@mui/icons-material";
-import { useTheme, useMediaQuery, Tabs, Tab, styled } from "@mui/material";
+<script lang="ts">
+  import Nav from "./Nav.svelte";
+  import AppPlayer from "./AppPlayer.svelte";
+  import AppMediaList from "./AppMediaList.svelte";
+  import AppPlaylist from "./AppPlaylist.svelte";
+  import AppCtrls from "./AppCtrls.svelte";
+  import Tab, { Label, Icon } from "@smui/tab";
+  import TabBar from "@smui/tab-bar";
+  import MediaQuery from "./MediaQuery.svelte";
+  import {
+    appDrawerOpen,
+    currentUser,
+    notificationDrawerOpen,
+  } from "./AppStore";
+  import AppMediaMenu from "./AppMediaMenu.svelte";
+  import AppNotification from "./AppNotification.svelte";
+  import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
+  import { getUserInfoQuery } from "../graphql";
 
-interface ComponentProps {
-  selectedTab: number;
-}
+  import Drawer, {
+    Scrim,
+    AppContent,
+    Content,
+    Header,
+    Title,
+  } from "@smui/drawer";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { getContextClient, queryStore } from "@urql/svelte";
 
-const navHeight = 60;
-const playerHeight = 114;
-const Main = styled("div")(() => ({
-  display: "grid",
-  height: "100vh",
-  gridTemplateRows: "repeat(2, auto)",
-  overflow: "hidden",
-}));
+  let tabs = [
+    { label: "Media", icon: "music_note" },
+    { label: "Playlist", icon: "playlist_play" },
+    { label: "Player", icon: "play_arrow" },
+  ];
 
-const NavContainer = styled("div")(() => ({
-  height: `${navHeight}px`,
-}));
+  let selectedTab = tabs[0];
+  const navHeight = 60;
+  const client = getContextClient();
 
-const MobileMain = styled("div")(() => ({
-  display: "grid",
-  height: "100%",
-  overflow: "hidden",
-  gridAutoRows: `calc((100vh - ${navHeight}px) - 72px) 72px`,
-}));
+  let getUserInfoResult: OperationResultStore<GetUserInfoData, GetUserInfoVars>;
 
-const MobileMediaList = styled("div")(() => ({
-  overflowY: "scroll",
-}));
+  $: if ($currentUser._id) {
+    getUserInfoResult = queryStore<GetUserInfoData, GetUserInfoVars>({
+      client,
+      query: getUserInfoQuery,
+    });
+  }
 
-const MobilePlaylist = styled("div", {
-  shouldForwardProp: (props) => props !== "selectedTab",
-})<ComponentProps>(({ selectedTab }) => ({
-  display: selectedTab === 1 ? "block" : "none",
-  overflowY: "scroll",
-}));
+  $: if (
+    $getUserInfoResult &&
+    !$getUserInfoResult.fetching &&
+    $getUserInfoResult.data
+  ) {
+    currentUser.set($getUserInfoResult.data.getUserInfo);
+  }
+</script>
 
-const MobileMedia = styled("div", {
-  shouldForwardProp: (props) => props !== "selectedTab",
-})<ComponentProps>(({ selectedTab }) => ({
-  display: selectedTab === 0 ? "grid" : "none",
-  overflow: "hidden",
-}));
+<Drawer fixed={false} variant="modal" bind:open={$appDrawerOpen}>
+  <Header>
+    <Title>Media Menu</Title>
+  </Header>
+  <Content><AppMediaMenu /></Content>
+</Drawer>
+<Scrim fixed={false} />
 
-const MobilePlayer = styled("div", {
-  shouldForwardProp: () => true,
-})<ComponentProps>(({ selectedTab }) => ({
-  display: selectedTab === 2 ? "block" : "none",
-  overflow: "hidden",
-}));
+<Drawer fixed={false} variant="modal" bind:open={$notificationDrawerOpen}>
+  <Header>
+    <Title>Notifications</Title>
+  </Header>
+  <Content><AppNotification /></Content>
+</Drawer>
+<Scrim fixed={false} on:click={() => notificationDrawerOpen.set(false)} />
 
-const WebMain = styled("div")(() => ({
-  display: "grid",
-  height: "100%",
-  gridTemplateColumns: "1fr 3fr",
-}));
-
-const LeftSection = styled("section")(() => ({
-  display: "grid",
-  height: `calc(100vh - ${navHeight}px)`,
-}));
-
-const WebPlaylist = styled("div")(() => ({
-  overflowY: "scroll",
-}));
-
-const WebMedia = styled("div")(() => ({
-  overflowY: "scroll",
-}));
-
-const RightSection = styled("section")(() => ({
-  display: "grid",
-  height: `calc(100vh - ${navHeight}px)`,
-}));
-
-const AppMain: React.FC = () => {
-  const [selectedTab, setSelectedTab] = React.useState(0);
-
-  const theme = useTheme();
-  const xsDown = useMediaQuery(theme.breakpoints.down("sm"));
-
-  return (
-    <Main>
-      <NavContainer>
-        <Nav />
-      </NavContainer>
-      {xsDown ? (
-        <>
-          <MobileMain>
-            <MobileMedia selectedTab={selectedTab}>
-              <MobileMediaList>
-                <AppMediaList />
-              </MobileMediaList>
-              <div>
-                <AppCtrls />
-              </div>
-            </MobileMedia>
-            <MobilePlaylist selectedTab={selectedTab}>
-              <AppPlaylist />
-            </MobilePlaylist>
-            <MobilePlayer selectedTab={selectedTab}>
-              <AppPlayer />
-            </MobilePlayer>
-            <div>
-              <Tabs
-                centered
-                variant="fullWidth"
-                value={selectedTab}
-                onChange={(_, newValue: number) => setSelectedTab(newValue)}
-              >
-                <Tab label="Media" icon={<MusicNote />} id="playing" />
-                <Tab label="Playlist" icon={<PlaylistPlay />} id="playlist" />
-                <Tab label="Player" icon={<PlayArrow />} id="play" />
-              </Tabs>
-            </div>
-          </MobileMain>
-        </>
-      ) : (
-        <WebMain>
-          <LeftSection>
-            <WebPlaylist>
-              <AppPlaylist />
-            </WebPlaylist>
-            <AppPlayer />
-          </LeftSection>
-          <RightSection>
-            <WebMedia>
+<AppContent>
+  <div class="main">
+    <div style="height: {navHeight}px;">
+      <Nav />
+    </div>
+    <MediaQuery query="(max-width: 600px)" let:matches>
+      {#if matches}
+        <div class="mobileMain" style="--nav-height: {navHeight}px">
+          <div
+            style={`display: ${
+              selectedTab.label === "Media" ? "grid" : "none"
+            }`}
+            class="mobileMedia"
+          >
+            <div class="mobileMediaList">
               <AppMediaList />
-            </WebMedia>
-            <div>
-              <AppCtrls />
             </div>
-          </RightSection>
-        </WebMain>
-      )}
-    </Main>
-  );
-};
+            <div><AppCtrls /></div>
+          </div>
+          <div
+            style={`display: ${
+              selectedTab.label === "Playlist" ? "block" : "none"
+            }`}
+            class="mobilePlaylist"
+          >
+            <AppPlaylist />
+          </div>
+          <div
+            style={`display: ${
+              selectedTab.label === "Player" ? "block" : "none"
+            }`}
+            class="mobilePlayer"
+          >
+            <AppPlayer />
+          </div>
+          <div>
+            <TabBar {tabs} let:tab bind:active={selectedTab}>
+              <Tab {tab}>
+                <Label>{tab.label}</Label>
+                <Icon class="material-icons">{tab.icon}</Icon>
+              </Tab>
+            </TabBar>
+          </div>
+        </div>
+      {:else}
+        <div class="webMain">
+          <section style="--nav-height: {navHeight}px" class="leftSection">
+            <div class="webPlaylist">
+              <AppPlaylist />
+            </div>
+            <AppPlayer />
+          </section>
+          <section style="--nav-height: {navHeight}px" class="rightSection">
+            <div class="webMedia">
+              <AppMediaList />
+            </div>
+            <div><AppCtrls /></div>
+          </section>
+        </div>
+      {/if}
+    </MediaQuery>
+  </div>
+</AppContent>
 
-export default AppMain;
+<style>
+  .main {
+    display: grid;
+    height: 100vh;
+    grid-template-rows: repeat(2, auto);
+    overflow: hidden;
+  }
+
+  .mobileMain {
+    display: grid;
+    height: 100%;
+    overflow: hidden;
+    grid-auto-rows: calc(100vh - var(--nav-height) px - 72px) 72px;
+  }
+
+  .mobileMediaList {
+    overflow-y: scroll;
+  }
+
+  .mobilePlaylist {
+    overflow-y: scroll;
+  }
+
+  .mobileMedia {
+    overflow: hidden;
+  }
+
+  .mobilePlayer {
+    overflow: hidden;
+  }
+
+  .webMain {
+    display: grid;
+    height: 100%;
+    grid-template-columns: 1fr 3fr;
+  }
+
+  .leftSection {
+    display: grid;
+    height: calc(100vh - var(--nav-height));
+  }
+
+  .webPlaylist {
+    overflow-y: scroll;
+  }
+
+  .webMedia {
+    overflow-y: scroll;
+  }
+
+  .rightSection {
+    display: grid;
+    height: calc(100vh - var(--nav-height));
+  }
+</style>

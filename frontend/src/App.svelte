@@ -1,46 +1,40 @@
-import React from "react";
-import AppMediaEditDialog from "./components/AppMediaEditDialog";
-import { collections, openInfo } from "./utils/state";
-import AppMain from "./components/AppMain";
-import AppLogin from "./components/AppLogin";
-import { Redirect, Route, Switch } from "react-router-dom";
-import { useUserState } from "./components/UserStateContext";
-import { CircularProgress, Paper } from "@mui/material";
-import AppSignUp from "./components/AppSignUp";
+<script lang="ts">
+  import Paper from "@smui/paper";
+  import CircularProgress from "@smui/circular-progress";
+  import AppLogin from "./components/AppLogin.svelte";
+  import AppMain from "./components/AppMain.svelte";
+  import AppSignUp from "./components/AppSignUp.svelte";
+  import UrqlContext from "./components/UrqlContext.svelte";
+  import AppMediaEditDialog from "./components/AppMediaEditDialog.svelte";
+  import "material-icons/iconfont/material-icons.css";
 
-const App: React.FC = () => {
-  const { currentUser, fetchingUser } = useUserState();
+  import {
+    currentUser,
+    fetchingUser,
+    signup,
+    forgot,
+  } from "./components/AppStore";
+</script>
 
-  return (
-    <Paper style={{ height: "100vh", overflow: "hidden" }}>
-      <AppMediaEditDialog
-        collections={collections.value}
-        open={openInfo.value}
-        close={() => openInfo.value = false}
-      />
-      {fetchingUser ? (
-        <div
-          style={{
-            display: "flex",
-            marginTop: "50%",
-            justifyContent: "center",
-            justifyItems: "center",
-          }}
-        >
-          <CircularProgress />
-        </div>
-      ) : (
-        <Switch>
-          <Route exact path="/">
-            {!currentUser._id ? <AppLogin /> : <AppMain />}
-          </Route>
-          <Route exact path="/sign-up">
-            {!currentUser._id ? <AppSignUp /> : <Redirect to="/" />}
-          </Route>
-        </Switch>
-      )}
-    </Paper>
-  );
-};
-
-export default App;
+<UrqlContext>
+  <Paper
+    variant="unelevated"
+    style="height: 100vh; overflow: hidden; padding: 0px"
+  >
+    <AppMediaEditDialog />
+    {#if $fetchingUser}
+      <div
+        style=" display: flex; margin-top: 50%; justify-content: center;
+        justify-items: center; "
+      >
+        <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+      </div>
+    {:else if $signup}
+      <AppSignUp />
+    {:else if $currentUser._id}
+      <AppMain />
+    {:else}
+      <AppLogin />
+    {/if}
+  </Paper>
+</UrqlContext>

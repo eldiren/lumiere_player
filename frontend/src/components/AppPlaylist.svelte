@@ -1,177 +1,170 @@
-import React from "react";
-import { useDropzone } from "react-dropzone";
-import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
-import { useMutation, useQuery } from "urql";
-import { usePlaylistState } from "./AppPlaylistContext";
-import { Refresh } from "@mui/icons-material";
-import { useNavNotificationState } from "./AppStateContext";
-import { NavOperationType } from "../interfaces/navnotification";
+<script lang="ts">
+  import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
+  import { mutationStore, queryStore, getContextClient } from "@urql/svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { NavOperationType } from "../interfaces/navnotification";
+  import { playlist, navNotifications } from "./AppStore";
+  import List, { Item, Text } from "@smui/list";
+  import Dropzone from "svelte-file-dropzone";
+  import IconButton from "@smui/icon-button";
+  import CircularProgress from "@smui/circular-progress";
+  import Separator from "@smui/list/src/Separator.svelte";
 
-import {
-  CreateMediaUrlsMutationData,
-  CreateMediaUrlsMutationVars,
-  GetPlaylistsData,
-  GetPlaylistsVars,
-  MediaType,
-} from "../interfaces/media";
+  import {
+    type CreateMediaUrlsMutationData,
+    type CreateMediaUrlsMutationVars,
+    type GetPlaylistsData,
+    type GetPlaylistsVars,
+    MediaType,
+  } from "../interfaces/media";
 
-import {
-  Box,
-  List,
-  ListItem,
-  CircularProgress,
-  ListItemText,
-  Typography,
-  styled,
-  IconButton,
-} from "@mui/material";
+  const client = getContextClient();
+  let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;
+  let isDragActive: boolean = false;
+  let filteredUploadFiles: File[] = [];
 
-const Heading = styled(Typography)(() => ({
-  padding: "10px 0px 10px 20px",
-  variant: "h5",
-}));
-
-interface DropzoneProps {
-  isDragActive: boolean;
-}
-
-const Dropzone = styled("div", {
-  shouldForwardProp: (props) => props !== "isDragActive",
-})<DropzoneProps>(({ isDragActive }) => ({
-  backgroundColor: isDragActive ? "rgba(150,0,0,.2)" : "",
-}));
-
-const AppPlaylist: React.FC = () => {
-  const { setPlaylist } = usePlaylistState();
-  const { addNavNotification } = useNavNotificationState();
-  const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
-  const [{ fetching, data }, refetch] = useQuery<
-    GetPlaylistsData,
-    GetPlaylistsVars
-  >({ query: getPlaylistsQuery });
-  const [, createMediaUrls] = useMutation<
-    CreateMediaUrlsMutationData,
-    CreateMediaUrlsMutationVars
-  >(createMediaUrlsMutation);
-
-  React.useEffect(() => {
-    const handleDrop = async () => {
-      const filteredUploadFiles = uploadFiles.filter(
-        (f) => f.name.endsWith("mp3") || f.name.endsWith("mp4")
-      );
-      const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
-
-      createMediaUrls({ fileNames }).then((result) => {
-        if (result.data) {
-          const signedUrls: string[] = result.data.createMediaUrls;
-
-          for (let i in filteredUploadFiles) {
-            addNavNotification({
-              operation: NavOperationType.Upload,
-              note: `Uploading ${filteredUploadFiles[i].name}`,
-              file: filteredUploadFiles[i],
-              url: signedUrls[i],
-            });
-          }
-        }
-      });
-    };
-
-    if (uploadFiles.length > 0) handleDrop();
-  }, [uploadFiles]);
-
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop: setUploadFiles,
-    noClick: true,
+  const getPlaylistsResult = queryStore<GetPlaylistsData, GetPlaylistsVars>({
+    client: getContextClient(),
+    query: getPlaylistsQuery,
   });
 
-  return (
-    <Box flexDirection="column">
-      <List>
-        <Dropzone {...getRootProps({ isDragActive })}>
-          <input {...getInputProps()} />
-          <Heading variant="h5">Library</Heading>
-          <ListItem
-            divider
-            button
-            onClick={() =>
-              setPlaylist({
-                id: "000000000000000000000000",
-                name: "Library",
-                mediaType: MediaType.Playlist,
-                offsetID: "",
-                reset: false,
-              })
-            }
-          >
-            Library
-          </ListItem>
-          <ListItem
-            divider
-            button
-            onClick={() =>
-              setPlaylist({
-                id: "000000000000000000000000",
-                name: "Albums",
-                mediaType: MediaType.Playlist,
-                offsetID: "",
-                reset: false,
-              })
-            }
-          >
-            Albums
-          </ListItem>
-          <ListItem
-            divider
-            button
-            onClick={() =>
-              setPlaylist({
-                id: "000000000000000000000000",
-                name: "videos",
-                mediaType: MediaType.Playlist,
-                offsetID: "",
-                reset: false,
-              })
-            }
-          >
-            Videos
-          </ListItem>
-        </Dropzone>
-        <div style={{ display: "flex", flexDirection: "row" }}>
-          <Heading variant="h5">Playlists</Heading>
-          <IconButton onClick={() => refetch()}>
-            <Refresh />
-          </IconButton>
-        </div>
-        {fetching ? (
-          <CircularProgress />
-        ) : data ? (
-          data.getPlaylists.map((p) => {
-            return (
-              <ListItem
-                key={p._id}
-                divider
-                button
-                onClick={(e) =>
-                  setPlaylist({
-                    id: p._id,
-                    name: p.name,
-                    mediaType: p.mediaType,
-                    offsetID: "",
-                    reset: false,
-                  })
-                }
-              >
-                <ListItemText primary={p.name} />
-              </ListItem>
-            );
-          })
-        ) : (
-          <p>No Playlists</p>
-        )}
-      </List>
-    </Box>
-  );
-};
+  const refetchPlaylist = () => {
+    queryStore<GetPlaylistsData, GetPlaylistsVars>({
+      client: getContextClient(),
+      query: getPlaylistsQuery,
+      requestPolicy: "network-only",
+    });
+  };
 
-export default AppPlaylist;
+  const handleDrop = (e) => {
+    const { acceptedFiles } = e.detail;
+
+    const filteredUploadFiles = acceptedFiles.filter(
+      (f: File) => f.name.endsWith("mp3") || f.name.endsWith("mp4")
+    );
+    const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
+
+    createMediaUrlsResult = mutationStore<
+      any,
+      CreateMediaUrlsMutationData,
+      CreateMediaUrlsMutationVars
+    >({
+      client,
+      query: createMediaUrlsMutation,
+      variables: { fileNames },
+    });
+  };
+
+  $: if (
+    $createMediaUrlsResult &&
+    !$createMediaUrlsResult.fetching &&
+    $createMediaUrlsResult.data
+  ) {
+    const signedUrls: string[] = $createMediaUrlsResult.data.createMediaUrls;
+
+    for (let i in filteredUploadFiles) {
+      navNotifications.addNavNotification({
+        id: crypto.randomUUID(),
+        operation: NavOperationType.Upload,
+        note: `Uploading ${filteredUploadFiles[i].name}`,
+        file: filteredUploadFiles[i],
+        url: signedUrls[i],
+        completed: false,
+        loaded: 0,
+        progress: 0,
+        total: 0,
+      });
+    }
+  }
+</script>
+
+<div class="display:flex; flex-direction: column">
+  <List>
+    <Dropzone
+      containerStyles={`
+      align-items: flex-start;
+      border: none;
+      background-color: var(--mdc-theme-surface, #212125);
+      color: var(--mdc-theme-text-primary-on-background, white);
+      ${isDragActive && "background-color: rgba(150,0,0,.2)"}`}
+      on:drop={handleDrop}
+      on:dragover={() => (isDragActive = true)}
+      on:dragleave={() => (isDragActive = false)}
+      noClick
+    >
+      <h2 class="heading">Library</h2>
+      <Item
+        on:click={() =>
+          playlist.set({
+            id: "000000000000000000000000",
+            name: "Library",
+            mediaType: MediaType.Playlist,
+            offsetID: "",
+            reset: false,
+          })}
+      >
+        Library
+      </Item>
+      <Separator />
+      <Item
+        on:click={() =>
+          playlist.set({
+            id: "000000000000000000000000",
+            name: "Albums",
+            mediaType: MediaType.Playlist,
+            offsetID: "",
+            reset: false,
+          })}
+      >
+        Albums
+      </Item>
+      <Separator />
+      <Item
+        on:click={() =>
+          playlist.set({
+            id: "000000000000000000000000",
+            name: "videos",
+            mediaType: MediaType.Playlist,
+            offsetID: "",
+            reset: false,
+          })}
+      >
+        Videos
+      </Item>
+    </Dropzone>
+    <div style="display: flex; align-items: center; flex-direction: row">
+      <h5 class="heading" style="padding: 10px; margin: 0">Playlists</h5>
+      <IconButton class="material-icons" on:click={refetchPlaylist}>
+        refresh
+      </IconButton>
+    </div>
+    {#if $getPlaylistsResult && $getPlaylistsResult.fetching}
+      <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+    {:else if $getPlaylistsResult && !$getPlaylistsResult.fetching && $getPlaylistsResult.data}
+      {#each $getPlaylistsResult.data.getPlaylists as p}
+        <Item
+          on:click={() =>
+            playlist.set({
+              id: p._id,
+              name: p.name,
+              mediaType: p.mediaType,
+              offsetID: "",
+              reset: false,
+            })}
+        >
+          <Text>{p.name}</Text>
+        </Item>
+        <Separator />
+      {/each}
+    {:else}
+      <p>No Playlists</p>
+    {/if}
+  </List>
+</div>
+
+<style>
+  .heading {
+    padding: 10px 0px 10px 20px;
+    margin: 0;
+  }
+</style>

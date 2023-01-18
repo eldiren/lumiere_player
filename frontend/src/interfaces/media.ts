@@ -4,10 +4,11 @@ export enum MediaType {
   Playlist,
   Album,
   Collection,
-  YouTube
+  YouTube,
 }
 
 export enum MediaUpdateType {
+  Unchanged = -1,
   Add = 0,
   Edit,
   Delete,
@@ -114,8 +115,8 @@ export interface GetCollectionsQueryData {
 }
 
 export interface GetCollectionsQueryVars {
-  limit: number;
-  offset: number;
+  limit?: number;
+  offset?: number;
 }
 
 export interface GetSearchResultsQueryData {
@@ -126,7 +127,7 @@ export interface GetSearchResultsQueryVars {
   query: string;
   limit: number;
   offset: number;
-  youtube: boolean;
+  youtube?: boolean;
 }
 
 export interface UpdateMediaMutationData {
@@ -251,4 +252,5 @@ export const emptyMedia: Media = {
   smart: false,
   smartQuery: "",
   local: false,
+  albumID: "",
 };

@@ -1,165 +1,149 @@
-import React from "react";
-import { useMutation, useQuery } from "urql";
-import { loginMutation } from "../graphql";
-import { TextField, Button, styled } from "@mui/material";
-import { useUserState } from "./UserStateContext";
-import { Link } from "react-router-dom";
-import LumiereLogo from "../assets/icon/icon.png";
-import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-import { Capacitor } from "@capacitor/core";
+<script lang="ts">
+  import { loginMutation } from "../graphql";
+  import TextField from "@smui/textfield";
+  import HelperText from "@smui/textfield/helper-text";
+  import Button from "@smui/button";
+  import LumiereLogo from "../assets/icon/icon.png";
+  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
+  import { Capacitor } from "@capacitor/core";
+  import { currentUser, signup, forgot } from "./AppStore";
+  import { mutationStore, getContextClient } from "@urql/svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
 
-import {
-  AuthInput,
-  AuthMutationData,
-  AuthMutationVars,
-} from "../interfaces/user";
+  import type {
+    AuthInput,
+    AuthMutationData,
+    AuthMutationVars,
+  } from "../interfaces/user";
 
 
-const Main = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "column",
-  height: "100%",
-  alignItems: "center",
-  marginTop: "150px",
-  padding: "20px",
-  overflow: "hidden",
-}));
+  let client = getContextClient();
+  let username = "";
+  let password = "";
+  let authResult: OperationResultStore<AuthMutationData, AuthMutationVars>;
 
-const BtnContainer = styled("div")(() => ({
-  display: "grid",
-  justifyContent: "center",
-  alignItems: "center",
-  paddingTop: "20px",
-}));
+  let validationErrors = {} as AuthInput;
 
-const NoAccountContainer = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "row",
-  alignContent: "center",
-}));
+  $: if ($authResult && !$authResult.fetching && $authResult.error) {
+    let errs: AuthInput = {} as AuthInput;
 
-const Login: React.FC = () => {
-  const { setCurrentUser } = useUserState();
+    console.log($authResult.error);
+    $authResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
+      (e: { property: string; constraints: any }) => {
+        errs[e.property as keyof AuthInput] =
+          e.constraints[Object.keys(e.constraints)[0]];
+      }
+    );
+    validationErrors = errs;
+  }
 
-  const [formValues, setFormValues] = React.useState({
-    username: "",
-    password: "",
-  });
-
-  const [inputValues, setInputValues] = React.useState<AuthInput>({
-    password: "",
-  });
-
-  const [validationErrors, setValidationErrors] = React.useState<AuthInput>(
-    {} as AuthInput
-  );
-
-  const [, authUser] = useMutation<AuthMutationData, AuthMutationVars>(
-    loginMutation
-  );
+  $: if ($authResult && !$authResult.fetching && $authResult.data) {
+    if (["ios", "android"].includes(Capacitor.getPlatform())) {
+      SecureStoragePlugin.set({
+        key: "sessionID",
+        value: $authResult.data.auth.token,
+      }).then((res) => console.log(res));
+    }
+    currentUser.set($authResult.data.auth);
+    localStorage.setItem("user", JSON.stringify({...$authResult.data.auth, token: undefined}));
+  }
 
   const emailregx: RegExp = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
 
-  const formInputChange = (e: any) => {
-    const { name, value } = e.target;
-    setFormValues({
-      ...formValues,
-      [name]: value,
-    });
-  };
-
   const handleLoginUser = () => {
-    if (emailregx.test(formValues.username)) {
-      setInputValues({
-        password: formValues.password,
-        email: formValues.username,
-      });
-    } else {
-      setInputValues({
-        password: formValues.password,
-        username: formValues.username,
-      });
-    }
+    let inputValues: AuthInput = {} as AuthInput;
 
-    authUser({ authInput: inputValues }).then((res) => {
-      if (res.error) {
-        let errs: AuthInput = {} as AuthInput;
+    emailregx.test(username)
+      ? (inputValues["email"] = username)
+      : (inputValues["username"] = username);
+    inputValues["password"] = password;
 
-        res.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
-          (e: { property: string; constraints: any }) => {
-            errs[e.property as keyof AuthInput] =
-              e.constraints[Object.keys(e.constraints)[0]];
-          }
-        );
-
-        setValidationErrors(errs);
-      } else {
-        if (res.data) {
-          if (["ios", "android"].includes(Capacitor.getPlatform())) {
-            SecureStoragePlugin.set({
-              key: "sessionID",
-              value: res.data.auth.token,
-            }).then((res) => console.log(res));
-          }
-
-          setCurrentUser(res.data.auth);
-        }
-      }
+    authResult = mutationStore<any, AuthMutationData, AuthMutationVars>({
+      client,
+      query: loginMutation,
+      variables: { authInput: inputValues },
     });
   };
+</script>
 
-  return (
-    <Main>
-      <div>
-        <img
-          src={LumiereLogo}
-          style={{ width: "170px", height: "100%" }}
-          alt="Lumiere Player Logo"
-        />
-      </div>
-      <div>
-        <TextField
-          autoFocus
-          fullWidth
-          error={validationErrors.username ? true : false}
-          label="Username, or Email"
-          helperText={validationErrors.username}
-          name="username"
-          value={formValues.username}
-          onChange={formInputChange}
-        />
-      </div>
-      <div>
-        <TextField
-          error={validationErrors.password ? true : false}
-          fullWidth
-          label="Password"
-          helperText={validationErrors.password}
-          name="password"
-          type="password"
-          value={formValues.password}
-          onChange={formInputChange}
-        />
-      </div>
-      <BtnContainer>
-        <Button variant="contained" color="primary" onClick={handleLoginUser}>
-          Log In
-        </Button>
-      </BtnContainer>
+<div class="main">
+  <div>
+    <img
+      src={LumiereLogo}
+      style="width: 170px; height: 100%"
+      alt="Lumiere Player Logo"
+    />
+  </div>
+  <div>
+    <TextField
+      invalid={validationErrors.username ? true : false}
+      label="Username, or Email"
+      name="username"
+      bind:value={username}
+    >
+      <HelperText>{validationErrors.username || ""}</HelperText>
+    </TextField>
+  </div>
+  <div>
+    <TextField
+      invalid={validationErrors.password ? true : false}
+      label="Password"
+      name="password"
+      type="password"
+      bind:value={password}
+    >
+      <HelperText>{validationErrors.password || ""}</HelperText>
+    </TextField>
+  </div>
+  <div class="btnContainer">
+    <Button variant="raised" color="primary" on:click={handleLoginUser}>
+      Log In
+    </Button>
+  </div>
 
-      <div style={{ marginTop: "10px" }}>
-        <Button color="secondary" component={Link} to="forgot">
-          Forgot your email or password?
-        </Button>
-      </div>
-      <NoAccountContainer>
-        <p>Don't have an account?</p>
-        <Button color="primary" component={Link} to="/sign-up">
-          Sign up
-        </Button>
-      </NoAccountContainer>
-    </Main>
-  );
-};
+  <div style="margin-top: 10px">
+    <Button
+      color="secondary"
+      on:click={() => {
+        forgot.set(true);
+      }}
+    >
+      Forgot your email or password?
+    </Button>
+  </div>
+  <div class="noAccountContainer">
+    <p>Don't have an account?</p>
+    <Button
+      color="primary"
+      on:click={() => {
+        signup.set(true);
+      }}
+    >
+      Sign up
+    </Button>
+  </div>
+</div>
 
-export default Login;
+<style>
+  .main {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    align-items: center;
+    overflow: hidden;
+    justify-content: center;
+  }
+
+  .btnContainer {
+    display: grid;
+    justify-content: center;
+    align-items: center;
+    padding-top: 20px;
+  }
+
+  .noAccountContainer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+</style>

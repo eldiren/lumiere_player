@@ -1,61 +1,36 @@
-import React, { useContext } from "react";
-import { offlineExchange } from "@urql/exchange-graphcache";
-import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
-import { Playlist } from "../interfaces/media";
-import { useDatabaseState } from "./DatabaseStateContext";
-import { getUserInfoQuery } from "../graphql";
-import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-import { Capacitor } from "@capacitor/core";
+<script lang="ts">
+  import { offlineExchange } from "@urql/exchange-graphcache";
+  import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
+  import type { Playlist } from "../interfaces/media";
+  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
+  import { Capacitor } from "@capacitor/core";
+  import { fetchingUser, currentUser, database } from "./AppStore";
+  import { setContextClient } from "@urql/svelte";
+  import { authExchange } from "@urql/exchange-auth";
+  import { emptyUser, type GetAuthInput } from "../interfaces/user";
 
-import {
-  emptyUser,
-  GetUserInfoData,
-  GetUserInfoVars,
-  User,
-} from "../interfaces/user";
-
-import {
-  createClient,
-  dedupExchange,
-  errorExchange,
-  fetchExchange,
-  gql,
-  Provider,
-  stringifyVariables,
-} from "urql";
-
-const UserStateContext = React.createContext<{
-  currentUser: User;
-  fetchingUser: boolean;
-  setCurrentUser: (u: User) => void;
-}>({
-  currentUser: emptyUser,
-  fetchingUser: true,
-  setCurrentUser: (u: User) => {},
-});
-
-export const useUserState = () => {
-  return useContext(UserStateContext);
-};
-
-export const UserStateProvider: React.FC = ({ children }) => {
-  const { isLocal } = useDatabaseState();
-
-  const [currentUser, setCurrentUser] = React.useState<User>(emptyUser);
-  const [fetchingUser, setFetchingUser] = React.useState(true);
+  import {
+    createClient,
+    dedupExchange,
+    errorExchange,
+    fetchExchange,
+    gql,
+    makeOperation,
+    stringifyVariables,
+  } from "urql";
 
   const cache = offlineExchange({
     keys: {
       Metadata: () => null,
       Parent: () => null,
-      Bookmark: () => null,
+      Bookmark: (data) => data.time.toString(),
     },
     resolvers: {
       Media: {
         local: (parent, args, cache, info) => {
           const id = cache.resolve(info.parentKey, "_id") as string;
 
-          return isLocal(id);
+          return database.isLocal(id);
         },
       },
       Query: {
@@ -219,10 +194,62 @@ export const UserStateProvider: React.FC = ({ children }) => {
       cache,
       errorExchange({
         onError(err) {
-          console.log(err);
-          setFetchingUser(false);
-          if (err.graphQLErrors[0].extensions.code === "UNAUTHENTICATED")
-            setCurrentUser(emptyUser);
+          fetchingUser.set(false);
+          if (err.networkError) {
+            const user = JSON.parse(localStorage.getItem("user") as any);
+            user ? currentUser.set(user) : currentUser.set(emptyUser);
+          } else if (
+            err.graphQLErrors[0].extensions.code === "UNAUTHENTICATED"
+          ) {
+            currentUser.set(emptyUser);
+            localStorage.removeItem("user");
+          }
+        },
+      }),
+      authExchange({
+        addAuthToOperation: ({ authState, operation }) => {
+          if (!authState || !authState.token) {
+            return operation;
+          }
+
+          // fetchOptions can be a function (See Client API) but you can simplify this based on usage
+          const fetchOptions =
+            typeof operation.context.fetchOptions === "function"
+              ? operation.context.fetchOptions()
+              : operation.context.fetchOptions || {};
+
+          return makeOperation(operation.kind, operation, {
+            ...operation.context,
+            fetchOptions: {
+              ...fetchOptions,
+              headers: {
+                ...fetchOptions.headers,
+                Authorization: authState.token,
+              },
+            },
+          });
+        },
+        getAuth: async ({ authState, mutate }: GetAuthInput) => {
+          if (!authState) {
+            let sToken = "";
+
+            fetchingUser.set(true);
+
+            if (["ios", "android"].includes(Capacitor.getPlatform())) {
+              const res = await SecureStoragePlugin.get({ key: "sessionID" });
+              sToken = res.value;
+            }
+
+            const user = JSON.parse(localStorage.getItem("user") as any);
+            user ? currentUser.set(user) : currentUser.set(emptyUser);
+            fetchingUser.set(false);
+
+            if (sToken) return { token: sToken };
+
+            return null;
+          }
+
+          return null;
         },
       }),
       fetchExchange,
@@ -230,56 +257,10 @@ export const UserStateProvider: React.FC = ({ children }) => {
     requestPolicy: "cache-and-network",
     fetchOptions: {
       credentials: "include",
-      headers: {
-        authorization: currentUser.token,
-      },
     },
   });
 
-  React.useEffect(() => {
-    (async () => {
-      let token = "";
+  setContextClient(client);
+</script>
 
-      if (["ios", "android"].includes(Capacitor.getPlatform())) {
-        try {
-          const res = await SecureStoragePlugin.get({ key: "sessionID" });
-          token = res.value;
-        } catch (err) {
-          console.log(err);
-        }
-      }
-
-      try {
-        const res = await client
-          .query<GetUserInfoData, GetUserInfoVars>(
-            getUserInfoQuery,
-            undefined,
-            token
-              ? {
-                  fetchOptions: { headers: { authorization: token } },
-                }
-              : undefined
-          )
-          .toPromise();
-
-        if (res.data) {
-          setCurrentUser(res.data.getUserInfo);
-        }
-
-        setFetchingUser(false);
-      } catch (err) {
-        console.log(err);
-      }
-    })();
-  }, []);
-
-  return (
-    <Provider value={client}>
-      <UserStateContext.Provider
-        value={{ currentUser, fetchingUser, setCurrentUser }}
-      >
-        {children}
-      </UserStateContext.Provider>
-    </Provider>
-  );
-};
+<slot />

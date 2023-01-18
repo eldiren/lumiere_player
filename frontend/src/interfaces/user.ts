@@ -1,4 +1,5 @@
-import { Media } from "./media";
+import type { OperationResult, TypedDocumentNode } from "@urql/svelte";
+import type { Media } from "./media";
 
 export interface RegisterInput {
   username: string;
@@ -90,3 +91,12 @@ export interface SetPermissionsMutationVars {
   recursive: boolean;
   roles: number[];
 }
+
+export type AuthState = {
+  token: string;
+};
+
+export type GetAuthInput = {
+  authState: AuthState;
+  mutate: unknown;
+};

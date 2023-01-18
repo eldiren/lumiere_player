@@ -1,168 +1,71 @@
-import React from "react";
-import { styled } from "@mui/material";
-import { useMutation } from "urql";
-import { addPlayMutation } from "../graphql";
-import useFullScreen from "../utils/useFullScreen";
-import { Capacitor } from "@capacitor/core";
-import { Filesystem, Directory } from "@capacitor/filesystem";
-import { useDatabaseState } from "./DatabaseStateContext";
-import AppCtrls from "./AppCtrls";
-import useTimeout from "../utils/useTimeout";
+<script lang="ts">
+  import { mutationStore, getContextClient } from "@urql/svelte";
+  import { addPlayMutation } from "../graphql";
+  import { Capacitor } from "@capacitor/core";
+  import { Filesystem, Directory } from "@capacitor/filesystem";
+  import AppCtrls from "./AppCtrls.svelte";
+  import { isFullscreen, setFullscreen } from "../utils/fullScreen";
 
-import {
-  playing,
-  vol,
-  currentPos,
-  currentTime,
-  toggleFullscreen,
-  togglePip,
-  togglePlayPosition,
-  duration,
-  currentMedia,
-  toggleNextMedia,
-} from "../utils/state";
+  import {
+    currentMedia,
+    toggleNextMedia,
+    vol,
+    playing,
+    currentTime,
+    toggleFullscreen,
+    togglePip,
+    togglePlay,
+    duration,
+    database,
+  } from "./AppStore";
 
-import {
-  AddPlayMutationData,
-  AddPlayMutationVars,
-  Media,
-} from "../interfaces/media";
+  import {
+    MediaType,
+    type AddPlayMutationData,
+    type AddPlayMutationVars,
+  } from "../interfaces/media";
 
-interface CtrlsContainerProps {
-  displayCtrls: boolean | (() => void);
-}
+  export let style = "";
+  const client = getContextClient();
+  let lastID = "";
+  let videoPlayer = null;
+  let videoRoot = null;
+  let videoClass = "videoContainerAudio";
 
-interface VideoContainerProps {
-  isFullscreen: boolean | (() => void);
-  media: Media;
-}
+  let accumulatedTime = 0;
+  let addedPlay = false;
+  let ctrlsMode = "none";
+  let fullscreen = false;
+  let ctrlsTimer: NodeJS.Timeout;
 
-const VideoContainer = styled("div", {
-  shouldForwardProp: (props) => props !== "isFullscreen",
-})<VideoContainerProps>(({ media, isFullscreen }) => {
-  const kind = media.metadata.find((e: any) => e.name === "kind");
-  let value = {
-    display: "grid",
-    width: "0px",
-    height: "0px",
-    maxWidth: "0px",
+  const addPlay = () => {
+    mutationStore<any, AddPlayMutationData, AddPlayMutationVars>({
+      client,
+      query: addPlayMutation,
+      variables: {
+        mediaID: $currentMedia._id,
+      },
+    });
   };
 
-  if (isFullscreen) {
-    value["width"] = "100%";
-    value["height"] = "100vh";
-    value["maxWidth"] = "100%";
-  } else if (kind?.value === "MPEG-4 video file") {
-    value["width"] = "100%";
-    value["maxWidth"] = "300px";
-    value["height"] = "240px";
+  $: {
+    videoClass = fullscreen
+      ? "videoContainerFull"
+      : $currentMedia.mediaType === MediaType.VideoTrack
+      ? "videoContainerVideo"
+      : "videoContainerAudio";
   }
 
-  return value;
-});
-
-const CtrlsContainer = styled("div", {
-  name: "CtrlsContainer",
-  shouldForwardProp: (props) => props !== "displayCtrls",
-})<CtrlsContainerProps>(({ displayCtrls }) => ({
-  display: displayCtrls ? "grid" : "none",
-  gridRow: 1,
-  gridColumn: 1,
-  zIndex: 1,
-  bottom: "0",
-  width: "100%",
-  alignItems: "end",
-}));
-
-const VideoElement = styled("video")(() => ({
-  gridRow: 1,
-  gridColumn: 1,
-  width: "100%",
-  alignItems: "center",
-}));
-
-interface ContainerProps {
-  style?: any;
-}
-
-const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
-  const [lastID, setlastID] = React.useState("");
-  const { getLocalFilename } = useDatabaseState();
-
-  let videoPlayer = React.useRef<HTMLVideoElement>(null);
-  let videoRoot = React.useRef<HTMLDivElement>(null);
-
-  const [, addPlay] = useMutation<AddPlayMutationData, AddPlayMutationVars>(
-    addPlayMutation
-  );
-  const [accumulatedTime, setAccumulatedTime] = React.useState(0);
-  const [addedPlay, setAddedPlay] = React.useState(false);
-  const [isFullscreen, setFullscreen] = useFullScreen(
-    Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot
-  );
-  const [ctrlsActive, setCtrlsActive] = React.useState(false);
-  const [ctrlsDelay, setCtrlsDelay] = React.useState<number | null>(null);
-
-  useTimeout(() => {
-    setCtrlsActive(false);
-    setCtrlsDelay(null);
-  }, ctrlsDelay);
-
-  const keyCheck = React.useCallback((e) => {
-    const videoEle = videoPlayer.current;
-    if (e.target.tagName !== "INPUT") {
-      switch (e.key) {
-        case "ArrowLeft":
-          e.preventDefault();
-          if (videoEle) videoEle.currentTime = videoEle.currentTime - 5;
-
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          if (videoEle) videoEle.currentTime = videoEle.currentTime + 5;
-
-          break;
-      }
-    }
-  }, []);
-
-  React.useEffect(() => {
-    document.addEventListener("keydown", keyCheck, false);
-
-    return () => {
-      document.removeEventListener("keydown", keyCheck, false);
-    };
-  }, []);
-
-  React.useEffect(() => {
-    const videoEle = videoPlayer.current;
-
-    if (videoEle) videoEle.volume = vol.value;
-  }, [vol.value]);
-
-  React.useEffect(() => {
-    const videoEle = videoPlayer.current;
-    if (videoEle)
-      if (!addedPlay) {
-        if (accumulatedTime > 60 || accumulatedTime > videoEle.duration * 0.4) {
-          setAddedPlay(true);
-          setAccumulatedTime(0);
-          addPlay({ mediaID: currentMedia.value._id });
-        }
-      }
-  }, [accumulatedTime]);
-
-  React.useEffect(() => {
-    const videoEle = videoPlayer.current;
+  $: {
     let mediaUri = "";
 
-    if (videoEle) {
-      if (lastID !== currentMedia.value._id) {
+    if (videoPlayer) {
+      if (lastID !== $currentMedia._id) {
         (async () => {
-          const mData = getLocalFilename(currentMedia.value._id);
+          const mData = database.getLocalFilename($currentMedia._id);
           if (mData) {
             if (Capacitor.getPlatform() === "web") {
-              if (videoEle.src) URL.revokeObjectURL(videoEle.src);
+              if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
 
               const lFile = await Filesystem.readFile({
                 path: mData,
@@ -183,130 +86,189 @@ const AppPlayer: React.FC<ContainerProps> = ({ style }) => {
               }
             }
           } else {
-            mediaUri = currentMedia.value.metadata.find(
+            mediaUri = $currentMedia.metadata.find(
               (e: any) => e.name === "location"
             )?.value;
           }
         })().then(() => {
-          setlastID(currentMedia.value._id);
-          setAccumulatedTime(0);
-          setAddedPlay(false);
+          lastID = $currentMedia._id;
+          accumulatedTime = 0;
+          addedPlay = false;
+          currentTime.set(0);
 
-          videoEle.src = mediaUri;
-          videoEle.load();
-          if (playing.value) videoEle.play();
+          videoPlayer.src = mediaUri;
+          videoPlayer.load();
+          if ($playing) videoPlayer.play();
         });
       }
     }
-  }, [currentMedia.value]);
+  }
 
-  React.useEffect(() => {
-    const videoEle = videoPlayer.current;
+  $: if ($togglePlay) {
+    playing.set(!$playing);
 
-    if (videoEle) {
-      if (videoEle.src) {
-        if (!playing.value) videoEle.pause();
-        else {
-          if (currentPos.value)
-            videoEle.currentTime = currentPos.value * duration.value;
+    if (videoPlayer.src) $playing ? videoPlayer.play() : videoPlayer.pause();
 
-          videoEle.play();
-        }
-      } else playing.value = false;
-    }
-  }, [playing.value]);
+    togglePlay.set(false);
+  }
 
   const handleEnd = () => {
-    currentPos.value = 0;
-    currentTime.value = 0;
-    toggleNextMedia.value = true;
+    currentTime.set(0);
+    toggleNextMedia.set(true);
   };
 
   const handleCtrls = () => {
-    if (isFullscreen) {
-      setCtrlsActive(true);
-      setCtrlsDelay(5000);
+    if (fullscreen) {
+      ctrlsMode = "grid";
+
+      clearTimeout(ctrlsTimer);
+      ctrlsTimer = setTimeout(() => {
+        ctrlsMode = "none";
+      }, 5000);
     } else {
-      setCtrlsActive(false);
-      setCtrlsDelay(null);
+      ctrlsMode = "none";
     }
   };
 
-  React.useEffect(() => {
-    if (togglePlayPosition.value) {
-      const videoEle = videoPlayer.current;
+  $: if ($toggleFullscreen) {
+    setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
+    fullscreen = isFullscreen();
 
-      if (videoEle) {
-        videoEle.currentTime = currentPos.value * duration.value;
+    toggleFullscreen.set(false);
+  }
+
+  $: if (!fullscreen) ctrlsMode = "none";
+
+  $: if ($togglePip) {
+    (async () => {
+      try {
+        if (videoPlayer) {
+          // If there is no element in Picture-in-Picture yet, request for it
+          if (videoPlayer !== document.pictureInPictureElement) {
+            await videoPlayer.requestPictureInPicture();
+          }
+          // If Picture-in-Picture already exists, exit the mode
+          else {
+            await document.exitPictureInPicture();
+          }
+        }
+      } catch (error) {
+        console.log(error);
       }
-      togglePlayPosition.value = false;
+    })();
+
+    togglePip.set(false);
+  }
+</script>
+
+<svelte:window
+  on:fullscreenchange={() => {
+    fullscreen = isFullscreen();
+  }}
+  on:keydown={(e) => {
+    if (e.target.tagName !== "INPUT") {
+      switch (e.code) {
+        case "ArrowLeft":
+          e.preventDefault();
+
+          currentTime.update((val) => val - 5);
+
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+
+          currentTime.update((val) => val + 5);
+
+          break;
+        case "Space":
+          e.preventDefault();
+          togglePlay.set(true);
+
+          break;
+      }
     }
-  }, [togglePlayPosition.value]);
+  }}
+/>
 
-  React.useEffect(() => {
-    if (toggleFullscreen.value) {
-      setFullscreen();
-      
-      toggleFullscreen.value = false;
-    }
-  }, [toggleFullscreen.value]);
-
-  React.useEffect(() => {
-    setCtrlsActive(false);
-  }, [isFullscreen]);
-
-  React.useEffect(() => {
-    if (togglePip.value) {
-      (async () => {
-        try {
-          const videoEle = videoPlayer.current;
-          if (videoEle) {
-            // If there is no element in Picture-in-Picture yet, request for it
-            if (videoEle !== document.pictureInPictureElement) {
-              await videoEle.requestPictureInPicture();
-            }
-            // If Picture-in-Picture already exists, exit the mode
-            else {
-              await document.exitPictureInPicture();
+<div bind:this={videoRoot}>
+  <div class={videoClass} {style} on:mousemove={handleCtrls}>
+    <div class="videoPlayer">
+      <video
+        bind:this={videoPlayer}
+        playsInline
+        on:loadeddata={(e) => {
+          duration.set(e.currentTarget.duration);
+        }}
+        bind:volume={$vol}
+        bind:currentTime={$currentTime}
+        on:timeupdate={() => {
+          accumulatedTime = accumulatedTime + 0.2;
+          if (!addedPlay) {
+            if (accumulatedTime > 60 || accumulatedTime > $duration * 0.4) {
+              addedPlay = true;
+              accumulatedTime = 0;
+              addPlay();
             }
           }
-        } catch (error) {
-          console.log(error);
-        }
-      })();
-
-      togglePip.value = false;
-    }
-  }, [togglePip.value]);
-
-  return (
-    <div ref={videoRoot}>
-      <VideoContainer
-        style={style}
-        isFullscreen={isFullscreen}
-        media={currentMedia.value}
-        onMouseMove={handleCtrls}
+        }}
+        on:ended={handleEnd}
+        on:click={() => togglePlay.set(true)}
+        ><track
+          src=""
+          kind="captions"
+          srclang="en"
+          label="english_captions"
+        /></video
       >
-        <VideoElement
-          playsInline
-          ref={videoPlayer}
-          onLoadedData={(e) => {
-            duration.value = e.currentTarget.duration;
-          }}
-          onTimeUpdate={(e) => {
-            currentTime.value = e.currentTarget.currentTime;
-            currentPos.value = duration.value ? e.currentTarget.currentTime / duration.value : 0;
-            setAccumulatedTime(accumulatedTime + 0.2);
-          }}
-          onEnded={handleEnd}
-          onClick={() => (playing.value = !playing.value)}
-        />
-        <CtrlsContainer displayCtrls={ctrlsActive}>
-          <AppCtrls />
-        </CtrlsContainer>
-      </VideoContainer>
     </div>
-  );
-};
+    <div class="ctrlsContainer" style="display: {ctrlsMode}">
+      <AppCtrls />
+    </div>
+  </div>
+</div>
 
-export default AppPlayer;
+<style>
+  .videoContainerAudio {
+    display: grid;
+    width: 0px;
+    height: 0px;
+    max-width: 0px;
+  }
+
+  .videoContainerVideo {
+    display: grid;
+    width: 100%;
+    max-width: 420px;
+    height: 240px;
+  }
+
+  .videoContainerFull {
+    display: grid;
+    width: 100%;
+    height: 100vh;
+    max-width: 100%;
+  }
+
+  .ctrlsContainer {
+    grid-row: 1;
+    grid-column: 1;
+    z-index: 1;
+    width: 100%;
+    bottom: 0;
+    position: absolute;
+  }
+
+  .videoPlayer {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .videoPlayer video {
+    position: relative;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+</style>

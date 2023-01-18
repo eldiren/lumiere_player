@@ -1,105 +1,90 @@
-import React from "react";
-import { Help, Storage as MUIStorage } from "@mui/icons-material";
-import { Media, MediaType } from "../interfaces/media";
-import { usePlaylistState } from "./AppPlaylistContext";
-import AppMediaMenuButton from "./AppMediaMenuButton";
-import { useClient } from "urql";
-import { getMedia } from "../utils/state";
+<script lang="ts">
+  import { getContextClient } from "@urql/svelte";
+  import { type Media, MediaType } from "../interfaces/media";
+  import { getMedia, playlist } from "./AppStore";
+  import Checkbox from "@smui/checkbox";
+  import { Icon } from "@smui/button";
+  import { createEventDispatcher } from "svelte";
+  import IconButton from "@smui/icon-button";
+  import { editMedia, appDrawerOpen } from "./AppStore";
 
-import {
-  Avatar,
-  ListItemButton,
-  ListItemAvatar,
-  ListItemText,
-  ListItem,
-  styled,
-  Typography,
-  ListItemIcon,
-  Checkbox,
-} from "@mui/material";
+  import {
+    Item,
+    Separator,
+    Text,
+    PrimaryText,
+    SecondaryText,
+    Graphic,
+    Meta,
+  } from "@smui/list";
 
+  export let media: Media;
+  export let showSelect: boolean;
+  export let selected: boolean;
 
-const TrackTitle = styled(Typography)(() => ({
-  width: "30vw",
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-}));
+  const client = getContextClient();
+  const dispatch = createEventDispatcher();
+</script>
 
-interface ContainerProps {
-  innerRef?: any;
-  media: Media;
-  showSelect: boolean;
-  selected: boolean;
-  onSelect: () => void;
-}
-
-const AppMediaListItem: React.FC<ContainerProps> = ({
-  innerRef = null,
-  media,
-  selected,
-  onSelect,
-  showSelect = false,
-  ...props
-}) => {
-  const client = useClient();
-  const { setPlaylist } = usePlaylistState();
-
-  return (
-    <ListItem
-      ref={innerRef}
-      {...props}
-      divider
-      disablePadding
-      secondaryAction={
-        <div style={{ display: "flex", alignItems: "center" }}>
-          {media.local ? <MUIStorage /> : null}
-          <AppMediaMenuButton media={media} />
-        </div>
-      }
+<Item
+  on:click={() => {
+    switch (media.mediaType) {
+      case MediaType.AudioTrack:
+      case MediaType.VideoTrack:
+        getMedia(client, media._id);
+        break;
+      case MediaType.Playlist:
+      case MediaType.Album:
+      case MediaType.Collection:
+        playlist.set({
+          id: media._id,
+          name: media.name,
+          mediaType: media.mediaType,
+          offsetID: "",
+          reset: false,
+        });
+        break;
+    }
+  }}
+>
+  <Graphic>
+    {#if showSelect}
+      <Checkbox
+        bind:checked={selected}
+        on:click={(e) => {
+          dispatch("select");
+          e.stopPropagation();
+        }}
+      />
+    {/if}
+    <Icon
+      class="material-icons"
+      on:mousedown={() => dispatch("startDrag")}
+      on:touchstart={() => dispatch("startDrag")}
+      on:mouseup={() => dispatch("stopDrag")}
+      on:touchend={() => dispatch("stopDrag")}>help</Icon
     >
-      {showSelect ? (
-        <ListItemIcon>
-          <Checkbox
-            edge="start"
-            checked={selected}
-            onChange={onSelect}
-            disableRipple
-          />
-        </ListItemIcon>
-      ) : null}
-      <ListItemButton
-        onClick={() => {
-          switch (media.mediaType) {
-            case MediaType.AudioTrack:
-            case MediaType.VideoTrack:
-              getMedia(client, media._id);
-              break;
-            case MediaType.Playlist:
-            case MediaType.Album:
-            case MediaType.Collection:
-              setPlaylist({
-                id: media._id,
-                name: media.name,
-                mediaType: media.mediaType,
-                offsetID: "",
-                reset: false,
-              });
-              break;
-          }
+  </Graphic>
+  <Text>
+    <PrimaryText>{media.name}</PrimaryText>
+    <SecondaryText
+      >{media.metadata.find((e) => e.name === "artist")?.value || ""}
+    </SecondaryText>
+  </Text>
+  <Meta>
+    <div style="display: flex; align-items: center">
+      <Icon class="material-icons">{media.local ? "storage" : ""}</Icon>
+      <IconButton
+        class="material-icons"
+        on:click={(e) => {
+          editMedia.set([media]);
+          appDrawerOpen.set(true);
+          e.stopPropagation();
         }}
       >
-        <ListItemAvatar>
-          <Avatar variant="square">
-            <Help />
-          </Avatar>
-        </ListItemAvatar>
-        <ListItemText
-          primary={<TrackTitle>{media.name}</TrackTitle>}
-          secondary={media.metadata.find((e) => e.name === "artist")?.value}
-        />
-      </ListItemButton>
-    </ListItem>
-  );
-};
-
-export default AppMediaListItem;
+        menu
+      </IconButton>
+    </div>
+  </Meta>
+</Item>
+<Separator />

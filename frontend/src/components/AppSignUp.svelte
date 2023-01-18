@@ -1,168 +1,158 @@
-import React from "react";
-import { useHistory } from "react-router";
-import { Link } from "react-router-dom";
-import { useMutation } from "urql";
-import { registerMutation } from "../graphql";
-import { Button, styled, TextField, Typography } from "@mui/material";
-import { useUserState } from "./UserStateContext";
-import LumiereLogo from "../assets/icon/icon.png";
-import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-import { Capacitor } from "@capacitor/core";
+<script lang="ts">
+  import { getContextClient, mutationStore } from "@urql/svelte";
+  import { registerMutation } from "../graphql";
+  import LumiereLogo from "../assets/icon/icon.png";
+  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
+  import { Capacitor } from "@capacitor/core";
+  import { currentUser, signup } from "./AppStore";
+  import TextField from "@smui/textfield";
+  import HelperText from "@smui/textfield/helper-text";
+  import Button from "@smui/button";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
 
-import {
-  RegisterInput,
-  RegisterMutationData,
-  RegisterMutationVars,
-} from "../interfaces/user";
-
-
-const Main = styled("div")(() => ({
-  height: "100vh",
-  overflowY: "scroll",
-}));
-
-const SignupContent = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  marginTop: "100px",
-  padding: "20px",
-}));
-
-const Account = styled("div")(() => ({
-  display: "flex",
-  flexDirection: "row",
-  alignItems: "center",
-  justifyContent: "center",
-  marginTop: "10px",
-}));
-
-const CreateAccount = styled("div")(() => ({
-  alignItems: "center",
-  justifyContent: "center",
-}));
-
-const SignUp: React.FC = () => {
-  const { setCurrentUser } = useUserState();
-
-  const history = useHistory();
-  const [, registerUser] = useMutation<
+  import type {
+    RegisterInput,
     RegisterMutationData,
-    RegisterMutationVars
-  >(registerMutation);
+    RegisterMutationVars,
+  } from "../interfaces/user";
 
-  const [formValues, setFormValues] = React.useState<RegisterInput>(
-    {} as RegisterInput
-  );
-
-  const [validationErrors, setValidationErrors] = React.useState<RegisterInput>(
-    {} as RegisterInput
-  );
-
-  const handleInputChange = (e: any) => {
-    const { name, value } = e.target;
-    setFormValues({
-      ...formValues,
-      [name]: value,
-    });
+  const client = getContextClient();
+  let formValues: RegisterInput = {
+    username: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
   };
+  let validationErrors = {} as RegisterInput;
+  let registerResult: OperationResultStore<RegisterMutationData>;
 
   const signupUserSubmit = () => {
-    registerUser({ registerInput: formValues }).then((res) => {
-      if (res.error) {
-        let errs: RegisterInput = {} as RegisterInput;
-
-        res.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
-          (e: { property: string; constraints: any }) => {
-            errs[e.property as keyof RegisterInput] =
-              e.constraints[Object.keys(e.constraints)[0]];
-          }
-        );
-
-        setValidationErrors(errs);
-      } else {
-        if (res.data) {
-          if (["ios", "android"].includes(Capacitor.getPlatform())) {
-            SecureStoragePlugin.set({
-              key: "sessionID",
-              value: res.data.register.token,
-            }).then((res) => console.log(res));
-          }
-
-          setCurrentUser(res.data.register);
-        }
-        history.push("/");
-      }
+    registerResult = mutationStore<
+      any,
+      RegisterMutationData,
+      RegisterMutationVars
+    >({
+      client,
+      query: registerMutation,
+      variables: { registerInput: formValues },
     });
   };
 
-  return (
-    <Main>
-      <SignupContent>
-        <div>
-          <img
-            src={LumiereLogo}
-            style={{ width: "170px", height: "100%" }}
-            alt="Lumiere Player Logo"
-          />
-        </div>
-        <TextField
-          error={validationErrors.username ? true : false}
-          fullWidth
-          name="username"
-          label="Username"
-          helperText={validationErrors.username}
-          value={formValues.username}
-          onChange={handleInputChange}
-        />
-        <TextField
-          error={validationErrors.email ? true : false}
-          fullWidth
-          name="email"
-          label="Email"
-          helperText={validationErrors.email}
-          value={formValues.email}
-          onChange={handleInputChange}
-        />
-        <TextField
-          error={validationErrors.password ? true : false}
-          fullWidth
-          name="password"
-          label="Password"
-          helperText={validationErrors.password}
-          value={formValues.password}
-          type="password"
-          onChange={handleInputChange}
-        />
-        <TextField
-          error={validationErrors.confirmPassword ? true : false}
-          fullWidth
-          name="confirmPassword"
-          label="Confirm Password"
-          helperText={validationErrors.confirmPassword}
-          value={formValues.confirmPassword}
-          type="password"
-          onChange={handleInputChange}
-        />
-        <CreateAccount>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={signupUserSubmit}
-          >
-            Create Account
-          </Button>
-        </CreateAccount>
-        <Account>
-          <Typography>Already got an account?</Typography>
-          <Button color="primary" component={Link} to="/">
-            <Typography>Login here</Typography>
-          </Button>
-        </Account>
-      </SignupContent>
-    </Main>
-  );
-};
+  $: if ($registerResult && !$registerResult.fetching && $registerResult.data) {
+    if (["ios", "android"].includes(Capacitor.getPlatform())) {
+      SecureStoragePlugin.set({
+        key: "sessionID",
+        value: $registerResult.data.register.token,
+      }).then((res) => console.log(res));
+    }
 
-export default SignUp;
+    currentUser.set($registerResult.data.register);
+    localStorage.setItem("user", JSON.stringify({...$registerResult.data.register, token: undefined}));
+  }
+
+  $: if (
+    $registerResult &&
+    !$registerResult.fetching &&
+    $registerResult.error
+  ) {
+    let errs: RegisterInput = {} as RegisterInput;
+
+    $registerResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
+      (e: { property: string; constraints: any }) => {
+        errs[e.property as keyof RegisterInput] =
+          e.constraints[Object.keys(e.constraints)[0]];
+      }
+    );
+
+    validationErrors = errs;
+  }
+</script>
+
+<div class="main">
+  <div class="signupContent">
+    <div>
+      <img
+        src={LumiereLogo}
+        style="width: 170px; height: 100%"
+        alt="Lumiere Player Logo"
+      />
+    </div>
+    <TextField
+      invalid={validationErrors.username ? true : false}
+      name="username"
+      label="Username"
+      bind:value={formValues.username}
+    >
+      <HelperText>{validationErrors.username || ""}</HelperText>
+    </TextField>
+    <TextField
+      invalid={validationErrors.email ? true : false}
+      name="email"
+      label="Email"
+      bind:value={formValues.email}
+    >
+      <HelperText>
+        {validationErrors.email || ""}
+      </HelperText>
+    </TextField>
+    <TextField
+      invalid={validationErrors.password ? true : false}
+      name="password"
+      label="Password"
+      bind:value={formValues.password}
+      type="password"
+    >
+      <HelperText>={validationErrors.password || ""}</HelperText>
+    </TextField>
+    <TextField
+      invalid={validationErrors.confirmPassword ? true : false}
+      name="confirmPassword"
+      label="Confirm Password"
+      bind:value={formValues.confirmPassword}
+      type="password"
+    >
+      <HelperText>{validationErrors.confirmPassword || ""}</HelperText>
+    </TextField>
+    <div class="createAccount">
+      <Button variant="raised" color="primary" on:click={signupUserSubmit}>
+        Create Account
+      </Button>
+    </div>
+    <div class="account">
+      <p>Already got an account?</p>
+      <Button color="primary" on:click={() => signup.set(false)}>
+        <p>Login here</p>
+      </Button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .main {
+    height: 100vh;
+    overflow-y: scroll;
+  }
+
+  .signupContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 100px;
+    padding: 20px;
+  }
+
+  .account {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .createAccount {
+    padding-top: 20px;
+    align-items: center;
+    justify-content: center;
+  }
+</style>

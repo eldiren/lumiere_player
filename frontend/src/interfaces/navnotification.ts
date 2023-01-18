@@ -4,19 +4,14 @@ export enum NavOperationType {
 }
 
 export interface NavNotification {
-  url: string;
-  file: File | null;
-  note: string;
-  operation: NavOperationType;
-  extraInfo?: any;
-}
-
-export interface NavNotificationComponent {
   id: string;
   url: string;
   file: File | null;
-  operation: NavOperationType;
   note: string;
+  operation: NavOperationType;
   extraInfo?: any;
-  remove: (id: string) => void;
+  progress: number;
+  completed: boolean;
+  total: number;
+  loaded: number;
 }
