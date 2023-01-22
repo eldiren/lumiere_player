@@ -130,6 +130,32 @@
     }
   };
 
+  const processKeyDown = (
+    e: KeyboardEvent & { currentTarget: EventTarget & Window }
+  ) => {
+    if ((e.target as HTMLElement).tagName !== "INPUT") {
+      switch (e.code) {
+        case "ArrowLeft":
+          e.preventDefault();
+
+          currentTime.update((val) => val - 5);
+
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+
+          currentTime.update((val) => val + 5);
+
+          break;
+        case "Space":
+          e.preventDefault();
+          togglePlay.set(true);
+
+          break;
+      }
+    }
+  };
+
   $: if ($toggleFullscreen) {
     setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
     fullscreen = isFullscreen();
@@ -165,29 +191,7 @@
   on:fullscreenchange={() => {
     fullscreen = isFullscreen();
   }}
-  on:keydown={(e) => {
-    if (e.target.tagName !== "INPUT") {
-      switch (e.code) {
-        case "ArrowLeft":
-          e.preventDefault();
-
-          currentTime.update((val) => val - 5);
-
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-
-          currentTime.update((val) => val + 5);
-
-          break;
-        case "Space":
-          e.preventDefault();
-          togglePlay.set(true);
-
-          break;
-      }
-    }
-  }}
+  on:keydown={(e) => processKeyDown(e)}
 />
 
 <div bind:this={videoRoot}>
