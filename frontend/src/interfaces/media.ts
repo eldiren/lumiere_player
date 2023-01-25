@@ -53,8 +53,8 @@ export interface Media {
     note: string;
     time: number;
   }[];
-  smart: boolean;
-  smartQuery: string;
+  smart?: boolean;
+  smartQuery?: string;
   local: boolean;
   [key: string]: any;
 }

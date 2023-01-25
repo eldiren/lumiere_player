@@ -1,6 +1,5 @@
 <script lang="ts">
   import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
-  import { editMedia, getCollections, collections, openInfo } from "./AppStore";
   import Dialog, { Title, Content } from "@smui/dialog";
   import TextField from "@smui/textfield";
   import Checkbox from "@smui/checkbox";
@@ -14,6 +13,14 @@
   import { onMount } from "svelte";
   import type { OperationResultStore } from "@urql/svelte/dist/types/common";
 
+  import {
+    editMedia,
+    getCollections,
+    collections,
+    openInfo,
+    currentMedia,
+  } from "./AppStore";
+  
   import {
     type GetUsersData,
     Role,
@@ -75,6 +82,9 @@
   }
 
   $: if ($getMediaResult && !$getMediaResult.fetching && $getMediaResult.data) {
+    if ($getMediaResult.data.getMedia._id === $currentMedia._id)
+      currentMedia.set($getMediaResult.data.getMedia);
+
     formValues = {};
 
     formValues["tags"] = {

@@ -13,7 +13,16 @@
     fetchingUser,
     signup,
     forgot,
+    currentMedia,
   } from "./components/AppStore";
+
+  if (typeof window.api !== "undefined") {
+    const { onOpenFile } = window.api;
+
+    onOpenFile((data) => {
+      currentMedia.set(data);
+    });
+  }
 </script>
 
 <UrqlContext>

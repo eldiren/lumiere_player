@@ -27,17 +27,17 @@
     },
     resolvers: {
       Media: {
-        local: (parent, args, cache, info) => {
+        local: (_parent, _args, cache, info) => {
           const id = cache.resolve(info.parentKey, "_id") as string;
 
           return database.isLocal(id);
         },
       },
       Query: {
-        getMedia(parent, args, cache, info) {
+        getMedia(_parent, args) {
           return { __typename: "Media", _id: args.mediaID };
         },
-        getPlaylistMedia(parent, args, cache, info) {
+        getPlaylistMedia(_parent, args, cache, info) {
           const { parentKey: entityKey, fieldName } = info;
 
           const allFields = cache.inspectFields(entityKey);
@@ -81,7 +81,7 @@
 
           return undefined;
         },
-        search(parent, args, cache, info) {
+        search(_parent, args, cache, info) {
           const { parentKey: entityKey, fieldName } = info;
 
           const allFields = cache.inspectFields(entityKey);

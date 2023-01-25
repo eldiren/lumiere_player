@@ -1,7 +1,0 @@
-{
-  "name": "Lumiere Player",
-  "integrations": {
-    "capacitor": {}
-  },
-  "type": "react"
-}

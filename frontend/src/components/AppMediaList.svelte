@@ -168,7 +168,6 @@
   };
 
   const handleConsider = (evt: CustomEvent<DndEvent<Media>>) => {
-    console.log("considering");
     listItems = evt.detail.items;
   };
 

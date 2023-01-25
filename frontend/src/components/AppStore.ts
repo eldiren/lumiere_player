@@ -25,7 +25,7 @@ export const editMedia = writable<Media[]>([emptyMedia]);
 export const collections = writable<Media[]>([emptyMedia]);
 
 export const playing = writable(false);
-export const vol = writable(.3);
+export const vol = writable(0.3);
 export const currentTime = writable(0);
 export const toggleFullscreen = writable(false);
 export const togglePip = writable(false);
@@ -40,10 +40,7 @@ export const navNotifications = (() => {
   return {
     subscribe,
     addNavNotification: (n: NavNotification) => {
-      update((val) => [
-        ...val,
-        n,
-      ]);
+      update((val) => [...val, n]);
     },
 
     removeNavNotification: (nId: string) => {
@@ -54,10 +51,10 @@ export const navNotifications = (() => {
       update((val) => {
         let editItm = val.filter((n) => n.id === activeID);
         let nVal = val.filter((n) => n.id !== activeID);
-        nVal = [...nVal, {...editItm[0], ...edits}];
+        nVal = [...nVal, { ...editItm[0], ...edits }];
 
         return nVal;
-      })
+      });
     },
   };
 })();
@@ -73,14 +70,6 @@ export const playlist = writable<PlaylistClient>({
 export const currentUser = writable<User>({
   _id: "",
 } as User);
-
-if (typeof window.api !== "undefined") {
-  const { onOpenFile } = window.api;
-
-  onOpenFile((data) => {
-    currentMedia.set(data);
-  });
-}
 
 export const getMedia = (client: Client, mediaID: string) => {
   client
