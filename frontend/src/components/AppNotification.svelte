@@ -76,7 +76,7 @@
                 directory: Directory.Documents,
               })
                 .then(() => {
-                  database.addLocalMedia(
+                  database.addStorageMedia(
                     newNotitifications[0].extraInfo.id,
                     fileName
                   );
@@ -99,7 +99,7 @@
                     })
                     .then(async (response) => {
                       const completeWrite = () => {
-                        database.addLocalMedia(
+                        database.addStorageMedia(
                           newNotitifications[0].extraInfo.id,
                           fileName
                         );

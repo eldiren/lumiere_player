@@ -110,10 +110,8 @@ const createDatabase = () => {
     if (err) {
       console.log(err);
     } else {
-      const media = lokidb.getCollection("media");
-      if (media === null) {
-        lokidb.addCollection("media");
-      }
+      if (lokidb.getCollection("media") === null) lokidb.addCollection("media");
+      if (lokidb.getCollection("local") === null) lokidb.addCollection("local");
 
       set(lokidb);
       dbInitialized = true;
@@ -123,12 +121,34 @@ const createDatabase = () => {
   return {
     subscribe,
     dbInitialized,
-    addLocalMedia: (mid: string, loc: string) => {
+    addStorageMedia: (mid: string, loc: string) => {
       const media = lokidb?.getCollection("media");
 
       if (media) {
         if (loc) media.insert({ id: mid, location: loc });
         lokidb.saveDatabase();
+      }
+    },
+    getLocalMedia: (lID: string): Media | null => {
+      if (lokidb) {
+        const local = lokidb.getCollection("local");
+
+        const mItem = local.find({ _id: lID });
+        if (mItem.length > 0) return mItem[0];
+      }
+
+      return null;
+    },
+    addLocalMedia: (lMedia: Media) => {
+      const local = lokidb?.getCollection("local");
+
+      if (local) {
+        const mItem = local.find({ _id: lMedia._id });
+        
+        if (mItem.length < 1) {
+          local.insert(lMedia);
+          lokidb.saveDatabase();
+        }
       }
     },
     isLocal: (mid: string) => {

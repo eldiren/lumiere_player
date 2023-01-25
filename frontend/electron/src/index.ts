@@ -1,5 +1,6 @@
 import * as mime from "mime-types";
 import mm from "music-metadata";
+import { randomUUID } from "crypto";
 import type { CapacitorElectronConfig } from "@capacitor-community/electron";
 import type { MenuItemConstructorOptions } from "electron";
 import electronIsDev from "electron-is-dev";
@@ -131,6 +132,7 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
                   })(),
                 });
                 const media = {
+                  _id: randomUUID(),
                   dateModified: new Date(),
                   dateAdded: new Date(),
                   mediaType: fileUrl.endsWith("mp3") ? 0 : 1,

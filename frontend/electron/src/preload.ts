@@ -5,7 +5,7 @@ import { contextBridge, ipcRenderer } from "electron";
 
 const API = {
   onOpenFile: (callback) =>
-    ipcRenderer.on("open-file", (event, args) => {
+    ipcRenderer.on("open-file", (_event, args) => {
       callback(args);
     }),
 };

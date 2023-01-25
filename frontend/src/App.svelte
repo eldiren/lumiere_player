@@ -14,12 +14,14 @@
     signup,
     forgot,
     currentMedia,
+    database
   } from "./components/AppStore";
 
   if (typeof window.api !== "undefined") {
     const { onOpenFile } = window.api;
 
     onOpenFile((data) => {
+      database.addLocalMedia(data);
       currentMedia.set(data);
     });
   }
