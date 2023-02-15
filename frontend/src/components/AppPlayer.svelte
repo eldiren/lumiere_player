@@ -207,7 +207,7 @@
         bind:currentTime={$currentTime}
         on:timeupdate={() => {
           accumulatedTime = accumulatedTime + 0.2;
-          if (!addedPlay) {
+          if (!addedPlay && $duration) {
             if (accumulatedTime > 60 || accumulatedTime > $duration * 0.4) {
               addedPlay = true;
               accumulatedTime = 0;

@@ -87,8 +87,8 @@ export interface GetPlaylistsData {
 }
 
 export interface GetPlaylistsVars {
-  limit: number;
-  offset: number;
+  limit?: number;
+  offset?: number;
 }
 
 export interface GetPlaylistMediaData {
@@ -131,7 +131,7 @@ export interface GetSearchResultsQueryVars {
 }
 
 export interface UpdateMediaMutationData {
-  updateMedia: Media;
+  updateMedia: Media[];
 }
 
 export interface UpdateMediaMutationVars {
