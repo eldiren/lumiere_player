@@ -20,7 +20,7 @@
     openInfo,
     currentMedia,
   } from "./AppStore";
-  
+
   import {
     type GetUsersData,
     Role,
@@ -228,7 +228,7 @@
 </script>
 
 <Dialog bind:open={$openInfo}>
-  {#if $getMediaResult && !$getMediaResult.fetching && $getMediaResult.data}
+  {#if $editMedia.length > 0 && $getMediaResult && !$getMediaResult.fetching && $getMediaResult.data}
     <Title>Editing {$getMediaResult.data.getMedia.name}</Title>
     <Content>
       <div class="marginContainer">

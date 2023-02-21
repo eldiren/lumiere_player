@@ -33,7 +33,6 @@
   } from "../graphql";
 
   import {
-    emptyMedia,
     type GetPlaylistMediaData,
     type GetPlaylistMediaVars,
     type Media,
@@ -56,18 +55,25 @@
   let listItems: Media[];
   let diskHeads: { head: string; idx: number }[];
   const flipDurationMs = 200;
-  let getMediaResult: OperationResultStore<
-    GetMediaQueryData,
-    GetMediaQueryVars
-  >;
+  let getMediaResult: Media | null;
 
   overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
 
-  $: getMediaResult = queryStore<GetMediaQueryData, GetMediaQueryVars>({
-    client,
-    query: getMediaQuery,
-    variables: { mediaID: $playlist.id },
-  });
+  $: {
+    client
+      .query<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
+        mediaID:
+          $playlist.mediaType === MediaType.Album
+            ? "000000000000000000000000"
+            : $playlist.id,
+        mediaType: $playlist.mediaType,
+        name: $playlist.name,
+      })
+      .toPromise()
+      .then((res) => {
+        getMediaResult = res.data ? res.data.getMedia : null;
+      });
+  }
 
   $: getPlaylistMediaResult = queryStore<
     GetPlaylistMediaData,
@@ -261,13 +267,7 @@
         <IconButton
           class="material-icons"
           on:click={() => {
-            editMedia.set([
-              $getMediaResult &&
-              !$getMediaResult.fetching &&
-              $getMediaResult.data
-                ? $getMediaResult.data.getMedia
-                : emptyMedia,
-            ]);
+            editMedia.set(getMediaResult ? [getMediaResult] : []);
             appDrawerOpen.set(true);
           }}
         >

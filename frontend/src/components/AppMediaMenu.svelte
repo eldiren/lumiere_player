@@ -97,7 +97,7 @@
   }
 </script>
 
-{#if $getMediaResult && !$getMediaResult.fetching && $getMediaResult.data}
+{#if $editMedia.length > 0 && $getMediaResult && !$getMediaResult.fetching && $getMediaResult.data}
   <List>
     <StarRating
       name="rating"

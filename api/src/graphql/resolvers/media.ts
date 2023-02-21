@@ -76,15 +76,27 @@ export class MediaResolvers {
   @Query(() => Media, { nullable: true })
   async getMedia(
     @Ctx() context: Context,
-    @Arg("mediaID", () => ID) mediaID: string
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("name", { nullable: true }) name: string,
+    @Arg("mediaType", () => Int, { nullable: true }) mediaType: number
   ) {
     const userID = (context.req.session as any).userID;
 
+    console.log(`${mediaID} ${mediaType} ${name}`);
     try {
-      const media = await MediaModel.findOne({
-        _id: mediaID,
-        acl: await authCheck(userID),
-      }).populate({
+      const query =
+        mediaType === MediaType.ALBUM
+          ? {
+              name,
+              mediaType,
+              acl: await authCheck(userID),
+            }
+          : {
+              _id: mediaID,
+              acl: await authCheck(userID),
+            };
+
+      let media = await MediaModel.findOne(query).populate({
         path: "parents.parent",
         model: "Media",
       });
@@ -93,7 +105,7 @@ export class MediaResolvers {
     } catch (err) {
       console.log(err);
     }
-    
+
     return null;
   }
 
@@ -147,7 +159,6 @@ export class MediaResolvers {
           `https://yt.lemnoslife.com/videos?part=chapters&id=${vIDs}`
         );
 
-        
         if (ytChapters && ytVidList && ytChapters.data && ytVidList.data) {
           for (let i = 0; i < ytVidList.data.items.length; i++) {
             ytMedia.push({

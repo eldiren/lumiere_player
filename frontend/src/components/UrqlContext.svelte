@@ -24,6 +24,7 @@
       Metadata: () => null,
       Parent: () => null,
       Bookmark: (data) => data.time.toString(),
+      Media: () => null,
     },
     resolvers: {
       Media: {
@@ -34,8 +35,8 @@
         },
       },
       Query: {
-        getMedia(_parent, args) {
-          return { __typename: "Media", _id: args.mediaID };
+        getMedia(parent) {
+          return { __typename: "Media", _id: parent._id };
         },
         getPlaylistMedia(_parent, args, cache, info) {
           const { parentKey: entityKey, fieldName } = info;

@@ -61,8 +61,8 @@ export const followUserMutation = gql`
 `;
 
 export const getMediaQuery = gql`
-  query getMedia($mediaID: ID!) {
-    getMedia(mediaID: $mediaID) {
+  query getMedia($mediaID: ID!, $name: String, $mediaType: Int) {
+    getMedia(mediaID: $mediaID, name: $name, mediaType: $mediaType) {
       _id
       name
       mediaType

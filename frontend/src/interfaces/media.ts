@@ -108,6 +108,8 @@ export interface GetMediaQueryData {
 
 export interface GetMediaQueryVars {
   mediaID: string;
+  name?: string;
+  mediaType?: MediaType;
 }
 
 export interface GetCollectionsQueryData {
@@ -252,5 +254,4 @@ export const emptyMedia: Media = {
   smart: false,
   smartQuery: "",
   local: false,
-  albumID: "",
 };
