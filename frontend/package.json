@@ -31,6 +31,8 @@
     "start:dev:prod": "env-cmd -e dev:prod vite",
     "start:prod": "env-cmd -e prod vite",
     "build": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron",
+    "build:ios": "env-cmd -e prod vite build && npx cap copy && npx cap sync ios && npx cap open ios",
+    "electron:make": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron && cd electron && npm run electron:make",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "prepare": "npm run smui-theme-light && npm run smui-theme-dark",
