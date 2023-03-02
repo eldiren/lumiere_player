@@ -298,7 +298,7 @@
     padding: 10px;
     align-items: center;
     justify-content: space-between;
-    background-color: var(--mdc-theme--primary-bg);
+    background-color: var(--mdc-theme-primary);
   }
 
   .logoContainer {
