@@ -82,7 +82,6 @@ export class MediaResolvers {
   ) {
     const userID = (context.req.session as any).userID;
 
-    console.log(`${mediaID} ${mediaType} ${name}`);
     try {
       const query =
         mediaType === MediaType.ALBUM
