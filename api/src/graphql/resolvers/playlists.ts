@@ -575,6 +575,8 @@ export class PlaylistsResolvers {
     }
 
     for (let i = 0; i < mediaID.length; i++) {
+      if (collectionID.toString() === mediaID[i]) continue;
+
       const uMedia = await MediaModel.findByIdAndUpdate(
         mediaID[i],
         { $push: { parents: { parent: collectionID, order: nOrder } } },

@@ -25,7 +25,7 @@ export class User {
   @prop()
   public _id: mongoose.Types.ObjectId;
 
-  @prop()
+  @prop({type: [Number]})
   role: Role[];
 
   @Field()

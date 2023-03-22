@@ -8,6 +8,7 @@ import {
   Ref,
   getModelForClass,
   modelOptions,
+  Severity,
 } from "@typegoose/typegoose";
 
 @ObjectType()
@@ -22,6 +23,7 @@ export class Parent {
 }
 
 @ObjectType()
+@modelOptions({options:{allowMixed: Severity.ALLOW}})
 export class Metadata {
   @Field()
   @prop()
@@ -44,6 +46,7 @@ export class Bookmark {
 }
 
 @ObjectType()
+@modelOptions({options:{allowMixed: Severity.ALLOW}})
 class SmartCriteria {
   @Field()
   @prop()
@@ -73,7 +76,7 @@ export class MediaACL {
   @prop()
   userID: mongoose.Types.ObjectId;
 
-  @prop()
+  @prop({type: [Number]})
   role: number[];
 }
 
@@ -92,7 +95,7 @@ export class Media {
   public mediaType: MediaType;
 
   @Field(() => [Parent], { nullable: "items" })
-  @prop({ _id: false })
+  @prop({ _id: false, type: [Parent] })
   public parents: Parent[];
 
   @Field()
