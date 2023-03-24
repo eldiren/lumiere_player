@@ -72,6 +72,7 @@ export const getMediaQuery = gql`
           _id
           name
         }
+        ancestors
         order
       }
       rating
@@ -104,6 +105,7 @@ export const getPlaylistMediaQuery = gql`
           _id
           name
         }
+        ancestors
         order
       }
       rating
@@ -252,6 +254,7 @@ export const updateMediaMutation = gql`
           _id
           name
         }
+        ancestors
         order
       }
       rating

@@ -17,13 +17,17 @@ export class Parent {
   @prop({ ref: () => Media })
   parent: Ref<Media>;
 
+  @Field(() => [ID], { nullable: "items" })
+  @prop({ type: [mongoose.Types.ObjectId] })
+  ancestors: mongoose.Types.ObjectId[];
+
   @Field()
   @prop()
   order: string;
 }
 
 @ObjectType()
-@modelOptions({options:{allowMixed: Severity.ALLOW}})
+@modelOptions({ options: { allowMixed: Severity.ALLOW } })
 export class Metadata {
   @Field()
   @prop()
@@ -46,7 +50,7 @@ export class Bookmark {
 }
 
 @ObjectType()
-@modelOptions({options:{allowMixed: Severity.ALLOW}})
+@modelOptions({ options: { allowMixed: Severity.ALLOW } })
 class SmartCriteria {
   @Field()
   @prop()
@@ -76,7 +80,7 @@ export class MediaACL {
   @prop()
   userID: mongoose.Types.ObjectId;
 
-  @prop({type: [Number]})
+  @prop({ type: [Number] })
   role: number[];
 }
 

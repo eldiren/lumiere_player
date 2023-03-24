@@ -385,7 +385,7 @@ export class UserResolvers {
         ) {
           if (!cmedia[0].smart) {
             recursiveQuery = {
-              "parents.parent": new mongoose.Types.ObjectId(cmedia[0]._id),
+              "parents.ancestors": new mongoose.Types.ObjectId(cmedia[0]._id),
             };
           }
         } else if (cmedia[0].mediaType === MediaType.ALBUM) {

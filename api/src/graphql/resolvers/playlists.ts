@@ -38,6 +38,40 @@ class PlaylistInput {
   mediaType: number;
 }
 
+const updateAncestors = async (media: Media) => {
+  for (let pIdx = 0; pIdx < media.parents.length; pIdx++) {
+    let ancestors: mongoose.Types.ObjectId[] = [];
+    let parents = [media.parents[pIdx]];
+
+    while (parents.length) {
+      const p = parents.pop();
+
+      if (p?.parent === media._id) {
+        await MediaModel.findByIdAndUpdate(media._id, {
+          $pull: { parents: { parent: p?.parent } },
+        });
+
+        continue;
+      }
+
+      const pItem = await MediaModel.findById(p?.parent);
+
+      if (pItem) {
+        ancestors.push(pItem._id);
+        parents.push(...pItem.parents);
+      }
+    }
+
+    await MediaModel.updateOne(
+      {
+        _id: media._id,
+        "parents.parent": media.parents[pIdx].parent,
+      },
+      { $set: { "parents.$.ancestors": ancestors } }
+    );
+  }
+};
+
 const processSmartQuery = async (
   playlist: PlaylistInput,
   smartQuery: SmartQuery[],
@@ -519,6 +553,7 @@ export class PlaylistsResolvers {
     let firstOrder = "";
     let finalQuery: any[] = [];
     let finalSort: any[] = [];
+    let ancestors: mongoose.Types.ObjectId[] = [];
 
     collectionID = new mongoose.Types.ObjectId(collectionID);
 
@@ -574,14 +609,39 @@ export class PlaylistsResolvers {
         break;
     }
 
+    ancestors.push(plistType!._id);
+    let parents = plistType!.parents;
+
+    while (parents.length) {
+      const p = parents.pop();
+      const pMedia = await MediaModel.findById(p?.parent);
+
+      if (pMedia) {
+        ancestors.push(pMedia._id);
+        parents.push(...pMedia.parents);
+      }
+    }
+
     for (let i = 0; i < mediaID.length; i++) {
       if (collectionID.toString() === mediaID[i]) continue;
 
       const uMedia = await MediaModel.findByIdAndUpdate(
         mediaID[i],
-        { $push: { parents: { parent: collectionID, order: nOrder } } },
+        {
+          $push: {
+            parents: { parent: collectionID, ancestors, order: nOrder },
+          },
+        },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
+
+      const uMediaAncestors = await MediaModel.find({
+        "parents.ancestors": mediaID[i],
+      });
+
+      for (let i = 0; i < uMediaAncestors.length; i++) {
+        await updateAncestors(uMediaAncestors[i]);
+      };
 
       switch (position) {
         case CollectionPositionType.FRONT:
@@ -615,6 +675,14 @@ export class PlaylistsResolvers {
         { $pull: { parents: { parent: collectionID } } },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
+
+      const uMediaAncestors = await MediaModel.find({
+        "parents.ancestors": mediaID[i],
+      });
+
+      for (let i = 0; i < uMediaAncestors.length; i++) {
+        await updateAncestors(uMediaAncestors[i]);
+      };
 
       if (uMedia) nMedia.push(uMedia);
     }
