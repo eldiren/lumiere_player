@@ -49,6 +49,7 @@
     type UpdateMediaMutationVars,
     type GetMediaQueryData,
     type GetMediaQueryVars,
+    MediaType,
   } from "../interfaces/media";
 
   const frozenMeta = [
@@ -235,15 +236,17 @@
         <h5>Collections</h5>
         {#if $getMediaResult.data.getMedia.parents.length > 0}
           {#each $getMediaResult.data.getMedia.parents as p}
-            <div class="flexRowContainer">
-              <p>{p.parent.name}</p>
-              <IconButton
-                class="material-icons"
-                on:click={() => handleCollectionDelete(p.parent._id)}
-              >
-                delete
-              </IconButton>
-            </div>
+            {#if p.parent.mediaType !== MediaType.Album}
+              <div class="flexRowContainer">
+                <p>{p.parent.name}</p>
+                <IconButton
+                  class="material-icons"
+                  on:click={() => handleCollectionDelete(p.parent._id)}
+                >
+                  delete
+                </IconButton>
+              </div>
+            {/if}
           {/each}
         {:else}
           <p>Not in a Collection</p>

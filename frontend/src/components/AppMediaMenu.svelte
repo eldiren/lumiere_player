@@ -116,18 +116,18 @@
       <Text>Download</Text>
     </Item>
     <Item
-      disabled={$getMediaResult.data.getMedia.metadata.filter(
-        (m) => m.name === "album"
+      disabled={$getMediaResult.data.getMedia.parents.filter(
+        (p) => p.parent.mediaType === MediaType.Album
       ).length < 1}
       on:click={() => {
-        const albumData = $getMediaResult.data.getMedia.metadata.filter(
-          (m) => m.name === "album"
+        const albumData = $getMediaResult.data.getMedia.parents.find(
+          (p) => p.parent.mediaType === MediaType.Album
         );
 
         if (albumData) {
           playlist.set({
-            id: $getMediaResult.data.getMedia._id,
-            name: albumData[0].value,
+            id: albumData.parent._id,
+            name: albumData.parent.name,
             mediaType: MediaType.Album,
             offsetID: "",
             reset: false,

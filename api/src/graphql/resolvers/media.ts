@@ -76,26 +76,15 @@ export class MediaResolvers {
   @Query(() => Media, { nullable: true })
   async getMedia(
     @Ctx() context: Context,
-    @Arg("mediaID", () => ID) mediaID: string,
-    @Arg("name", { nullable: true }) name: string,
-    @Arg("mediaType", () => Int, { nullable: true }) mediaType: number
+    @Arg("mediaID", () => ID) mediaID: string
   ) {
     const userID = (context.req.session as any).userID;
 
     try {
-      const query =
-        mediaType === MediaType.ALBUM
-          ? {
-              name,
-              mediaType,
-              acl: await authCheck(userID),
-            }
-          : {
-              _id: mediaID,
-              acl: await authCheck(userID),
-            };
-
-      let media = await MediaModel.findOne(query).populate({
+      let media = await MediaModel.findOne({
+        _id: mediaID,
+        acl: await authCheck(userID),
+      }).populate({
         path: "parents.parent",
         model: "Media",
       });

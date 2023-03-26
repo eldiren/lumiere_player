@@ -61,8 +61,8 @@ export const followUserMutation = gql`
 `;
 
 export const getMediaQuery = gql`
-  query getMedia($mediaID: ID!, $name: String, $mediaType: Int) {
-    getMedia(mediaID: $mediaID, name: $name, mediaType: $mediaType) {
+  query getMedia($mediaID: ID!) {
+    getMedia(mediaID: $mediaID) {
       _id
       name
       mediaType
@@ -70,6 +70,7 @@ export const getMediaQuery = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         ancestors
@@ -103,6 +104,7 @@ export const getPlaylistMediaQuery = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         ancestors
@@ -178,6 +180,7 @@ export const reorderPlaylistMutation = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         order
@@ -252,6 +255,7 @@ export const updateMediaMutation = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         ancestors
@@ -280,6 +284,7 @@ export const addPlaylistMutation = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         order
@@ -373,6 +378,7 @@ export const setPermissionsMutation = gql`
       parents {
         parent {
           _id
+          mediaType
           name
         }
         order

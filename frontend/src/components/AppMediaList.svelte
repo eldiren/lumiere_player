@@ -62,12 +62,7 @@
   $: {
     client
       .query<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
-        mediaID:
-          $playlist.mediaType === MediaType.Album
-            ? "000000000000000000000000"
-            : $playlist.id,
-        mediaType: $playlist.mediaType,
-        name: $playlist.name,
+        mediaID: $playlist.id,
       })
       .toPromise()
       .then((res) => {

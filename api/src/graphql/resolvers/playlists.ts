@@ -377,7 +377,10 @@ export class PlaylistsResolvers {
         }
       } else if (playlist.mediaType === MediaType.ALBUM) {
         finalQuery.push({
-          $match: { album: playlist.name, acl: await authCheck(userID) },
+          $match: {
+            "parents.parent": new mongoose.Types.ObjectId(playlist.id),
+            acl: await authCheck(userID),
+          },
         });
 
         finalQuery.push({
@@ -641,7 +644,7 @@ export class PlaylistsResolvers {
 
       for (let i = 0; i < uMediaAncestors.length; i++) {
         await updateAncestors(uMediaAncestors[i]);
-      };
+      }
 
       switch (position) {
         case CollectionPositionType.FRONT:
@@ -682,7 +685,7 @@ export class PlaylistsResolvers {
 
       for (let i = 0; i < uMediaAncestors.length; i++) {
         await updateAncestors(uMediaAncestors[i]);
-      };
+      }
 
       if (uMedia) nMedia.push(uMedia);
     }

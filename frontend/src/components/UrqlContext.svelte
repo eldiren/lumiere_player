@@ -35,8 +35,8 @@
         },
       },
       Query: {
-        getMedia(parent) {
-          return { __typename: "Media", _id: parent._id };
+        getMedia(_parent, args) {
+          return { __typename: "Media", _id: args.mediaID };
         },
         getPlaylistMedia(_parent, args, cache, info) {
           const { parentKey: entityKey, fieldName } = info;

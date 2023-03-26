@@ -14,7 +14,7 @@ export enum MediaType {
   PLAYLIST,
   ALBUM,
   COLLECTION,
-  YOUTUBE
+  YOUTUBE,
 }
 
 export const MediaUpdateType = {
@@ -80,13 +80,26 @@ export const addAlbum = async (media: Media[]) => {
     const album = media[i].metadata?.filter((m) => m.name === "album").pop();
 
     if (album) {
+      const albumData = media[i].parents.find(
+        (p) => (p.parent as Media)?.mediaType === MediaType.ALBUM
+      );
+
+      if (albumData) {
+        if ((albumData.parent as Media)?.name === album.value) continue;
+        else {
+          await MediaModel.findByIdAndUpdate(media[i]._id, {
+            $pull: { parents: { parent: albumData.parent?._id } },
+          });
+        }
+      }
+
       const albumMedia = await MediaModel.findOne({
         name: album.value,
         mediaType: MediaType.ALBUM,
       });
 
       if (!albumMedia) {
-        await MediaModel.collection.insertOne({
+        const nAlbumID = await MediaModel.collection.insertOne({
           dateModified: new Date(),
           dateAdded: new Date(),
           mediaType: MediaType.ALBUM,
@@ -100,6 +113,35 @@ export const addAlbum = async (media: Media[]) => {
           bookmarks: [],
           acl: [],
         });
+
+        const nAlbum = await MediaModel.findById(nAlbumID.insertedId);
+
+        if (nAlbum) {
+          await MediaModel.findByIdAndUpdate(media[i]._id, {
+            $push: {
+              parents: {
+                parent: nAlbum._id,
+                ancestors: [nAlbum._id],
+                order: "",
+              },
+            },
+          });
+        }
+      } else {
+        if (!albumData) {
+          await MediaModel.findOneAndUpdate(media[i]._id, {
+            $push: {
+              parents: {
+                parent: albumMedia._id,
+                ancestors: [
+                  albumMedia._id,
+                  ...albumMedia.parents.map((p) => p.parent),
+                ],
+                order: "",
+              },
+            },
+          });
+        }
       }
     }
   }
@@ -269,7 +311,10 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
     acl: [],
   });
 
-  const nMedia = await MediaModel.findById(insertRes.insertedId);
+  const nMedia = await MediaModel.findById(insertRes.insertedId).populate({
+    path: "parents.parent",
+    model: "Media",
+  });
 
   if (nMedia) {
     addAlbum([nMedia]);
