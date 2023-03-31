@@ -7,7 +7,6 @@ export const loginMutation = gql`
       username
       email
       profileimg
-      token
     }
   }
 `;
@@ -19,7 +18,6 @@ export const registerMutation = gql`
       email
       username
       profileimg
-      token
     }
   }
 `;
@@ -48,7 +46,6 @@ export const getUserInfoQuery = gql`
       username
       email
       profileimg
-      token
       isAdmin
     }
   }

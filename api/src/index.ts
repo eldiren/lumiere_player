@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import express, { Request, Response } from "express";
+import express from "express";
 import { ApolloServer } from "apollo-server-lambda";
 import { ApolloServer as ApolloServerExpress } from "apollo-server-express";
 import { buildSchema } from "type-graphql";
@@ -64,21 +64,9 @@ export const graphqlHandler = async (event, context, callback) => {
     },
   });
 
-  const insertSession = (req: Request, _res: Response, next) => {
-    const authHeader = req.headers.authorization;
-
-    if (authHeader && !req.headers.cookie) {
-      const sessionCookie = authHeader;
-      req.headers.cookie = sessionCookie;
-    }
-
-    next();
-  };
-
   const app = express();
 
   app.use(express.json());
-  app.use(insertSession);
   app.use(session);
 
   app.post("/upload", addMediaPost);

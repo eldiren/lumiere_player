@@ -613,7 +613,7 @@ export class PlaylistsResolvers {
     }
 
     ancestors.push(plistType!._id);
-    let parents = plistType!.parents;
+    let parents = plistType!.parents.slice();
 
     while (parents.length) {
       const p = parents.pop();

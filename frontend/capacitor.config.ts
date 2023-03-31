@@ -9,14 +9,17 @@ const config: CapacitorElectronConfig = {
     SplashScreen: {
       launchShowDuration: 0,
     },
+    CapacitorHttp: {
+      enabled: true,
+    },
   },
   cordova: {},
   electron: {
     splashScreenEnabled: true,
   },
-  server:{
-    hostname: "player.example.com"
-  }
+  server: {
+    hostname: "player.example.com",
+  },
 };
 
 export default config;

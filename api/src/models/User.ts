@@ -62,9 +62,6 @@ export class User {
   @Field()
   @prop()
   public isAdmin: boolean;
-
-  @Field()
-  public token: string;
 }
 
 export const UserModel = getModelForClass(User);

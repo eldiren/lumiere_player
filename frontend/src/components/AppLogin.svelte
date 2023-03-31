@@ -4,8 +4,6 @@
   import HelperText from "@smui/textfield/helper-text";
   import Button from "@smui/button";
   import LumiereLogo from "../assets/icon/icon.png";
-  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-  import { Capacitor } from "@capacitor/core";
   import { currentUser, signup, forgot } from "./AppStore";
   import { mutationStore, getContextClient } from "@urql/svelte";
   import type { OperationResultStore } from "@urql/svelte/dist/types/common";
@@ -15,7 +13,6 @@
     AuthMutationData,
     AuthMutationVars,
   } from "../interfaces/user";
-
 
   let client = getContextClient();
   let username = "";
@@ -38,14 +35,8 @@
   }
 
   $: if ($authResult && !$authResult.fetching && $authResult.data) {
-    if (["ios", "android"].includes(Capacitor.getPlatform())) {
-      SecureStoragePlugin.set({
-        key: "sessionID",
-        value: $authResult.data.auth.token,
-      }).then((res) => console.log(res));
-    }
     currentUser.set($authResult.data.auth);
-    localStorage.setItem("user", JSON.stringify({...$authResult.data.auth, token: undefined}));
+    localStorage.setItem("user", JSON.stringify({ ...$authResult.data.auth }));
   }
 
   const emailregx: RegExp = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;

@@ -28,7 +28,6 @@ export interface User {
   profileimg: string;
   createdAt: Date;
   updatedAt: Date;
-  token: string;
   isAdmin: boolean;
   followers: User[];
   following: User[];
@@ -46,7 +45,6 @@ export const emptyUser: User = {
   profileimg: "",
   createdAt: new Date(),
   updatedAt: new Date(),
-  token: "",
   isAdmin: false,
   followers: [],
   following: [],

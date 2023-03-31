@@ -10,15 +10,14 @@
   "private": true,
   "dependencies": {
     "@capacitor-community/electron": "^4.1.2",
-    "@capacitor/core": "^3.6.0",
-    "@capacitor/filesystem": "^1.1.0",
-    "@capacitor/ios": "^3.6.0",
+    "@capacitor/core": "^4.7.1",
+    "@capacitor/filesystem": "^4.1.4",
+    "@capacitor/ios": "^4.7.1",
     "@urql/exchange-auth": "^1.0.0",
     "@urql/exchange-graphcache": "^5.0.5",
     "@urql/svelte": "^3.0.1",
     "axios": "^0.24.0",
-    "capacitor-blob-writer": "^1.1.0",
-    "capacitor-secure-storage-plugin": "^0.7.1",
+    "capacitor-blob-writer": "^1.1.9",
     "graphql": "^16.6.0",
     "lokijs": "^1.5.12",
     "material-icons": "^1.12.2",
@@ -40,6 +39,7 @@
     "smui-theme-dark": "npx smui-theme compile assets/css/smui-dark.css -i src/theme/dark"
   },
   "devDependencies": {
+    "@capacitor/cli": "^4.0.0",
     "@material/typography": "^14.0.0",
     "@smui-extra/accordion": "^7.0.0-beta.0",
     "@smui-extra/badge": "^7.0.0-beta.0",

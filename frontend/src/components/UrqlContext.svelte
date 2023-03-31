@@ -2,8 +2,6 @@
   import { offlineExchange } from "@urql/exchange-graphcache";
   import { makeDefaultStorage } from "@urql/exchange-graphcache/default-storage";
   import type { Playlist } from "../interfaces/media";
-  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-  import { Capacitor } from "@capacitor/core";
   import { fetchingUser, currentUser, database } from "./AppStore";
   import { setContextClient } from "@urql/svelte";
   import { authExchange } from "@urql/exchange-auth";
@@ -232,20 +230,11 @@
         },
         getAuth: async ({ authState, mutate }: GetAuthInput) => {
           if (!authState) {
-            let sToken = "";
-
             fetchingUser.set(true);
-
-            if (["ios", "android"].includes(Capacitor.getPlatform())) {
-              const res = await SecureStoragePlugin.get({ key: "sessionID" });
-              sToken = res.value;
-            }
 
             const user = JSON.parse(localStorage.getItem("user") as any);
             user ? currentUser.set(user) : currentUser.set(emptyUser);
             fetchingUser.set(false);
-
-            if (sToken) return { token: sToken };
 
             return null;
           }

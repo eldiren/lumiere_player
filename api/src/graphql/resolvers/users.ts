@@ -3,7 +3,6 @@ import bcrpyt from "bcryptjs";
 import { User, UserModel } from "../../models/User";
 import { UserInputError } from "apollo-server-lambda";
 import { Context } from "../../interfaces/context";
-import signature from "cookie-signature";
 import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
 import { isAdmin } from "../../util/check-auth";
 import { Media, MediaModel } from "../../models/Media";
@@ -22,14 +21,6 @@ import {
 } from "type-graphql";
 
 require("dotenv").config();
-
-const genQid = (ctx: Context) => {
-  const signed =
-    "s:" + signature.sign(ctx.req.session.id, process.env.SECRET_KEY!);
-  const token = "qid=" + encodeURIComponent(signed);
-
-  return token;
-};
 
 @InputType()
 class RegisterInput {
@@ -150,7 +141,6 @@ export class UserResolvers {
     if (user)
       return {
         ...(user as any)._doc,
-        token: genQid(context),
         isAdmin: await isAdmin(userID),
       };
 
@@ -209,7 +199,6 @@ export class UserResolvers {
 
     return {
       ...(user as any)._doc,
-      token: genQid(context),
     };
   }
 
@@ -256,7 +245,6 @@ export class UserResolvers {
 
       return {
         ...(newUser as any)._doc,
-        token: genQid(context),
       };
     }
 

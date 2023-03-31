@@ -2,8 +2,6 @@
   import { getContextClient, mutationStore } from "@urql/svelte";
   import { registerMutation } from "../graphql";
   import LumiereLogo from "../assets/icon/icon.png";
-  import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
-  import { Capacitor } from "@capacitor/core";
   import { currentUser, signup } from "./AppStore";
   import TextField from "@smui/textfield";
   import HelperText from "@smui/textfield/helper-text";
@@ -39,15 +37,12 @@
   };
 
   $: if ($registerResult && !$registerResult.fetching && $registerResult.data) {
-    if (["ios", "android"].includes(Capacitor.getPlatform())) {
-      SecureStoragePlugin.set({
-        key: "sessionID",
-        value: $registerResult.data.register.token,
-      }).then((res) => console.log(res));
-    }
-
     currentUser.set($registerResult.data.register);
-    localStorage.setItem("user", JSON.stringify({...$registerResult.data.register, token: undefined}));
+    localStorage.setItem(
+      "user",
+      JSON.stringify({ ...$registerResult.data.register })
+    );
+    signup.set(false);
   }
 
   $: if (

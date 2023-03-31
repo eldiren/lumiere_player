@@ -7,15 +7,18 @@
   import Tab, { Label, Icon } from "@smui/tab";
   import TabBar from "@smui/tab-bar";
   import MediaQuery from "./MediaQuery.svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { getContextClient, queryStore } from "@urql/svelte";
+  import AppMediaMenu from "./AppMediaMenu.svelte";
+  import AppNotification from "./AppNotification.svelte";
+  import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
+  import { getUserInfoQuery } from "../graphql";
+
   import {
     appDrawerOpen,
     currentUser,
     notificationDrawerOpen,
   } from "./AppStore";
-  import AppMediaMenu from "./AppMediaMenu.svelte";
-  import AppNotification from "./AppNotification.svelte";
-  import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
-  import { getUserInfoQuery } from "../graphql";
 
   import Drawer, {
     Scrim,
@@ -24,8 +27,6 @@
     Header,
     Title,
   } from "@smui/drawer";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
-  import { getContextClient, queryStore } from "@urql/svelte";
 
   let tabs = [
     { label: "Media", icon: "music_note" },
