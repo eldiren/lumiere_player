@@ -15,22 +15,12 @@
 
   import {
     currentUser,
-    playlist,
     navNotifications,
     getCollections,
-    getMedia,
     notificationDrawerOpen,
-    currentMedia,
   } from "./AppStore";
 
-  import List, {
-    Item,
-    Separator,
-    Text,
-    PrimaryText,
-    SecondaryText,
-    Graphic,
-  } from "@smui/list";
+  import List from "@smui/list";
 
   import {
     addMediaFromFolderMutation,
@@ -46,6 +36,7 @@
     GetSearchResultsQueryData,
     GetSearchResultsQueryVars,
   } from "../interfaces/media";
+  import AppMediaListItem from "./AppMediaListItem.svelte";
 
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
@@ -84,20 +75,6 @@
       offset: searchOffset,
     },
   });
-
-  const genSearchLine = (res) => {
-    let artist = res.metadata.find((e: any) => e.name === "artist")?.value;
-    artist = artist ? artist + " - " : "";
-    return `${artist}${
-      {
-        [MediaType.AudioTrack]: "Track",
-        [MediaType.VideoTrack]: "Video",
-        [MediaType.Playlist]: "Playlist",
-        [MediaType.Album]: "Album",
-        [MediaType.Collection]: "Collection",
-      }[res.mediaType]
-    }`;
-  };
 
   const searchMedia = () => {
     clearTimeout(timer);
@@ -238,37 +215,11 @@
         <List twoLine avatarList>
           {#if $searchResult && !$searchResult.fetching && $searchResult.data && $searchResult.data.search.length > 0}
             {#each $searchResult.data.search as res (res._id)}
-              <Item
-                on:click={() => {
-                  switch (res.mediaType) {
-                    case MediaType.AudioTrack:
-                    case MediaType.VideoTrack:
-                      getMedia(client, res._id);
-                      break;
-                    case MediaType.Playlist:
-                    case MediaType.Album:
-                    case MediaType.Collection:
-                      playlist.set({
-                        id: res._id,
-                        name: res.name,
-                        mediaType: res.mediaType,
-                        offsetID: "",
-                        reset: false,
-                      });
-                      break;
-                  }
-                  searchMenu.setOpen(false);
-                }}
-              >
-                <Graphic>
-                  <div class="material-icons">help</div>
-                </Graphic>
-                <Text>
-                  <PrimaryText>{res.name}</PrimaryText>
-                  <SecondaryText>{genSearchLine(res)}</SecondaryText>
-                </Text>
-              </Item>
-              <Separator />
+              <AppMediaListItem
+                media={res}
+                selected={false}
+                showSelect={false}
+              />
             {/each}
           {:else}
             <p>No results</p>

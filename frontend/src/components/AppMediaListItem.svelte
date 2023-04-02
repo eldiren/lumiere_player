@@ -24,6 +24,14 @@
 
   const client = getContextClient();
   const dispatch = createEventDispatcher();
+
+  const mediaIcon = {
+    [MediaType.AudioTrack]: "audiotrack",
+    [MediaType.VideoTrack]: "movie",
+    [MediaType.Playlist]: "perm_media",
+    [MediaType.Collection]: "perm_media",
+    [MediaType.Album]: "album",
+  }[media.mediaType];
 </script>
 
 <Item
@@ -66,7 +74,10 @@
     >
   </Graphic>
   <Text>
-    <PrimaryText>{media.name}</PrimaryText>
+    <PrimaryText>
+      <Icon class="material-icons">{mediaIcon}</Icon>
+      {media.name}
+    </PrimaryText>
     <SecondaryText
       >{media.metadata.find((e) => e.name === "artist")?.value || ""}
     </SecondaryText>
