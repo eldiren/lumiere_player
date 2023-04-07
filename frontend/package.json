@@ -21,6 +21,7 @@
     "graphql": "^16.6.0",
     "lokijs": "^1.5.12",
     "material-icons": "^1.12.2",
+    "moment": "^2.29.4",
     "urql": "^3.0.3"
   },
   "type": "module",
@@ -31,6 +32,7 @@
     "start:prod": "env-cmd -e prod vite",
     "build": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron",
     "build:ios": "env-cmd -e prod vite build && npx cap copy && npx cap sync ios && npx cap open ios",
+    "electron:start-live": "env-cmd -e dev node ./electron/live-runner.js",
     "electron:make": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron && cd electron && npm run electron:make",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",

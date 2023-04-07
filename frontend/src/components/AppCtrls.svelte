@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { mutationStore, getContextClient } from "@urql/svelte";
-  import { addBookmarkMutation, removeBookmarkMutation } from "../graphql";
+  import { getContextClient } from "@urql/svelte";
   import IconButton from "@smui/icon-button";
   import Button from "@smui/button";
   import TextField from "@smui/textfield";
@@ -21,14 +20,8 @@
     duration,
     editMedia,
     appDrawerOpen,
+    database,
   } from "./AppStore";
-
-  import type {
-    AddBookmarkMutationData,
-    AddBookmarkMutationVars,
-    RemoveBookmarkMutationData,
-    RemoveBookmarkMutationVars,
-  } from "../interfaces/media";
 
   import List, {
     Item,
@@ -46,33 +39,6 @@
   let ctrlsClass = ["ios", "android"].includes(Capacitor.getPlatform())
     ? "playerCtrlMobileContainer"
     : "playerCtrlContainer";
-
-  const handleAddBookmark = (time: number, note: string) => {
-    mutationStore<any, AddBookmarkMutationData, AddBookmarkMutationVars>({
-      client,
-      query: addBookmarkMutation,
-      variables: {
-        mediaID: $currentMedia._id,
-        time,
-        note,
-      },
-    });
-
-    noteValue = "";
-
-    bookmarkAddMenu.setOpen(false);
-  };
-
-  const handleRemoveBookmark = (time: number) => {
-    mutationStore<any, RemoveBookmarkMutationData, RemoveBookmarkMutationVars>({
-      client,
-      query: removeBookmarkMutation,
-      variables: {
-        mediaID: $currentMedia._id,
-        time,
-      },
-    });
-  };
 
   const millisecondsToTime = (time: number) => {
     return new Date(1000 * time).toISOString().substr(11, 8);
@@ -118,7 +84,18 @@
           </IconButton>
           <Menu bind:this={bookmarkAddMenu}>
             <TextField bind:value={noteValue} />
-            <Button on:click={() => handleAddBookmark($currentTime, noteValue)}>
+            <Button
+              on:click={() => {
+                database.addBookmark(client, {
+                  mediaID: $currentMedia._id,
+                  note: noteValue,
+                  time: $currentTime,
+                });
+                noteValue = "";
+
+                bookmarkAddMenu.setOpen(false);
+              }}
+            >
               Add
             </Button>
             <List>
@@ -133,7 +110,12 @@
                   <Meta>
                     <IconButton
                       class="material-icons"
-                      on:click={() => handleRemoveBookmark(bookmark.time)}
+                      on:click={() => {
+                        database.removeBookmark(client, {
+                          mediaID: $currentMedia._id,
+                          time: bookmark.time,
+                        });
+                      }}
                     >
                       delete
                     </IconButton>

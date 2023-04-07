@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
+  import { getContextClient } from "@urql/svelte";
   import Dialog, { Title, Content } from "@smui/dialog";
   import TextField from "@smui/textfield";
   import Checkbox from "@smui/checkbox";
@@ -9,46 +9,22 @@
   import Button from "@smui/button";
   import IconButton from "@smui/icon-button";
   import Tags from "svelte-tags-input";
-  import { currentUser } from "./AppStore";
+  import { currentUser, usersList } from "./AppStore";
   import { onMount } from "svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { Role } from "../interfaces/user";
 
   import {
     editMedia,
-    getCollections,
     collections,
     openInfo,
     currentMedia,
+    database,
   } from "./AppStore";
 
   import {
-    type GetUsersData,
-    Role,
-    type SetPermissionsMutationData,
-    type SetPermissionsMutationVars,
-  } from "../interfaces/user";
-
-  import {
-    addToCollectionMutation,
-    deleteCollectionMutation,
-    getMediaQuery,
-    getUsersQuery,
-    setPermissionsMutation,
-    updateMediaMutation,
-  } from "../graphql";
-
-  import {
-    type AddToCollectionMutationData,
-    type AddToCollectionMutationVars,
-    type DeleteCollectionMutationData,
-    type DeleteCollectionMutationVars,
     type MediaUpdateInput,
     MediaUpdateType,
     CollectionPositionType,
-    type UpdateMediaMutationData,
-    type UpdateMediaMutationVars,
-    type GetMediaQueryData,
-    type GetMediaQueryVars,
     MediaType,
   } from "../interfaces/media";
 
@@ -68,44 +44,27 @@
   let userSelect;
   let recursive = false;
   let newPermissions: string[] = [];
-  let getUsersResult: any;
-  let getMediaResult: OperationResultStore<
-    GetMediaQueryData,
-    GetMediaQueryVars
-  >;
 
-  $: if ($editMedia && $editMedia.length > 0) {
-    getMediaResult = queryStore<GetMediaQueryData, GetMediaQueryVars>({
-      client,
-      query: getMediaQuery,
-      variables: { mediaID: $editMedia[0]._id },
-    });
-  }
-
-  $: if ($getMediaResult && !$getMediaResult.fetching && $getMediaResult.data) {
-    if ($getMediaResult.data.getMedia._id === $currentMedia._id)
-      currentMedia.set($getMediaResult.data.getMedia);
+  $: if ($editMedia.length) {
+    if ($editMedia[0]._id === $currentMedia._id)
+      currentMedia.set($editMedia[0]);
 
     formValues = {};
 
     formValues["tags"] = {
       name: "tags",
-      value: $getMediaResult.data.getMedia.tags,
+      value: $editMedia[0].tags,
       edit: MediaUpdateType.Unchanged,
     };
 
     formValues["name"] = {
       name: "name",
-      value: $getMediaResult.data.getMedia.name,
+      value: $editMedia[0].name,
       edit: MediaUpdateType.Unchanged,
     };
 
-    for (
-      let idx = 0;
-      idx < $getMediaResult.data.getMedia.metadata.length;
-      idx++
-    ) {
-      const m = $getMediaResult.data.getMedia.metadata[idx];
+    for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
+      const m = $editMedia[0].metadata[idx];
       formValues[m.name] = {
         name: m.name,
         value: m.value,
@@ -114,34 +73,26 @@
     }
   }
 
-  $: getUsersResult = queryStore<GetUsersData>({
-    client,
-    query: getUsersQuery,
-  });
-
   onMount(() => {
-    getCollections(client);
+    database.getUsers(client);
+    database.getCollections(client);
   });
 
   const handleSetPermissions = () => {
-    mutationStore<any, SetPermissionsMutationData, SetPermissionsMutationVars>({
-      client,
-      query: setPermissionsMutation,
-      variables: {
-        principleID: userSelect,
-        mediaID: $editMedia.map((m) => m._id),
-        recursive: recursive,
-        roles: newPermissions.map((p) => {
-          switch (p) {
-            case "admin":
-              return Role.ADMIN;
-            case "edit":
-              return Role.EDIT;
-            case "read":
-              return Role.READ;
-          }
-        }),
-      },
+    database.setPermissions(client, {
+      principleID: userSelect,
+      mediaID: $editMedia.map((m) => m._id),
+      recursive: recursive,
+      roles: newPermissions.map((p) => {
+        switch (p) {
+          case "admin":
+            return Role.ADMIN;
+          case "edit":
+            return Role.EDIT;
+          case "read":
+            return Role.READ;
+        }
+      }),
     });
   };
 
@@ -168,9 +119,7 @@
   };
 
   const handleInputDelete = (name: string) => {
-    const dataIdx = $getMediaResult.data.getMedia.metadata.findIndex(
-      (m) => m.name === name
-    );
+    const dataIdx = $editMedia[0].metadata.findIndex((m) => m.name === name);
 
     if (dataIdx === -1) formValues[name] = undefined;
     else {
@@ -182,60 +131,44 @@
   };
 
   const handleCollectionAdd = () => {
-    mutationStore<
-      any,
-      AddToCollectionMutationData,
-      AddToCollectionMutationVars
-    >({
-      client,
-      query: addToCollectionMutation,
-      variables: {
-        collectionID: collectionSelect,
-        mediaID: $editMedia.map((m) => m._id),
-        position: collectionPosition,
-      },
+    database.addCollection(client, {
+      collectionID: collectionSelect,
+      mediaID: $editMedia.map((m) => m._id),
+      position: collectionPosition,
     });
   };
 
   const handleCollectionDelete = (id: string) => {
-    mutationStore<
-      any,
-      DeleteCollectionMutationData,
-      DeleteCollectionMutationVars
-    >({
-      client,
-      query: deleteCollectionMutation,
-      variables: {
-        mediaID: $editMedia.map((m) => m._id),
-        collectionID: id,
-      },
+    database.deleteCollection(client, {
+      mediaID: $editMedia.map((m) => m._id),
+      collectionID: id,
     });
   };
 
   const editSubmit = () => {
-    mutationStore<any, UpdateMediaMutationData, UpdateMediaMutationVars>({
+    database.updateMedia(
       client,
-      query: updateMediaMutation,
-      variables: {
+
+      {
         mediaID: $editMedia.map((m) => m._id),
         updates: Object.entries(formValues)
           .map((m) => m[1])
           .filter((m) => m.edit !== MediaUpdateType.Unchanged),
-      },
-    });
+      }
+    );
   };
 
   $: if (!$openInfo) formValues = {};
 </script>
 
 <Dialog bind:open={$openInfo}>
-  {#if $editMedia.length > 0 && $getMediaResult && !$getMediaResult.fetching && $getMediaResult.data}
-    <Title>Editing {$getMediaResult.data.getMedia.name}</Title>
+  {#if $editMedia.length && $editMedia[0]._id}
+    <Title>Editing {$editMedia[0].name}</Title>
     <Content>
       <div class="marginContainer">
         <h5>Collections</h5>
-        {#if $getMediaResult.data.getMedia.parents.length > 0}
-          {#each $getMediaResult.data.getMedia.parents as p}
+        {#if $editMedia[0].parents.length > 0}
+          {#each $editMedia[0].parents as p}
             {#if p.parent.mediaType !== MediaType.Album}
               <div class="flexRowContainer">
                 <p>{p.parent.name}</p>
@@ -297,8 +230,8 @@
                 bind:value={userSelect}
                 variant="outlined"
               >
-                {#if $getUsersResult && !$getUsersResult.fetching && $getUsersResult.data}
-                  {#each $getUsersResult.data.getUsers as u}
+                {#if $usersList.data}
+                  {#each $usersList.data as u}
                     <Option value={u._id}>
                       {u.username}
                     </Option>

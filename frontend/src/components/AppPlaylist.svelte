@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { createMediaUrlsMutation, getPlaylistsQuery } from "../graphql";
-  import { mutationStore, queryStore, getContextClient } from "@urql/svelte";
+  import { createMediaUrlsMutation } from "../graphql";
+  import { mutationStore, getContextClient } from "@urql/svelte";
   import type { OperationResultStore } from "@urql/svelte/dist/types/common";
   import { NavOperationType } from "../interfaces/navnotification";
-  import { playlist, navNotifications } from "./AppStore";
+  import { playlist, playlists, navNotifications, database } from "./AppStore";
   import List, { Item, Text } from "@smui/list";
   import Dropzone from "svelte-file-dropzone";
   import IconButton from "@smui/icon-button";
@@ -13,9 +13,10 @@
   import {
     type CreateMediaUrlsMutationData,
     type CreateMediaUrlsMutationVars,
-    type GetPlaylistsData,
-    type GetPlaylistsVars,
     MediaType,
+    IDAlbums,
+    IDVideos,
+    IDLibrary,
   } from "../interfaces/media";
 
   const client = getContextClient();
@@ -23,18 +24,7 @@
   let isDragActive: boolean = false;
   let filteredUploadFiles: File[] = [];
 
-  const getPlaylistsResult = queryStore<GetPlaylistsData, GetPlaylistsVars>({
-    client: getContextClient(),
-    query: getPlaylistsQuery,
-  });
-
-  const refetchPlaylist = () => {
-    queryStore<GetPlaylistsData, GetPlaylistsVars>({
-      client: getContextClient(),
-      query: getPlaylistsQuery,
-      requestPolicy: "network-only",
-    });
-  };
+  database.getPlaylists(client);
 
   const handleDrop = (e) => {
     const { acceptedFiles } = e.detail;
@@ -96,11 +86,10 @@
       <Item
         on:click={() =>
           playlist.set({
-            id: "000000000000000000000000",
+            id: IDLibrary,
             name: "Library",
             mediaType: MediaType.Playlist,
             offsetID: "",
-            reset: false,
           })}
       >
         Library
@@ -109,11 +98,10 @@
       <Item
         on:click={() =>
           playlist.set({
-            id: "000000000000000000000000",
+            id: IDAlbums,
             name: "Albums",
             mediaType: MediaType.Playlist,
             offsetID: "",
-            reset: false,
           })}
       >
         Albums
@@ -122,11 +110,10 @@
       <Item
         on:click={() =>
           playlist.set({
-            id: "000000000000000000000000",
+            id: IDVideos,
             name: "videos",
             mediaType: MediaType.Playlist,
             offsetID: "",
-            reset: false,
           })}
       >
         Videos
@@ -134,14 +121,18 @@
     </Dropzone>
     <div style="display: flex; align-items: center; flex-direction: row">
       <h5 class="heading" style="padding: 10px; margin: 0">Playlists</h5>
-      <IconButton class="material-icons" on:click={refetchPlaylist}>
+      {#if $playlists.fetching}
+        <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+      {/if}
+      <IconButton
+        class="material-icons"
+        on:click={() => database.refreshPlaylists(client)}
+      >
         refresh
       </IconButton>
     </div>
-    {#if $getPlaylistsResult && $getPlaylistsResult.fetching}
-      <CircularProgress style="height: 32px; width: 32px;" indeterminate />
-    {:else if $getPlaylistsResult && !$getPlaylistsResult.fetching && $getPlaylistsResult.data}
-      {#each $getPlaylistsResult.data.getPlaylists as p}
+    {#if $playlists.data.length}
+      {#each $playlists.data as p}
         <Item
           on:click={() =>
             playlist.set({
@@ -149,7 +140,6 @@
               name: p.name,
               mediaType: p.mediaType,
               offsetID: "",
-              reset: false,
             })}
         >
           <Text>{p.name}</Text>

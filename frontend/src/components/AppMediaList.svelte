@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+  import { getContextClient } from "@urql/svelte";
   import Waypoint from "svelte-waypoint";
   import AppMediaListItem from "./AppMediaListItem.svelte";
   import CircularProgress from "@smui/circular-progress";
@@ -8,6 +7,7 @@
   import Button from "@smui/button";
   import List, { Subheader } from "@smui/list";
   import { flip } from "svelte/animate";
+  import { MediaType, type Media } from "../interfaces/media";
 
   import {
     dndzone,
@@ -17,100 +17,41 @@
 
   import {
     playlist,
-    getMedia,
     toggleNextMedia,
     togglePrevMedia,
     currentMedia,
     editMedia,
     openInfo,
     appDrawerOpen,
+    database,
+    mediaListHead,
+    mediaList,
+    isPlaylistEnd,
   } from "./AppStore";
-
-  import {
-    getMediaQuery,
-    getPlaylistMediaQuery,
-    reorderPlaylistMutation,
-  } from "../graphql";
-
-  import {
-    type GetPlaylistMediaData,
-    type GetPlaylistMediaVars,
-    type Media,
-    MediaType,
-    type ReorderPlaylistMutationData,
-    type ReorderPlaylistMutationVars,
-    type GetMediaQueryData,
-    type GetMediaQueryVars,
-  } from "../interfaces/media";
 
   export let style: any = undefined;
   const client = getContextClient();
   let infoMedia: Media[] = [];
   let showSelect = false;
   let dragDisabled = true;
-  let getPlaylistMediaResult: OperationResultStore<
-    GetPlaylistMediaData,
-    GetPlaylistMediaVars
-  >;
   let listItems: Media[];
   let diskHeads: { head: string; idx: number }[];
   const flipDurationMs = 200;
-  let getMediaResult: Media | null;
 
   overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
 
-  $: {
-    client
-      .query<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
-        mediaID: $playlist.id,
-      })
-      .toPromise()
-      .then((res) => {
-        getMediaResult = res.data ? res.data.getMedia : null;
-      });
-  }
-
-  $: getPlaylistMediaResult = queryStore<
-    GetPlaylistMediaData,
-    GetPlaylistMediaVars
-  >({
-    client,
-    query: getPlaylistMediaQuery,
-    variables: {
-      playlist: {
-        id: $playlist.id,
-        name: $playlist.name,
-        mediaType: $playlist.mediaType,
-      },
-      limit: 10,
-      mediaID: $playlist.offsetID,
-      reset: $playlist.reset,
+  $: database.getPlaylistMedia(client, {
+    playlist: {
+      id: $playlist.id,
+      name: $playlist.name,
+      mediaType: $playlist.mediaType,
     },
+    limit: 10,
+    mediaID: $playlist.offsetID,
   });
 
-  const refetchPlaylistMedia = () => {
-    queryStore<GetPlaylistMediaData, GetPlaylistMediaVars>({
-      client,
-      query: getPlaylistMediaQuery,
-      variables: {
-        playlist: {
-          id: $playlist.id,
-          name: $playlist.name,
-          mediaType: $playlist.mediaType,
-        },
-        limit: 10,
-        mediaID: "",
-        reset: true,
-      },
-    });
-  };
-
-  $: if (
-    $getPlaylistMediaResult &&
-    !$getPlaylistMediaResult.fetching &&
-    $getPlaylistMediaResult.data
-  ) {
-    listItems = $getPlaylistMediaResult.data.getPlaylistMedia.slice();
+  $: {
+    listItems = $mediaList.data.slice();
 
     diskHeads = [];
 
@@ -134,36 +75,31 @@
     }
   }
 
-  $: if (
-    ($togglePrevMedia || $toggleNextMedia) &&
-    $getPlaylistMediaResult.data
-  ) {
+  $: if ($togglePrevMedia || $toggleNextMedia) {
     if ($togglePrevMedia) {
-      const mIdx = $getPlaylistMediaResult.data.getPlaylistMedia.findIndex(
+      const mIdx = $mediaList.data.findIndex(
         (e: Media) => e._id === $currentMedia._id
       );
       if (mIdx > 0) {
-        const prevMedia: Media =
-          $getPlaylistMediaResult.data.getPlaylistMedia[mIdx - 1];
-        if (prevMedia) getMedia(client, prevMedia._id);
+        const prevMedia: Media = $mediaList.data[mIdx - 1];
+        if (prevMedia) database.getMedia(client, prevMedia._id, true);
       }
       togglePrevMedia.set(false);
     }
 
     if ($toggleNextMedia) {
-      const mIdx = $getPlaylistMediaResult.data.getPlaylistMedia.findIndex(
+      const mIdx = $mediaList.data.findIndex(
         (e: Media) => e._id === $currentMedia._id
       );
-      if (mIdx < $getPlaylistMediaResult.data.getPlaylistMedia.length) {
-        const nextMedia: Media =
-          $getPlaylistMediaResult.data.getPlaylistMedia[mIdx + 1];
-        if (nextMedia) getMedia(client, nextMedia._id);
+      if (mIdx < $mediaList.data.length) {
+        const nextMedia: Media = $mediaList.data[mIdx + 1];
+        if (nextMedia) database.getMedia(client, nextMedia._id, true);
       }
       toggleNextMedia.set(false);
     }
   }
 
-  const handleOpenInfo = (item: Media[]) => {
+  const handleOpenInfo = () => {
     editMedia.set(infoMedia);
     openInfo.set(true);
   };
@@ -178,7 +114,7 @@
     if (
       [MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
     ) {
-      const media: Media[] = $getPlaylistMediaResult.data.getPlaylistMedia;
+      const media: Media[] = $mediaList.data;
       if (media) {
         const srcIdx = media.findIndex((m) => m._id === evt.detail.info.id);
         const destIdx = evt.detail.items.findIndex(
@@ -189,22 +125,15 @@
         );
 
         if (srcIdx > -1 && destIdx > -1 && pIdx > -1) {
-          mutationStore<
-            ReorderPlaylistMutationData,
-            ReorderPlaylistMutationVars
-          >({
-            client,
-            query: reorderPlaylistMutation,
-            variables: {
-              playlist: {
-                id: $playlist.id,
-                name: $playlist.name,
-                mediaType: $playlist.mediaType,
-              },
-              mediaID: evt.detail.info.id,
-              destinationOrder: media[destIdx].parents[pIdx].order,
-              after: srcIdx < destIdx,
+          database.reorderPlaylist(client, {
+            playlist: {
+              id: $playlist.id,
+              name: $playlist.name,
+              mediaType: $playlist.mediaType,
             },
+            mediaID: evt.detail.info.id,
+            destinationOrder: media[destIdx].parents[pIdx].order,
+            after: srcIdx < destIdx,
           });
         }
       }
@@ -226,7 +155,7 @@
   const handleSelectAll = () => {
     let mSelected: Media[] = [];
 
-    $getPlaylistMediaResult.data.getPlaylistMedia.forEach((m) => {
+    $mediaList.data.forEach((m) => {
       mSelected.push(m);
     });
 
@@ -256,18 +185,34 @@
     >
       <div class="buttonContainer">
         <div>{$playlist.name}</div>
-        <IconButton class="material-icons" on:click={refetchPlaylistMedia}>
+        <IconButton
+          class="material-icons"
+          on:click={() => {
+            database.refreshPlaylistMedia(client, {
+              playlist: {
+                id: $playlist.id,
+                name: $playlist.name,
+                mediaType: $playlist.mediaType,
+              },
+              limit: 10,
+              mediaID: "",
+            });
+          }}
+        >
           refresh
         </IconButton>
         <IconButton
           class="material-icons"
           on:click={() => {
-            editMedia.set(getMediaResult ? [getMediaResult] : []);
+            editMedia.set($mediaListHead ? [$mediaListHead] : []);
             appDrawerOpen.set(true);
           }}
         >
           menu
         </IconButton>
+        {#if $mediaList.fetching}
+          <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+        {/if}
         {#if showSelect}
           <Button variant="raised" on:click={() => handleSelectAll()}>
             <p>Select All</p>
@@ -283,18 +228,13 @@
           {/if}
         </Button>
         {#if showSelect}
-          <IconButton
-            class="material-icons"
-            on:click={() => handleOpenInfo(infoMedia)}
-          >
+          <IconButton class="material-icons" on:click={handleOpenInfo}>
             more_vert
           </IconButton>
         {/if}
       </div>
     </Subheader>
-    {#if $getPlaylistMediaResult && $getPlaylistMediaResult.fetching}
-      <CircularProgress style="height: 32px; width: 32px;" indeterminate />
-    {:else if $getPlaylistMediaResult && !$getPlaylistMediaResult.fetching && $getPlaylistMediaResult.data}
+    {#if $mediaList.data.length}
       <div
         use:dndzone={{
           items: listItems,
@@ -320,7 +260,7 @@
           </div>
         {/each}
       </div>
-      {#if $getPlaylistMediaResult && !$getPlaylistMediaResult.fetching && $getPlaylistMediaResult.data}
+      {#if $mediaList.data.length && !$mediaList.fetching && !$isPlaylistEnd}
         <Waypoint
           once={false}
           on:enter={() => {
@@ -328,9 +268,7 @@
               id: $playlist.id,
               name: $playlist.name,
               mediaType: $playlist.mediaType,
-              offsetID:
-                $getPlaylistMediaResult.data.getPlaylistMedia.slice(-1)[0]._id,
-              reset: false,
+              offsetID: $mediaList.data.slice(-1)[0]._id,
             });
           }}
         />

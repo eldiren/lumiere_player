@@ -138,10 +138,8 @@ export class Media {
   @prop({ _id: false, type: [SmartQuery] })
   public smartQuery?: SmartQuery[];
 
-  @Field()
-  local(): boolean {
-    return false;
-  }
+  @Field({ nullable: true })
+  local: boolean;
 }
 
 export const MediaModel = getModelForClass(Media);

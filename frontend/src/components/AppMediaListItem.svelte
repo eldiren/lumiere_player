@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
   import { type Media, MediaType } from "../interfaces/media";
-  import { getMedia, playlist } from "./AppStore";
+  import { playlist, database } from "./AppStore";
   import Checkbox from "@smui/checkbox";
   import { Icon } from "@smui/button";
   import { createEventDispatcher } from "svelte";
@@ -39,7 +39,7 @@
     switch (media.mediaType) {
       case MediaType.AudioTrack:
       case MediaType.VideoTrack:
-        getMedia(client, media._id);
+        database.getMedia(client, media._id, true);
         break;
       case MediaType.Playlist:
       case MediaType.Album:
@@ -49,7 +49,6 @@
           name: media.name,
           mediaType: media.mediaType,
           offsetID: "",
-          reset: false,
         });
         break;
     }
@@ -84,7 +83,9 @@
   </Text>
   <Meta>
     <div style="display: flex; align-items: center">
-      <Icon class="material-icons">{media.local ? "storage" : ""}</Icon>
+      <Icon class="material-icons"
+        >{database.isLocal(media._id) ? "storage" : ""}</Icon
+      >
       <IconButton
         class="material-icons"
         on:click={(e) => {

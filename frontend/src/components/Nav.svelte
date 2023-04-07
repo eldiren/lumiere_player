@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { queryStore, mutationStore, getContextClient } from "@urql/svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
-  import { MediaType } from "../interfaces/media";
+  import { getContextClient } from "@urql/svelte";
   import DefaultProfile from "../assets/img/default.png";
   import Waypoint from "svelte-waypoint";
   import Tooltip, { Wrapper } from "@smui/tooltip";
@@ -12,31 +10,17 @@
   import Menu from "@smui/menu";
   import Button from "@smui/button";
   import Badge from "@smui-extra/badge";
+  import AppMediaListItem from "./AppMediaListItem.svelte";
 
   import {
     currentUser,
     navNotifications,
-    getCollections,
     notificationDrawerOpen,
+    database,
+    searchList,
   } from "./AppStore";
 
   import List from "@smui/list";
-
-  import {
-    addMediaFromFolderMutation,
-    addPlaylistMutation,
-    getSearchResultsQuery,
-  } from "../graphql";
-
-  import type {
-    AddMediaFromFolderMutationData,
-    AddMediaFromFolderMutationVars,
-    AddPlaylistMutationData,
-    AddPlaylistMutationVars,
-    GetSearchResultsQueryData,
-    GetSearchResultsQueryVars,
-  } from "../interfaces/media";
-  import AppMediaListItem from "./AppMediaListItem.svelte";
 
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
@@ -47,60 +31,31 @@
   let searchInput = "";
   let searchQuery = "";
   let searchOffset = 0;
-  let searchResult: OperationResultStore<
-    GetSearchResultsQueryData,
-    GetSearchResultsQueryVars
-  >;
-  let addPlaylistResult: OperationResultStore<
-    AddPlaylistMutationData,
-    AddPlaylistMutationVars
-  >;
-  let addMediaFromFolderResult: OperationResultStore<
-    AddMediaFromFolderMutationData,
-    AddMediaFromFolderMutationVars
-  >;
+
   let timer: NodeJS.Timeout;
 
   const client = getContextClient();
 
-  $: searchResult = queryStore<
-    GetSearchResultsQueryData,
-    GetSearchResultsQueryVars
-  >({
-    client,
-    query: getSearchResultsQuery,
-    variables: {
-      query: searchQuery,
-      limit: 10,
-      offset: searchOffset,
-    },
+  $: database.searchMedia(client, {
+    query: searchQuery,
+    limit: 10,
+    offset: searchOffset,
   });
 
   const searchMedia = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       searchQuery = searchInput;
+      searchOffset = 0;
     }, 1500);
   };
-
-  $: if ($addPlaylistResult && $addPlaylistResult.data) {
-    getCollections(client);
-  }
 
   const handleAddPlaylist = () => {
     playlistAddMenu.setOpen(false);
 
-    addPlaylistResult = mutationStore<
-      any,
-      AddPlaylistMutationData,
-      AddPlaylistMutationVars
-    >({
-      client,
-      query: addPlaylistMutation,
-      variables: {
-        name: playlistName,
-        type: playlistType,
-      },
+    database.addPlaylist(client, {
+      name: playlistName,
+      type: playlistType,
     });
 
     playlistName = "";
@@ -109,15 +64,7 @@
   const handleAddMediaFolder = () => {
     mediaFolderAddMenu.setOpen(false);
 
-    addMediaFromFolderResult = mutationStore<
-      any,
-      AddMediaFromFolderMutationData,
-      AddMediaFromFolderMutationVars
-    >({
-      client,
-      query: addMediaFromFolderMutation,
-      variables: { folder: folderLocation },
-    });
+    database.addMediaFromFolder(client, { folder: folderLocation });
 
     folderLocation = "";
   };
@@ -185,6 +132,15 @@
         </Button>
       </div>
     </Menu>
+    <Wrapper>
+      <IconButton
+        class="material-icons"
+        on:click={() => database.resetStore(client)}
+      >
+        layers_clear
+      </IconButton>
+      <Tooltip>Clear store</Tooltip>
+    </Wrapper>
   </div>
   <div class="searchContainer">
     <div class="material-icons">search</div>
@@ -213,8 +169,8 @@
     <div style=" background-color: #333; height: 30vh; overflow-y: scroll; ">
       <div class="searchListContainer">
         <List twoLine avatarList>
-          {#if $searchResult && !$searchResult.fetching && $searchResult.data && $searchResult.data.search.length > 0}
-            {#each $searchResult.data.search as res (res._id)}
+          {#if $searchList.data && $searchList.data.length > 0}
+            {#each $searchList.data as res (res._id)}
               <AppMediaListItem
                 media={res}
                 selected={false}
@@ -224,7 +180,7 @@
           {:else}
             <p>No results</p>
           {/if}
-          {#if $searchResult && ($searchResult.fetching || $searchResult.stale)}
+          {#if $searchList.fetching}
             <CircularProgress
               style="height: 32px; width: 32px;"
               indeterminate
@@ -233,7 +189,7 @@
             <Waypoint
               once={false}
               on:enter={() => {
-                searchOffset = $searchResult.data?.search.length || 0;
+                searchOffset = $searchList.data.length || 0;
               }}
             />
           {/if}

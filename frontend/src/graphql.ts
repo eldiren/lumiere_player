@@ -127,6 +127,7 @@ export const getPlaylistsQuery = gql`
       _id
       name
       mediaType
+      smart
     }
   }
 `;
@@ -378,6 +379,7 @@ export const setPermissionsMutation = gql`
           mediaType
           name
         }
+        ancestors
         order
       }
       rating

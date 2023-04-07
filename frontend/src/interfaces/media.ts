@@ -30,7 +30,6 @@ export interface PlaylistClient {
   name: string;
   mediaType: MediaType;
   offsetID: string;
-  reset: boolean;
 }
 
 export interface Media {
@@ -56,7 +55,7 @@ export interface Media {
   }[];
   smart?: boolean;
   smartQuery?: string;
-  local: boolean;
+  localLocation?: string;
   [key: string]: any;
 }
 
@@ -100,7 +99,6 @@ export interface GetPlaylistMediaVars {
   playlist: Playlist;
   limit: number;
   mediaID: string;
-  reset: boolean;
 }
 
 export interface GetMediaQueryData {
@@ -239,6 +237,18 @@ export interface DeleteMediaMutationVars {
   mediaID: string[];
 }
 
+export interface LocalPlaylist {
+  _id: string;
+  name: string;
+  items: string[];
+}
+
+export interface MediaMutationItem {
+  _id: string;
+  query: string;
+  vars: any;
+}
+
 export const emptyMedia: Media = {
   _id: "",
   mediaType: MediaType.AudioTrack,
@@ -252,5 +262,9 @@ export const emptyMedia: Media = {
   bookmarks: [],
   smart: false,
   smartQuery: "",
-  local: false,
 };
+
+export const IDUnknown = "000000000000000000000000";
+export const IDLibrary = "000000000000000000000001";
+export const IDAlbums = "000000000000000000000002";
+export const IDVideos = "000000000000000000000003";

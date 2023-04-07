@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { mutationStore, getContextClient } from "@urql/svelte";
-  import { addPlayMutation } from "../graphql";
+  import { getContextClient } from "@urql/svelte";
   import { Capacitor } from "@capacitor/core";
   import { Filesystem, Directory } from "@capacitor/filesystem";
   import AppCtrls from "./AppCtrls.svelte";
   import { isFullscreen, setFullscreen } from "../utils/fullScreen";
+  import { MediaType } from "../interfaces/media";
 
   import {
     currentMedia,
@@ -19,12 +19,6 @@
     database,
   } from "./AppStore";
 
-  import {
-    MediaType,
-    type AddPlayMutationData,
-    type AddPlayMutationVars,
-  } from "../interfaces/media";
-
   export let style = "";
   const client = getContextClient();
   let lastID = "";
@@ -37,16 +31,6 @@
   let ctrlsMode = "none";
   let fullscreen = false;
   let ctrlsTimer: NodeJS.Timeout;
-
-  const addPlay = () => {
-    mutationStore<any, AddPlayMutationData, AddPlayMutationVars>({
-      client,
-      query: addPlayMutation,
-      variables: {
-        mediaID: $currentMedia._id,
-      },
-    });
-  };
 
   $: {
     videoClass = fullscreen
@@ -211,7 +195,9 @@
             if (accumulatedTime > 60 || accumulatedTime > $duration * 0.4) {
               addedPlay = true;
               accumulatedTime = 0;
-              addPlay();
+              database.addPlay(client, {
+                mediaID: $currentMedia._id,
+              });
             }
           }
         }}

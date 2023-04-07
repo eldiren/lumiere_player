@@ -184,7 +184,7 @@ export class MediaResolvers {
               acl: [],
               dateModified: new Date(),
               parents: [],
-              local: () => false,
+              local: false,
             });
           }
         }
