@@ -68,7 +68,13 @@ export const addLocation = (mediaList: Media[]) => {
         m.metadata[
           i
         ].value = `${process.env.S3_ENDPOINT}/media${m.metadata[i].value}`;
+
+      if (m.metadata[i].name === "artwork")
+        m.metadata[i].value = m.metadata[i].value.map(
+          (v: string) => `${process.env.S3_ENDPOINT}/media${v}`
+        );
     }
+
     return m;
   });
 

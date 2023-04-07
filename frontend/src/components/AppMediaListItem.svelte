@@ -21,17 +21,25 @@
   export let media: Media;
   export let showSelect: boolean;
   export let selected: boolean;
+  let mediaIcon: string;
+  let mediaImg: string;
 
   const client = getContextClient();
   const dispatch = createEventDispatcher();
 
-  const mediaIcon = {
-    [MediaType.AudioTrack]: "audiotrack",
-    [MediaType.VideoTrack]: "movie",
-    [MediaType.Playlist]: "perm_media",
-    [MediaType.Collection]: "perm_media",
-    [MediaType.Album]: "album",
-  }[media.mediaType];
+  $: {
+    mediaIcon = {
+      [MediaType.AudioTrack]: "audiotrack",
+      [MediaType.VideoTrack]: "movie",
+      [MediaType.Playlist]: "perm_media",
+      [MediaType.Collection]: "perm_media",
+      [MediaType.Album]: "album",
+    }[media.mediaType];
+
+    const artMeta = media.metadata.find((m) => m.name === "artwork");
+
+    if (artMeta) mediaImg = artMeta.value;
+  }
 </script>
 
 <Item
@@ -64,13 +72,17 @@
         }}
       />
     {/if}
-    <Icon
-      class="material-icons"
-      on:mousedown={() => dispatch("startDrag")}
-      on:touchstart={() => dispatch("startDrag")}
-      on:mouseup={() => dispatch("stopDrag")}
-      on:touchend={() => dispatch("stopDrag")}>help</Icon
-    >
+    {#if mediaImg}
+      <img style="width: 7vh; height: 7vh; object-fit: contain;" src={mediaImg} alt="Album Art" />
+    {:else}
+      <Icon
+        class="material-icons"
+        on:mousedown={() => dispatch("startDrag")}
+        on:touchstart={() => dispatch("startDrag")}
+        on:mouseup={() => dispatch("stopDrag")}
+        on:touchend={() => dispatch("stopDrag")}>help</Icon
+      >
+    {/if}
   </Graphic>
   <Text>
     <PrimaryText>
