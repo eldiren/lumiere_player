@@ -134,20 +134,18 @@ export const addAlbum = async (media: Media[]) => {
           });
         }
       } else {
-        if (!albumData) {
-          await MediaModel.findOneAndUpdate(media[i]._id, {
-            $push: {
-              parents: {
-                parent: albumMedia._id,
-                ancestors: [
-                  albumMedia._id,
-                  ...albumMedia.parents.map((p) => p.parent),
-                ],
-                order: "",
-              },
+        await MediaModel.findByIdAndUpdate(media[i]._id, {
+          $push: {
+            parents: {
+              parent: albumMedia._id,
+              ancestors: [
+                albumMedia._id,
+                ...albumMedia.parents.map((p) => p.parent),
+              ],
+              order: "",
             },
-          });
-        }
+          },
+        });
       }
     }
   }
