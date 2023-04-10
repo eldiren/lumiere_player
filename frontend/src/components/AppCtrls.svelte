@@ -32,6 +32,7 @@
   } from "@smui/list";
 
   export let style: any = undefined;
+  export let fullscreen = false;
 
   let noteValue = "";
   let client = getContextClient();
@@ -51,7 +52,12 @@
 >
   <div class="mainContainer" {style}>
     <div>
-      <div class={ctrlsClass}>
+      <div
+        class={ctrlsClass}
+        style="--ctrls-bg: {fullscreen
+          ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)'
+          : '#757575'}"
+      >
         {#if !["ios", "android"].includes(Capacitor.getPlatform())}
           <div class="vol">
             <Slider min={0} max={1} step={0.01} bind:value={$vol} />
@@ -185,13 +191,13 @@
   .playerCtrlContainer {
     display: grid;
     grid-template: "vol time" 1fr "vol track" 1fr "vol ctrls" 1fr / 1fr 3fr;
-    background-color: #757575;
+    background: var(--ctrls-bg);
   }
 
   .playerCtrlMobileContainer {
     display: grid;
     grid-template: "time" 1fr "track" 1fr "ctrls" 1fr / 1fr;
-    background-color: #757575;
+    background: var(--ctrls-bg);
   }
 
   .timesContainer {

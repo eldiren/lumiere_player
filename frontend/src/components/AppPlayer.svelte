@@ -212,7 +212,7 @@
       >
     </div>
     <div class="ctrlsContainer" style="display: {ctrlsMode}">
-      <AppCtrls />
+      <AppCtrls fullscreen />
     </div>
   </div>
 </div>
