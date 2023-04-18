@@ -80,7 +80,32 @@
           addedPlay = false;
           currentTime.set(0);
 
+          const artist = $currentMedia.metadata.find(
+            (m) => m.name === "artist"
+          )?.value;
+
+          const album = $currentMedia.metadata.find(
+            (m) => m.name === "album"
+          )?.value;
+
+          const artwork = $currentMedia.metadata.find(
+            (m) => m.name === "artwork"
+          )?.value;
+
           videoPlayer.src = mediaUri;
+          videoPlayer.setAttribute("title", $currentMedia.name);
+
+          window.navigator.mediaSession.metadata = new MediaMetadata({
+            title: $currentMedia.name,
+            artist: artist ? artist : "",
+            album: album ? album : "",
+          });
+
+          if (artwork && artwork.length)
+            window.navigator.mediaSession.metadata["artwork"] = [
+              { src: artwork[0] },
+            ];
+
           videoPlayer.load();
           if ($playing) videoPlayer.play();
         });
