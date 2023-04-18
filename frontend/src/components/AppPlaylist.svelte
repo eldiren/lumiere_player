@@ -24,7 +24,7 @@
   let isDragActive: boolean = false;
   let filteredUploadFiles: File[] = [];
 
-  database.getPlaylists(client);
+  $: if ($database.initialized) database.getPlaylists(client);
 
   const handleDrop = (e) => {
     const { acceptedFiles } = e.detail;

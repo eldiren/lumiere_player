@@ -93,7 +93,6 @@
           )?.value;
 
           videoPlayer.src = mediaUri;
-          videoPlayer.setAttribute("title", $currentMedia.name);
 
           window.navigator.mediaSession.metadata = new MediaMetadata({
             title: $currentMedia.name,

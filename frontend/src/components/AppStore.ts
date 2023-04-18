@@ -1,4 +1,5 @@
 import Loki from "lokijs";
+import LokiIndexedAdapter from "lokijs/src/loki-indexed-adapter";
 import { writable, get } from "svelte/store";
 import type { Client } from "urql";
 import type { NavNotification } from "../interfaces/navnotification";
@@ -157,13 +158,17 @@ export const currentUser = writable<User>({
 } as User);
 
 const createDatabase = () => {
-  let dbInitialized = false;
+  const { set, subscribe } = writable<{
+    db: Loki | null;
+    initialized: boolean;
+  }>({ db: null, initialized: false });
 
-  const { set, subscribe } = writable<Loki | null>(null);
+  let adapter = new LokiIndexedAdapter("loki");
 
   const lokidb = new Loki("db.json", {
     autosave: true,
     autosaveInterval: 5000,
+    adapter,
   });
 
   lokidb.loadDatabase({}, (err) => {
@@ -199,8 +204,7 @@ const createDatabase = () => {
         ]);
       }
 
-      set(lokidb);
-      dbInitialized = true;
+      set({ db: lokidb, initialized: true });
     }
   });
 
@@ -242,6 +246,7 @@ const createDatabase = () => {
       if (pList)
         pList.items.forEach((id) => {
           let mItem: Media = mediaColl.findOne({ _id: id });
+
           mItem && mItems.push(mItem);
         });
 
@@ -251,7 +256,6 @@ const createDatabase = () => {
 
   return {
     subscribe,
-    dbInitialized,
     resetStore: (client: Client) => {
       const mediaColl = lokidb?.getCollection("media");
       const localColl = lokidb?.getCollection("local");
@@ -298,8 +302,10 @@ const createDatabase = () => {
         const mItem: Media = mediaColl.findOne({ _id: mID });
 
         if (loc && mItem) {
-          mItem.localLocation = loc;
-          mediaColl.update(mItem);
+          updateMedia(mItem, {
+            ...mItem,
+            localLocation: loc,
+          });
         }
 
         lokidb.saveDatabase();
@@ -370,6 +376,7 @@ const createDatabase = () => {
         const pLists = mediaColl.find({ mediaType: MediaType.Playlist });
         playlists.set({ data: pLists, fetching: true });
       }
+
       client
         .query<GetPlaylistsData, GetPlaylistsVars>(getPlaylistsQuery, {})
         .toPromise()
@@ -387,8 +394,9 @@ const createDatabase = () => {
             lokidb.saveDatabase();
           }
 
-          if (res.error)
+          if (res.error) {
             playlists.update((list) => ({ ...list, fetching: false }));
+          }
         });
     },
     refreshPlaylists: (client: Client) => {
@@ -407,8 +415,10 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          playlists.set({ data: res.data.getPlaylists, fetching: false });
-          lokidb.saveDatabase();
+          if (res.data) {
+            playlists.set({ data: res.data.getPlaylists, fetching: false });
+            lokidb.saveDatabase();
+          }
         });
     },
     getPlaylistMedia: (client: Client, vars: GetPlaylistMediaVars) => {
@@ -484,7 +494,7 @@ const createDatabase = () => {
             }
 
             if (res.error) {
-              console.log(`error: ${res.error}`);
+              mediaList.update((list) => ({ ...list, fetching: false }));
             }
           });
       }
@@ -543,6 +553,7 @@ const createDatabase = () => {
     reorderPlaylist: (client: Client, vars: ReorderPlaylistMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl.findOne({ _id: vars.mediaID });
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       if (mItem) {
       }
@@ -553,11 +564,17 @@ const createDatabase = () => {
           vars
         )
         .toPromise()
-        .then((res) => {});
+        .then((res) => {
+          if (res.data) updateMedia(mItem, res.data.reorderPlaylist);
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: reorderPlaylistMutation, vars });
+        });
     },
     changeRating: (client: Client, vars: ChangeRatingMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       if (mItem) updateMedia(mItem, { ...mItem, rating: vars.rating });
 
@@ -569,11 +586,16 @@ const createDatabase = () => {
         .toPromise()
         .then((res) => {
           updateMedia(mItem, res.data.changeRating);
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: changeRatingMutation, vars });
         });
     },
     deleteMedia: (client: Client, vars: DeleteMediaMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
+      const mutationsColl = lokidb?.getCollection("mutations");
+
       let pLists: LocalPlaylist[] | null = playlistsColl?.find({});
 
       vars.mediaID.forEach((mID) => mediaColl?.findAndRemove({ _id: mID }));
@@ -601,11 +623,15 @@ const createDatabase = () => {
         .toPromise()
         .then((res) => {
           console.log(res);
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: deleteMediaMutation, vars });
         });
     },
     addBookmark: (client: Client, vars: AddBookmarkMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       if (mItem) {
         const nBookmarks = mItem.bookmarks.slice();
@@ -621,12 +647,15 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          updateMedia(mItem, res.data.addBookmark);
+          if (res.data) updateMedia(mItem, res.data.addBookmark);
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: addBookmarkMutation, vars });
         });
     },
     removeBookmark: (client: Client, vars: RemoveBookmarkMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       if (mItem) {
         const nBookmarks = mItem.bookmarks.filter((b) => b.time !== vars.time);
@@ -641,7 +670,10 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          updateMedia(mItem, res.data.removeBookmark);
+          if (res.data) updateMedia(mItem, res.data.removeBookmark);
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: removeBookmarkMutation, vars });
         });
     },
     getUsers: (client: Client) => {
@@ -672,6 +704,7 @@ const createDatabase = () => {
     addCollection: (client: Client, vars: AddToCollectionMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       let pList: LocalPlaylist | null = playlistsColl?.findOne({
         _id: vars.collectionID,
@@ -719,11 +752,15 @@ const createDatabase = () => {
               if (mItem) updateMedia(mItem, m);
             });
           }
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: addToCollectionMutation, vars });
         });
     },
     deleteCollection: (client: Client, vars: DeleteCollectionMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       let pList: LocalPlaylist | null = playlistsColl?.findOne({
         _id: vars.collectionID,
@@ -752,14 +789,21 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          res.data.deleteCollection.forEach((m) => {
-            const mItem: Media = mediaColl.findOne({ _id: m._id });
-            if (mItem) updateMedia(mItem, m);
-          });
+          if (res.data)
+            res.data.deleteCollection.forEach((m) => {
+              const mItem: Media = mediaColl.findOne({ _id: m._id });
+              if (mItem) updateMedia(mItem, m);
+            });
+
+          if (res.error && mutationsColl) {
+            console.log({ query: addPlayMutation, vars });
+            mutationsColl.insert({ query: addPlayMutation, vars });
+          }
         });
     },
     updateMedia: (client: Client, vars: UpdateMediaMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       const parseVal = (val: any) => {
         var dateFormats = [
@@ -836,16 +880,21 @@ const createDatabase = () => {
           )
           .toPromise()
           .then((res) => {
-            res.data.updateMedia.forEach((m) => {
-              const mItem: Media = mediaColl.findOne({ _id: m._id });
+            if (res.data)
+              res.data.updateMedia.forEach((m) => {
+                const mItem: Media = mediaColl.findOne({ _id: m._id });
 
-              updateMedia(mItem, m);
-            });
+                updateMedia(mItem, m);
+              });
+
+            if (res.error && mutationsColl)
+              mutationsColl.insert({ query: addPlayMutation, vars });
           });
       }
     },
     addPlay: (client: Client, vars: AddPlayMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
+      const mutationsColl = lokidb?.getCollection("mutations");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
 
       if (mItem) {
@@ -878,11 +927,14 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          updateMedia(mItem, res.data.addPlay);
+          if (res.data) updateMedia(mItem, res.data.addPlay);
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: addPlayMutation, vars });
         });
     },
     setPermissions: (client: Client, vars: SetPermissionsMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
+      const mutationsColl = lokidb?.getCollection("mutations");
 
       client
         .mutation<SetPermissionsMutationData, SetPermissionsMutationVars>(
@@ -891,15 +943,20 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          if (mediaColl) {
+          if (res.data && mediaColl) {
             res.data.setPermissions.forEach((m) => {
               const mItem: Media = mediaColl.findOne({ _id: m._id });
               if (mItem) updateMedia(mItem, m);
             });
           }
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: setPermissionsMutation, vars });
         });
     },
     addPlaylist: (client: Client, vars: AddPlaylistMutationVars) => {
+      const mutationsColl = lokidb?.getCollection("mutations");
+
       client
         .mutation<AddPlaylistMutationData, AddPlaylistMutationVars>(
           addPlaylistMutation,
@@ -907,9 +964,10 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          if (res.data) {
-            database.getCollections(client);
-          }
+          if (res.data) database.getCollections(client);
+
+          if (res.error && mutationsColl)
+            mutationsColl.insert({ query: addPlaylistMutation, vars });
         });
     },
     addMediaFromFolder: (
@@ -999,6 +1057,8 @@ const createDatabase = () => {
             (m) => m.name === "location"
           )?.value;
 
+          if (mItem.localLocation) return true;
+
           if (mediaUri) {
             const fileName = mediaUri.split("/").slice(-1)[0];
             Filesystem.stat({
@@ -1006,12 +1066,13 @@ const createDatabase = () => {
               directory: Directory.Documents,
             })
               .then(() => {
-                database.addStorageMedia(mItem._id, fileName);
+                updateMedia(mItem, {
+                  ...mItem,
+                  localLocation: fileName,
+                });
               })
               .catch(() => {});
           }
-
-          if (mItem.localLocation) return true;
         }
       }
 

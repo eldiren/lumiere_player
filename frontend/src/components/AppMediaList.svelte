@@ -40,15 +40,17 @@
 
   overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
 
-  $: database.getPlaylistMedia(client, {
-    playlist: {
-      id: $playlist.id,
-      name: $playlist.name,
-      mediaType: $playlist.mediaType,
-    },
-    limit: 10,
-    mediaID: $playlist.offsetID,
-  });
+  $: if ($database.initialized) {
+    database.getPlaylistMedia(client, {
+      playlist: {
+        id: $playlist.id,
+        name: $playlist.name,
+        mediaType: $playlist.mediaType,
+      },
+      limit: 10,
+      mediaID: $playlist.offsetID,
+    });
+  }
 
   $: {
     listItems = $mediaList.data.slice();

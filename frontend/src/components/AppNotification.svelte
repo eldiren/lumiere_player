@@ -1,31 +1,19 @@
 <script lang="ts">
   import axios from "axios";
   import LinearProgress from "@smui/linear-progress";
-  import { Directory, Filesystem } from "@capacitor/filesystem";
+  import { Directory } from "@capacitor/filesystem";
   import write_blob from "capacitor-blob-writer";
-  import { queryStore, getContextClient } from "@urql/svelte";
-  import { getMediaQuery } from "../graphql";
-  import type { GetMediaQueryData, GetMediaQueryVars } from "../interfaces/media";
   import { NavOperationType } from "../interfaces/navnotification";
   import IconButton from "@smui/icon-button";
-  import List, { Item, } from "@smui/list";
+  import List, { Item } from "@smui/list";
 
   import {
     database,
     navNotifications,
     notificationDrawerOpen,
   } from "./AppStore";
-  
-  const client = getContextClient();
 
-  let newMedia = "";
   let activeID = "";
-
-  queryStore<GetMediaQueryData, GetMediaQueryVars>({
-    client,
-    query: getMediaQuery,
-    variables: { mediaID: newMedia },
-  });
 
   $: {
     if ($navNotifications.length > 0) {
@@ -71,63 +59,48 @@
                 .split("/")
                 .slice(-1)[0];
 
-              Filesystem.stat({
-                path: fileName,
-                directory: Directory.Documents,
-              })
-                .then(() => {
-                  database.addStorageMedia(
-                    newNotitifications[0].extraInfo.id,
-                    fileName
-                  );
-                  newMedia = newNotitifications[0].extraInfo.id;
-                  activeID = "";
+              axios
+                .get(newNotitifications[0].url, {
+                  responseType: "blob",
+                  onDownloadProgress: (progressEvent: ProgressEvent) => {
+                    const { loaded, total } = progressEvent;
+
+                    navNotifications.editNotification(activeID, {
+                      progress: Math.floor((loaded * 100) / total),
+                      loaded,
+                      total,
+                    });
+                  },
                 })
-                .catch((err) => {
-                  axios
-                    .get(newNotitifications[0].url, {
-                      responseType: "blob",
-                      onDownloadProgress: (progressEvent: ProgressEvent) => {
-                        const { loaded, total } = progressEvent;
+                .then(async (response) => {
+                  const completeWrite = () => {
+                    database.addStorageMedia(
+                      newNotitifications[0].extraInfo.id,
+                      fileName
+                    );
 
-                        navNotifications.editNotification(activeID, {
-                          progress: Math.floor((loaded * 100) / total),
-                          loaded,
-                          total,
-                        });
-                      },
-                    })
-                    .then(async (response) => {
-                      const completeWrite = () => {
-                        database.addStorageMedia(
-                          newNotitifications[0].extraInfo.id,
-                          fileName
-                        );
-                        newMedia = newNotitifications[0].extraInfo.id;
+                    navNotifications.editNotification(activeID, {
+                      completed: true,
+                    });
+                    activeID = "";
+                  };
 
-                        navNotifications.editNotification(activeID, {
-                          completed: true,
-                        });
-                        activeID = "";
-                      };
-
-                      await write_blob({
-                        path: fileName,
-                        blob: response.data,
-                        fast_mode: true,
-                        directory: Directory.Documents,
-                        on_fallback(err) {
-                          console.log(`Hit fallback: ${err}`);
-
-                          completeWrite();
-                        },
-                      });
+                  await write_blob({
+                    path: fileName,
+                    blob: response.data,
+                    fast_mode: true,
+                    directory: Directory.Documents,
+                    on_fallback(err) {
+                      console.log(`Hit fallback: ${err}`);
 
                       completeWrite();
-                    })
-                    .catch((error) => {
-                      console.log(error);
-                    });
+                    },
+                  });
+
+                  completeWrite();
+                })
+                .catch((error) => {
+                  console.log(error);
                 });
             }
           }

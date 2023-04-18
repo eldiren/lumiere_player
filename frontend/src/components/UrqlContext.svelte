@@ -8,7 +8,7 @@
   import {
     createClient,
     dedupExchange,
-    errorExchange,
+    mapExchange,
     fetchExchange,
     makeOperation,
   } from "urql";
@@ -32,7 +32,7 @@
           },
         },
       }),
-      errorExchange({
+      mapExchange({
         onError(err) {
           fetchingUser.set(false);
           if (err.networkError) {
