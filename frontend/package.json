@@ -13,16 +13,16 @@
     "@capacitor/core": "^4.7.1",
     "@capacitor/filesystem": "^4.1.4",
     "@capacitor/ios": "^4.7.1",
-    "@urql/exchange-auth": "^1.0.0",
-    "@urql/exchange-graphcache": "^5.0.5",
-    "@urql/svelte": "^3.0.1",
+    "@urql/exchange-auth": "^2.1.1",
+    "@urql/exchange-graphcache": "^6.0.2",
+    "@urql/svelte": "^4.0.0",
     "axios": "^0.24.0",
     "capacitor-blob-writer": "^1.1.9",
     "graphql": "^16.6.0",
     "lokijs": "^1.5.12",
     "material-icons": "^1.12.2",
     "moment": "^2.29.4",
-    "urql": "^3.0.3"
+    "urql": "^4.0.0"
   },
   "type": "module",
   "scripts": {

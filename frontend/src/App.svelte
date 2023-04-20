@@ -6,6 +6,8 @@
   import AppSignUp from "./components/AppSignUp.svelte";
   import UrqlContext from "./components/UrqlContext.svelte";
   import AppMediaEditDialog from "./components/AppMediaEditDialog.svelte";
+  import { onMount } from "svelte";
+  import { emptyUser } from "./interfaces/user";
   import "material-icons/iconfont/material-icons.css";
 
   import {
@@ -25,6 +27,11 @@
       currentMedia.set(data);
     });
   }
+  onMount(() => {
+    const user = JSON.parse(localStorage.getItem("user") as any);
+    user ? currentUser.set(user) : currentUser.set(emptyUser);
+    fetchingUser.set(false);
+  });
 </script>
 
 <UrqlContext>

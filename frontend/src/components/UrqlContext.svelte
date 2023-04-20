@@ -1,8 +1,7 @@
 <script lang="ts">
   import { fetchingUser, currentUser } from "./AppStore";
   import { setContextClient } from "@urql/svelte";
-  import { authExchange } from "@urql/exchange-auth";
-  import { emptyUser, type GetAuthInput } from "../interfaces/user";
+  import { emptyUser } from "../interfaces/user";
   import { cacheExchange } from "@urql/exchange-graphcache";
 
   import {
@@ -10,8 +9,7 @@
     dedupExchange,
     mapExchange,
     fetchExchange,
-    makeOperation,
-  } from "urql";
+  } from "@urql/core";
 
   const client = createClient({
     url: import.meta.env.VITE_APP_API_URL,
@@ -44,43 +42,6 @@
             currentUser.set(emptyUser);
             localStorage.removeItem("user");
           }
-        },
-      }),
-      authExchange({
-        addAuthToOperation: ({ authState, operation }) => {
-          if (!authState || !authState.token) {
-            return operation;
-          }
-
-          // fetchOptions can be a function (See Client API) but you can simplify this based on usage
-          const fetchOptions =
-            typeof operation.context.fetchOptions === "function"
-              ? operation.context.fetchOptions()
-              : operation.context.fetchOptions || {};
-
-          return makeOperation(operation.kind, operation, {
-            ...operation.context,
-            fetchOptions: {
-              ...fetchOptions,
-              headers: {
-                ...fetchOptions.headers,
-                Authorization: authState.token,
-              },
-            },
-          });
-        },
-        getAuth: async ({ authState }: GetAuthInput) => {
-          if (!authState) {
-            fetchingUser.set(true);
-
-            const user = JSON.parse(localStorage.getItem("user") as any);
-            user ? currentUser.set(user) : currentUser.set(emptyUser);
-            fetchingUser.set(false);
-
-            return null;
-          }
-
-          return null;
         },
       }),
       fetchExchange,
