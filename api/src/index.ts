@@ -75,7 +75,7 @@ export const graphqlHandler = async (event, context, callback) => {
     const apolloServer = new ApolloServerExpress({
       schema: await schema,
       plugins: [ApolloServerPluginLandingPageGraphQLPlayground()],
-      context: ({ req }) => ({ req }),
+      context: ({ req, res }) => ({ req, res }),
     });
 
     await apolloServer.start();
@@ -100,6 +100,7 @@ export const graphqlHandler = async (event, context, callback) => {
         event,
         context,
         req: express.req,
+        res: express.res
       }),
       plugins: devEnv ? [ApolloServerPluginLandingPageGraphQLPlayground()] : [],
     });

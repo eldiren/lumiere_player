@@ -202,6 +202,21 @@ export class UserResolvers {
     };
   }
 
+  @Mutation(() => Boolean)
+  async logout(@Ctx() context: Context): Promise<Boolean> {
+    return new Promise((res, rej) =>
+      context.req.session!.destroy((err) => {
+        if (err) {
+          console.log(err);
+          return rej(false);
+        }
+
+        context.res.clearCookie("qid");
+        return res(true);
+      })
+    );
+  }
+
   @Mutation(() => User)
   async register(
     @Arg("registerInput")

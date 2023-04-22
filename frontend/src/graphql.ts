@@ -22,6 +22,12 @@ export const registerMutation = gql`
   }
 `;
 
+export const logoutMutation = gql`
+  mutation logout {
+    logout
+  }
+`;
+
 export const getFollowingQuery = gql`
   query getFollowing {
     getFollowing {
@@ -197,7 +203,12 @@ export const changeRatingMutation = gql`
 `;
 
 export const getSearchResultsQuery = gql`
-  query search($query: String!, $limit: Int!, $offset: Int!, $youtube: Boolean) {
+  query search(
+    $query: String!
+    $limit: Int!
+    $offset: Int!
+    $youtube: Boolean
+  ) {
     search(query: $query, limit: $limit, offset: $offset, youtube: $youtube) {
       _id
       name
@@ -354,7 +365,8 @@ export const getUsersQuery = gql`
       _id
       username
     }
-}`;
+  }
+`;
 
 export const setPermissionsMutation = gql`
   mutation setPermissionsMutation(

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
+  import { getContextClient, mutationStore } from "@urql/svelte";
+  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
   import DefaultProfile from "../assets/img/default.png";
   import Waypoint from "svelte-waypoint";
   import Tooltip, { Wrapper } from "@smui/tooltip";
@@ -11,6 +12,9 @@
   import Button from "@smui/button";
   import Badge from "@smui-extra/badge";
   import AppMediaListItem from "./AppMediaListItem.svelte";
+  import List from "@smui/list";
+  import { emptyUser, type LogoutMutationData } from "../interfaces/user";
+  import { logoutMutation } from "../graphql";
 
   import {
     currentUser,
@@ -19,8 +23,6 @@
     database,
     searchList,
   } from "./AppStore";
-
-  import List from "@smui/list";
 
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
@@ -31,10 +33,29 @@
   let searchInput = "";
   let searchQuery = "";
   let searchOffset = 0;
+  let logoutResult: OperationResultStore<LogoutMutationData>;
 
   let timer: NodeJS.Timeout;
 
   const client = getContextClient();
+
+  const logoutUser = () => {
+    logoutResult = mutationStore<any, LogoutMutationData>({
+      client,
+      query: logoutMutation,
+    });
+  };
+
+  $: if (
+    $logoutResult &&
+    !$logoutResult.fetching &&
+    $logoutResult.data &&
+    $logoutResult.data.logout
+  ) {
+    currentUser.set(emptyUser);
+    localStorage.removeItem("user");
+    database.resetStore(client)
+  }
 
   $: database.searchMedia(client, {
     query: searchQuery,
@@ -73,14 +94,29 @@
 <nav class="mainContainer">
   <div class="logoContainer">
     <div style="display: flex; gap: 5px; flex-direction: row;">
-      <img
-        style="width: 30px; height: 30px"
-        src={$currentUser.profileimg ? $currentUser.profileimg : DefaultProfile}
-        alt="profile"
-      />
-      <p>{$currentUser.username}</p>
+      <div style="display: flex; gap: 5px; flex-direction: row;">
+        <img
+          style="width: 30px; height: 30px"
+          src={$currentUser.profileimg
+            ? $currentUser.profileimg
+            : DefaultProfile}
+          alt="profile"
+        />
+        <p>{$currentUser.username}</p>
+      </div>
+      <div>
+        <Wrapper>
+          <IconButton
+            class="material-icons"
+            on:click={logoutUser}
+          >
+            logout
+          </IconButton>
+          <Tooltip>Logout</Tooltip>
+        </Wrapper>
+      </div>
     </div>
-
+    <div>|</div>
     <Wrapper>
       <IconButton
         class="material-icons"

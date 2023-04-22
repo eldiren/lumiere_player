@@ -90,6 +90,10 @@ export interface SetPermissionsMutationVars {
   roles: number[];
 }
 
+export interface LogoutMutationData {
+  logout: boolean;
+}
+
 export type AuthState = {
   token: string;
 };
