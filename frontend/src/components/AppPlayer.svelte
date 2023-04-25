@@ -17,6 +17,7 @@
     togglePlay,
     duration,
     database,
+    playbackSpeed,
   } from "./AppStore";
 
   export let style = "";
@@ -119,6 +120,8 @@
 
     togglePlay.set(false);
   }
+
+  $: if (videoPlayer) videoPlayer.playbackRate = $playbackSpeed;
 
   const handleEnd = () => {
     currentTime.set(0);

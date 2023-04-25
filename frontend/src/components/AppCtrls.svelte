@@ -6,6 +6,7 @@
   import Slider from "@smui/slider";
   import Menu from "@smui/menu";
   import { Capacitor } from "@capacitor/core";
+  import { Anchor } from "@smui/menu-surface";
 
   import {
     currentMedia,
@@ -21,6 +22,7 @@
     editMedia,
     appDrawerOpen,
     database,
+    playbackSpeed,
   } from "./AppStore";
 
   import List, {
@@ -37,6 +39,9 @@
   let noteValue = "";
   let client = getContextClient();
   let bookmarkAddMenu: Menu;
+  let speedMenu: Menu;
+  let speedAnchor: HTMLDivElement;
+  let speedAnchorClasses: { [k: string]: boolean } = {};
   let ctrlsClass = ["ios", "android"].includes(Capacitor.getPlatform())
     ? "playerCtrlMobileContainer"
     : "playerCtrlContainer";
@@ -150,6 +155,45 @@
           >
             skip_next
           </IconButton>
+          <div
+            class={Object.keys(speedAnchorClasses).join(" ")}
+            use:Anchor={{
+              addClass: (className) => {
+                if (!speedAnchorClasses[className]) {
+                  speedAnchorClasses[className] = true;
+                }
+              },
+              removeClass: (className) => {
+                if (speedAnchorClasses[className]) {
+                  delete speedAnchorClasses[className];
+                  speedAnchorClasses = speedAnchorClasses;
+                }
+              },
+            }}
+            bind:this={speedAnchor}
+          >
+            <IconButton
+              class="material-icons"
+              on:click={() => speedMenu.setOpen(true)}
+            >
+              speed
+            </IconButton>
+          </div>
+          <Menu
+            bind:this={speedMenu}
+            anchor={false}
+            bind:anchorElement={speedAnchor}
+          >
+            <List>
+              {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
+                <Item on:click={() => playbackSpeed.set(time)}>
+                  <Text>
+                    <PrimaryText>{time}</PrimaryText>
+                  </Text>
+                </Item>
+              {/each}
+            </List>
+          </Menu>
           <IconButton
             class="material-icons"
             on:click={() => toggleFullscreen.set(true)}
