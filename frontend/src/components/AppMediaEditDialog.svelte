@@ -73,10 +73,10 @@
     }
   }
 
-  onMount(() => {
+  $: if ($database.initialized) {
     database.getUsers(client);
     database.getCollections(client);
-  });
+  }
 
   const handleSetPermissions = () => {
     database.setPermissions(client, {

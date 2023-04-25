@@ -348,6 +348,15 @@ const createDatabase = () => {
       const playlistsColl = lokidb?.getCollection("playlists");
 
       if (mediaColl) {
+        collections.set(
+          mediaColl.find({
+            $or: [
+              { mediaType: MediaType.Playlist },
+              { mediaType: MediaType.Collection },
+            ],
+          })
+        );
+
         client
           .query<GetCollectionsQueryData, GetCollectionsQueryVars>(
             getCollectionsQuery,
