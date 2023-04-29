@@ -1,5 +1,5 @@
 <script lang="ts">
-  import axios from "axios";
+  import axios, { type AxiosProgressEvent } from "axios";
   import LinearProgress from "@smui/linear-progress";
   import { Directory } from "@capacitor/filesystem";
   import write_blob from "capacitor-blob-writer";
@@ -17,6 +17,9 @@
 
   $: {
     if ($navNotifications.length > 0) {
+      if ($navNotifications.find((n) => n.id === activeID)?.completed)
+        activeID = "";
+
       if (!activeID) {
         const newNotitifications = $navNotifications.filter(
           (n) => !n.completed
@@ -29,10 +32,9 @@
               axios
                 .put(newNotitifications[0].url, newNotitifications[0].file, {
                   headers: { "Content-Type": newNotitifications[0].file.type },
-                  onUploadProgress: (progressEvent: ProgressEvent) => {
+                  onUploadProgress: (progressEvent: AxiosProgressEvent) => {
                     const { loaded, total } = progressEvent;
                     navNotifications.editNotification(activeID, {
-                      progress: Math.floor((loaded * 100) / total),
                       loaded,
                       total,
                     });
@@ -62,11 +64,10 @@
               axios
                 .get(newNotitifications[0].url, {
                   responseType: "blob",
-                  onDownloadProgress: (progressEvent: ProgressEvent) => {
+                  onDownloadProgress: (progressEvent: AxiosProgressEvent) => {
                     const { loaded, total } = progressEvent;
 
                     navNotifications.editNotification(activeID, {
-                      progress: Math.floor((loaded * 100) / total),
                       loaded,
                       total,
                     });
@@ -127,7 +128,9 @@
               >
             </div>
           {:else}
-            <LinearProgress progress={notification.progress / 100} />
+            <LinearProgress
+              progress={notification.loaded / notification.total}
+            />
           {/if}
         </div>
       </div>

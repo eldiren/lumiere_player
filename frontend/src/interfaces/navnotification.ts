@@ -10,7 +10,6 @@ export interface NavNotification {
   note: string;
   operation: NavOperationType;
   extraInfo?: any;
-  progress: number;
   completed: boolean;
   total: number;
   loaded: number;
