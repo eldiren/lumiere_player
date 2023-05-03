@@ -16,8 +16,11 @@
 
   import {
     appDrawerOpen,
+    currentMedia,
     currentUser,
+    database,
     notificationDrawerOpen,
+    openPreferences,
   } from "./AppStore";
 
   import Drawer, {
@@ -53,6 +56,17 @@
     $getUserInfoResult.data
   ) {
     currentUser.set($getUserInfoResult.data.getUserInfo);
+  }
+
+  if (typeof window.api !== "undefined") {
+    const { onOpenFile, onPreferences } = window.api;
+
+    onOpenFile((data) => {
+      database.addLocalMedia(data);
+      currentMedia.set(data);
+    });
+
+    onPreferences(() => openPreferences.set(true));
   }
 </script>
 

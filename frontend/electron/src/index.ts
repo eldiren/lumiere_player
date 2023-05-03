@@ -2,9 +2,10 @@ import * as mime from "mime-types";
 import mm from "music-metadata";
 import { randomUUID } from "crypto";
 import type { CapacitorElectronConfig } from "@capacitor-community/electron";
-import type { MenuItemConstructorOptions } from "electron";
+import { ipcMain, MenuItemConstructorOptions } from "electron";
 import electronIsDev from "electron-is-dev";
 import unhandled from "electron-unhandled";
+import Store from "electron-store";
 import { autoUpdater } from "electron-updater";
 
 import {
@@ -19,6 +20,18 @@ import {
   setupContentSecurityPolicy,
   setupReloadWatcher,
 } from "./setup";
+
+const storage = new Store();
+
+const getLocalRoot = (): string => {
+  const focusedWindow = BrowserWindow.getFocusedWindow()?.webContents;
+  const localRoot = storage.get("localMediaDir");
+
+  if (typeof localRoot === "string") {
+    focusedWindow.send("onLocalMediaDir", localRoot);
+    return localRoot;
+  } else return "";
+};
 
 // Graceful handling of unhandled errors.
 unhandled();
@@ -146,7 +159,7 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
                   bookmarks: [],
                 };
 
-                focusedWindow.webContents.send("open-file", media);
+                focusedWindow.webContents.send("onOpenFile", media);
               });
             }
           });
@@ -155,7 +168,15 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
       { type: "separator" },
       { label: "Open Recent..." },
       { type: "separator" },
-      { label: "Preferences" },
+      {
+        label: "Preferences",
+        click: () => {
+          const focusedWindow = BrowserWindow.getFocusedWindow()?.webContents;
+
+          getLocalRoot();
+          focusedWindow.send("onPreferences", "Preferences");
+        },
+      },
       ...(isMac
         ? ([
             { type: "separator" },
@@ -256,6 +277,15 @@ app.on("ready", async () => {
       return callback(decodeURIComponent(url));
     } catch (error) {
       console.error(error);
+    }
+  });
+});
+
+ipcMain.on("sendLocalMediaPick", (event) => {
+  dialog.showOpenDialog({ properties: ["openDirectory"] }).then((res) => {
+    if (!res.canceled) {
+      storage.set("localMediaDir", res.filePaths[0]);
+      event.sender.send("onLocalMediaDir", res.filePaths[0]);
     }
   });
 });

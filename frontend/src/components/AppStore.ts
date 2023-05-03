@@ -86,6 +86,7 @@ export const currentMedia = writable<Media>(emptyMedia);
 export const togglePrevMedia = writable(false);
 export const toggleNextMedia = writable(false);
 export const openInfo = writable(false);
+export const openPreferences = writable(false);
 export const editMedia = writable<Media[]>([]);
 export const collections = writable<Media[]>([emptyMedia]);
 export const mediaListHead = writable<Media>(emptyMedia);

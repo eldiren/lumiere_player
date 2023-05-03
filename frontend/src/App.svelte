@@ -6,6 +6,7 @@
   import AppSignUp from "./components/AppSignUp.svelte";
   import UrqlContext from "./components/UrqlContext.svelte";
   import AppMediaEditDialog from "./components/AppMediaEditDialog.svelte";
+  import AppPreferencesDialog from "./components/AppPreferencesDialog.svelte";
   import { onMount } from "svelte";
   import { emptyUser } from "./interfaces/user";
   import "material-icons/iconfont/material-icons.css";
@@ -15,18 +16,8 @@
     fetchingUser,
     signup,
     forgot,
-    currentMedia,
-    database
   } from "./components/AppStore";
 
-  if (typeof window.api !== "undefined") {
-    const { onOpenFile } = window.api;
-
-    onOpenFile((data) => {
-      database.addLocalMedia(data);
-      currentMedia.set(data);
-    });
-  }
   onMount(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);
     user ? currentUser.set(user) : currentUser.set(emptyUser);
@@ -40,6 +31,7 @@
     style="height: 100vh; overflow: hidden; padding: 0px"
   >
     <AppMediaEditDialog />
+    <AppPreferencesDialog />
     {#if $fetchingUser}
       <div
         style=" display: flex; margin-top: 50%; justify-content: center;
