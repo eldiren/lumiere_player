@@ -7,6 +7,8 @@ import { addMediaPost } from "./util/media";
 import { resolvers } from "./graphql/resolvers";
 import Session from "express-session";
 import MongoStore from "connect-mongo";
+import https from "https";
+import fs from "fs";
 
 import {
   ApolloServerPluginLandingPageGraphQLPlayground,
@@ -58,8 +60,8 @@ export const graphqlHandler = async (event, context, callback) => {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: !devEnv,
-      sameSite: devEnv ? false : "none",
+      secure: true,
+      sameSite: "none",
       maxAge: 1000 * 60 * 60 * 24 * 365, // 1 year
     },
   });
@@ -88,9 +90,17 @@ export const graphqlHandler = async (event, context, callback) => {
       },
     });
 
-    app.listen(3001, () => {
-      console.log("Server started on port 3001");
-    });
+    let httpServer = https.createServer(
+      {
+        key: fs.readFileSync("./ssl/localhost-key.pem"),
+        cert: fs.readFileSync("./ssl/localhost.pem"),
+      },
+      app
+    );
+
+    await new Promise<void>((res) => httpServer.listen({ port: 3001 }, res));
+
+    console.log("Server started on port 3001");
   } else {
     const server = new ApolloServer({
       schema: await schema,
@@ -100,7 +110,7 @@ export const graphqlHandler = async (event, context, callback) => {
         event,
         context,
         req: express.req,
-        res: express.res
+        res: express.res,
       }),
       plugins: devEnv ? [ApolloServerPluginLandingPageGraphQLPlayground()] : [],
     });

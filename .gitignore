@@ -69,6 +69,7 @@ Thumbs.db
 .editorconfig
 .browserslistrc
 frontend/src/config.js
+*/ssl
 
 # testing
 /coverage
