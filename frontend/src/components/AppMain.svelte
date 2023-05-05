@@ -7,12 +7,16 @@
   import Tab, { Label, Icon } from "@smui/tab";
   import TabBar from "@smui/tab-bar";
   import MediaQuery from "./MediaQuery.svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
-  import { getContextClient, queryStore } from "@urql/svelte";
   import AppMediaMenu from "./AppMediaMenu.svelte";
   import AppNotification from "./AppNotification.svelte";
   import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
   import { getUserInfoQuery } from "../graphql";
+
+  import {
+    getContextClient,
+    queryStore,
+    type OperationResultStore,
+  } from "@urql/svelte";
 
   import {
     appDrawerOpen,
@@ -47,6 +51,7 @@
     getUserInfoResult = queryStore<GetUserInfoData, GetUserInfoVars>({
       client,
       query: getUserInfoQuery,
+      variables: {},
     });
   }
 
@@ -56,6 +61,10 @@
     $getUserInfoResult.data
   ) {
     currentUser.set($getUserInfoResult.data.getUserInfo);
+    localStorage.setItem(
+      "user",
+      JSON.stringify({ ...$getUserInfoResult.data.getUserInfo })
+    );
   }
 
   if (typeof window.api !== "undefined") {

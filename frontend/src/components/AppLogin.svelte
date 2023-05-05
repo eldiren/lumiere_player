@@ -5,8 +5,12 @@
   import Button from "@smui/button";
   import LumiereLogo from "../assets/icon/icon.png";
   import { currentUser, signup, forgot } from "./AppStore";
-  import { mutationStore, getContextClient } from "@urql/svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
+
+  import {
+    mutationStore,
+    getContextClient,
+    type OperationResultStore,
+  } from "@urql/svelte";
 
   import type {
     AuthInput,
@@ -49,7 +53,7 @@
       : (inputValues["username"] = username);
     inputValues["password"] = password;
 
-    authResult = mutationStore<any, AuthMutationData, AuthMutationVars>({
+    authResult = mutationStore<AuthMutationData, AuthMutationVars>({
       client,
       query: loginMutation,
       variables: { authInput: inputValues },

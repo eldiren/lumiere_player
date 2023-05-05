@@ -75,8 +75,8 @@ export interface GetUsersData {
 }
 
 export interface GetUserInfoVars {
-  username: string;
-  id: string;
+  username?: string;
+  id?: string;
 }
 
 export interface SetPermissionsMutationData {

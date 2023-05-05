@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { getContextClient, mutationStore } from "@urql/svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
   import DefaultProfile from "../assets/img/default.png";
   import Waypoint from "svelte-waypoint";
   import Tooltip, { Wrapper } from "@smui/tooltip";
@@ -24,6 +22,12 @@
     searchList,
   } from "./AppStore";
 
+  import {
+    getContextClient,
+    mutationStore,
+    type OperationResultStore,
+  } from "@urql/svelte";
+
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
   let mediaFolderAddMenu: Menu;
@@ -40,9 +44,9 @@
   const client = getContextClient();
 
   const logoutUser = () => {
-    logoutResult = mutationStore<any, LogoutMutationData>({
+    logoutResult = mutationStore<LogoutMutationData>({
       client,
-      query: logoutMutation,
+      query: logoutMutation
     });
   };
 
@@ -54,7 +58,7 @@
   ) {
     currentUser.set(emptyUser);
     localStorage.removeItem("user");
-    database.resetStore(client)
+    database.resetStore(client);
   }
 
   $: database.searchMedia(client, {
@@ -106,10 +110,7 @@
       </div>
       <div>
         <Wrapper>
-          <IconButton
-            class="material-icons"
-            on:click={logoutUser}
-          >
+          <IconButton class="material-icons" on:click={logoutUser}>
             logout
           </IconButton>
           <Tooltip>Logout</Tooltip>

@@ -7,6 +7,7 @@ export const loginMutation = gql`
       username
       email
       profileimg
+      isAdmin
     }
   }
 `;
@@ -18,6 +19,7 @@ export const registerMutation = gql`
       email
       username
       profileimg
+      isAdmin
     }
   }
 `;

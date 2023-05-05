@@ -1,18 +1,22 @@
 <script lang="ts">
-  import { getContextClient, mutationStore } from "@urql/svelte";
   import { registerMutation } from "../graphql";
   import LumiereLogo from "../assets/icon/icon.png";
   import { currentUser, signup } from "./AppStore";
   import TextField from "@smui/textfield";
   import HelperText from "@smui/textfield/helper-text";
   import Button from "@smui/button";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
 
   import type {
     RegisterInput,
     RegisterMutationData,
     RegisterMutationVars,
   } from "../interfaces/user";
+
+  import {
+    getContextClient,
+    mutationStore,
+    type OperationResultStore,
+  } from "@urql/svelte";
 
   const client = getContextClient();
   let formValues: RegisterInput = {
@@ -25,11 +29,7 @@
   let registerResult: OperationResultStore<RegisterMutationData>;
 
   const signupUserSubmit = () => {
-    registerResult = mutationStore<
-      any,
-      RegisterMutationData,
-      RegisterMutationVars
-    >({
+    registerResult = mutationStore<RegisterMutationData, RegisterMutationVars>({
       client,
       query: registerMutation,
       variables: { registerInput: formValues },

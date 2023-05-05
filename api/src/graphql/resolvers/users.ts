@@ -132,16 +132,17 @@ export class UserResolvers {
     const userID = context.req.session.userID;
 
     if (id) lookup.push({ _id: new mongoose.Types.ObjectId(id) });
-    if (username) lookup.push({ username: username });
+    if (username) lookup.push({ username });
     if (lookup.length < 1 && userID)
       lookup.push({ _id: new mongoose.Types.ObjectId(userID) });
-    else throw new UserInputError("User not found");
+
+    if (!lookup.length) throw new UserInputError("User not found");
 
     const user = await UserModel.findOne({ $or: lookup });
     if (user)
       return {
         ...(user as any)._doc,
-        isAdmin: await isAdmin(userID),
+        isAdmin: await isAdmin(user._id.toString()),
       };
 
     throw new UserInputError("User not found");
@@ -199,6 +200,7 @@ export class UserResolvers {
 
     return {
       ...(user as any)._doc,
+      isAdmin: await isAdmin(user._id.toString()),
     };
   }
 
@@ -260,6 +262,7 @@ export class UserResolvers {
 
       return {
         ...(newUser as any)._doc,
+        isAdmin: await isAdmin(newUser._id.toString()),
       };
     }
 
