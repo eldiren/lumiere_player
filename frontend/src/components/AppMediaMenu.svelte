@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { getContextClient } from '@urql/svelte'
-  import { NavOperationType } from '../interfaces/navnotification'
-  import { StarRating } from 'attractions'
-  import { Icon } from '@smui/button'
-  import Accordion, { Panel, Header, Content } from '@smui-extra/accordion'
-  import IconButton from '@smui/icon-button'
-  import List, { Item, Text } from '@smui/list'
-  import { MediaType } from '../interfaces/media'
+  import { getContextClient } from "@urql/svelte";
+  import { NavOperationType } from "../interfaces/navnotification";
+  import { StarRating } from "attractions";
+  import { Icon } from "@smui/button";
+  import Accordion, { Panel, Header, Content } from "@smui-extra/accordion";
+  import IconButton from "@smui/icon-button";
+  import List, { Item, Text } from "@smui/list";
+  import { MediaType } from "../interfaces/media";
 
   import {
     openInfo,
@@ -15,23 +15,23 @@
     playlist,
     appDrawerOpen,
     database,
-  } from './AppStore'
+  } from "./AppStore";
 
-  const client = getContextClient()
-  let collectionPanelOpen = false
-  let rating: number
+  const client = getContextClient();
+  let collectionPanelOpen = false;
+  let rating: number;
 
   const handleRatingChange = (e: any) => {
     database.changeRating(client, {
       mediaID: $editMedia[0]._id,
       rating: (e.detail.nativeEvent.target.__value * 100) / 5,
-    })
-  }
+    });
+  };
 
   const handleDownloadMedia = () => {
     const mediaUri = $editMedia[0].metadata.find(
-      (e: any) => e.name === 'location',
-    )?.value
+      (e: any) => e.name === "location"
+    )?.value;
 
     if (mediaUri) {
       navNotifications.addNavNotification({
@@ -45,15 +45,14 @@
         },
         completed: false,
         loaded: 0,
-        progress: 0,
         total: 0,
-      })
+      });
     }
 
-    appDrawerOpen.set(false)
-  }
+    appDrawerOpen.set(false);
+  };
 
-  $: $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5)
+  $: $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5);
 </script>
 
 {#if $editMedia.length && $editMedia[0]._id}
@@ -61,31 +60,38 @@
     <StarRating
       name="rating"
       bind:value={rating}
-      on:change={handleRatingChange} />
+      on:change={handleRatingChange}
+    />
     <Item
       on:click={() => {
-        openInfo.set(true)
-        appDrawerOpen.set(false)
-      }}>
+        openInfo.set(true);
+        appDrawerOpen.set(false);
+      }}
+    >
       <Text>Info</Text>
     </Item>
     <Item on:click={handleDownloadMedia}>
       <Text>Download</Text>
     </Item>
     <Item
-      disabled={$editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.Album).length < 1}
+      disabled={$editMedia[0].parents.filter(
+        (p) => p.parent.mediaType === MediaType.Album
+      ).length < 1}
       on:click={() => {
-        const albumData = $editMedia[0].parents.find((p) => p.parent.mediaType === MediaType.Album)
+        const albumData = $editMedia[0].parents.find(
+          (p) => p.parent.mediaType === MediaType.Album
+        );
         if (albumData) {
           playlist.set({
             id: albumData.parent._id,
             name: albumData.parent.name,
             mediaType: MediaType.Album,
-            offsetID: '',
-          })
+            offsetID: "",
+          });
         }
-        appDrawerOpen.set(false)
-      }}>
+        appDrawerOpen.set(false);
+      }}
+    >
       <Text>Go to Album</Text>
     </Item>
     <Accordion>
@@ -93,7 +99,8 @@
         <div style="padding: 0 8px; margin: 8px; font-size: 14px">
           <Header>
             <div
-              style="display: flex; flex-direction: row; align-items: center;">
+              style="display: flex; flex-direction: row; align-items: center;"
+            >
               Show in Collection
               <IconButton slot="icon" toggle pressed={collectionPanelOpen}>
                 <Icon class="material-icons" on>expand_less</Icon>
@@ -112,8 +119,9 @@
                     name: p.parent.name,
                     mediaType: MediaType.Playlist,
                     offsetID: $editMedia[0]._id,
-                  })
-                }}>
+                  });
+                }}
+              >
                 <Text>{p.parent.name}</Text>
               </Item>
             {/each}
@@ -123,9 +131,10 @@
     </Accordion>
     <Item
       on:click={() => {
-        database.deleteMedia(client, { mediaID: [$editMedia[0]._id] })
-        appDrawerOpen.set(false)
-      }}>
+        database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
+        appDrawerOpen.set(false);
+      }}
+    >
       <Text>Delete</Text>
     </Item>
   </List>
@@ -134,7 +143,8 @@
     <p>No media selected</p>
     <IconButton
       class="material-icons"
-      on:click={() => appDrawerOpen.set(false)}>
+      on:click={() => appDrawerOpen.set(false)}
+    >
       close
     </IconButton>
   </div>
