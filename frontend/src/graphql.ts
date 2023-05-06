@@ -347,9 +347,33 @@ export const deleteCollectionMutation = gql`
   }
 `;
 
-export const addMediaFromFolderMutation = gql`
-  mutation addMediaFromFolder($folder: String!) {
-    addMediaFromFolder(folder: $folder)
+export const addMediaMutation = gql`
+  mutation addMedia($media: [MediaInput!]!) {
+    addMedia(media: $media) {
+      _id
+      name
+      mediaType
+      tags
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        ancestors
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+      bookmarks {
+        time
+        note
+      }
+      local
+    }
   }
 `;
 

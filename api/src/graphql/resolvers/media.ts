@@ -2,7 +2,6 @@ import { Media, MediaModel } from "../../models/Media";
 import AWS from "aws-sdk";
 import { Client } from "@elastic/elasticsearch";
 import moment from "moment";
-import { Request } from "express";
 import Anything from "../anytype";
 import { Context } from "../../interfaces/context";
 import { authCheck } from "../../util/check-auth";
@@ -27,8 +26,6 @@ import {
   addLocation,
   addAlbum,
   MediaUpdateType,
-  addMediaPost,
-  flattenMetadataQuery,
   MediaType,
 } from "../../util/media";
 
@@ -68,6 +65,51 @@ class MediaUpdateInput {
 
   @Field(() => Int)
   edit: number;
+}
+
+@InputType()
+class MetadataInput {
+  @Field()
+  name: string;
+
+  @Field(() => Anything)
+  value: any;
+}
+
+@InputType()
+class BookmarkInput {
+  @Field()
+  note: string;
+
+  @Field(() => Anything)
+  time: number;
+}
+
+@InputType()
+class MediaInput {
+  @Field()
+  name: string;
+
+  @Field(() => Int)
+  mediaType: number;
+
+  @Field(() => Date)
+  dateModified: Date;
+
+  @Field(() => Date)
+  dateAdded: Date;
+
+  @Field(() => Int)
+  rating: number;
+
+  @Field(() => [MetadataInput])
+  metadata: MetadataInput[];
+
+  @Field(() => [String])
+  tags: string[];
+
+  @Field(() => [BookmarkInput])
+  bookmarks: BookmarkInput[];
 }
 
 @Resolver()
@@ -400,79 +442,68 @@ export class MediaResolvers {
   }
 
   @Authorized()
-  @Mutation(() => Boolean)
-  async addMediaFromFolder(@Arg("folder") folder: string) {
-    const s3 = new AWS.S3({
-      endpoint: process.env.S3_ENDPOINT,
-      credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
-      },
-      s3ForcePathStyle: true,
-      signatureVersion: "v4",
-      params: {
-        Bucket: "media",
-        ACL: "public-read",
-      },
-    });
+  @Mutation(() => [Media])
+  async addMedia(@Arg("media", () => [MediaInput]) media: MediaInput[]) {
+    let nMedia: Media[] = [];
 
-    const params = {
-      Bucket: "media",
-      Delimiter: "/",
-      Prefix: folder + "/",
-    };
-
-    const data = await s3.listObjects(params).promise();
-
-    if (data["Contents"]) {
-      for (let mIdx = 0; mIdx < data["Contents"].length; mIdx++) {
-        const mediaLocation = `/${data["Contents"][mIdx]["Key"]}`;
-        const mediaItem = await MediaModel.aggregate([
-          ...flattenMetadataQuery,
-          {
-            $match: {
-              $or: [
-                { location: encodeURI(mediaLocation) },
-                {
-                  location: encodeURI(mediaLocation)
-                    .replace("(", "%28")
-                    .replace(")", "%29"),
-                },
-                { location: mediaLocation },
-              ],
-            },
-          },
-        ]).allowDiskUse(true);
-
-        const ext = mediaLocation.split(".");
-        if (!mediaItem.length && ["mp4", "mp3"].includes(ext.slice(-1)[0])) {
-          addMediaPost({
-            body: {
-              EventName: "s3:ObjectCreated:Put",
-              Key: `media${mediaLocation}`,
-              Records: [
-                {
-                  eventVersion: "2.0",
-                  eventSource: "minio:s3",
-                  awsRegion: "",
-                  eventTime: new Date(),
-                  eventName: "s3:ObjectCreated:Put",
-                  userIdentity: {},
-                  requestParameters: {},
-                  responseElements: {},
-                  s3: {},
-                  source: {},
-                },
-              ],
-            },
-          } as Request);
-        }
+    const locations: string[] = media.reduce((acc, cval) => {
+      const loc = cval.metadata.find((e: any) => e.name === "location")?.value;
+      if (loc) {
+        acc.push(loc);
+        acc.push(encodeURI(loc));
+        acc.push(encodeURI(loc).replace("(", "%28").replace(")", "%29"));
       }
 
-      return true;
-    }
+      return acc;
+    }, [] as string[]);
 
-    return false;
+    let locMatches = await MediaModel.aggregate([
+      {
+        $match: {
+          metadata: {
+            $elemMatch: {
+              name: "location",
+              value: {
+                $in: locations,
+              },
+            },
+          },
+        },
+      },
+    ]).allowDiskUse(true);
+
+    locMatches = locMatches.map(
+      (m) => m.metadata.find((e: any) => e.name === "location")?.value
+    );
+
+    const processMedia = media.filter((m) => {
+      const loc = m.metadata.find((e: any) => e.name === "location")?.value;
+
+      if (loc) {
+        return !(
+          locMatches.includes(loc) ||
+          locMatches.includes(encodeURI(loc)) ||
+          locMatches.includes(
+            encodeURI(loc).replace("(", "%28").replace(")", "%29")
+          )
+        );
+      } else return true;
+    });
+
+    const insertRes = await MediaModel.collection.insertMany(
+      processMedia.map((m) => ({ ...m, acl: [], parents: [] }))
+    );
+
+    nMedia = await MediaModel.find({
+      _id: { $in: Object.entries(insertRes.insertedIds).map(([_, v]) => v) },
+    }).populate({
+      path: "parents.parent",
+      model: "Media",
+    });
+
+    if (nMedia) addAlbum(nMedia);
+
+    return addLocation(nMedia);
   }
 
   @Authorized()

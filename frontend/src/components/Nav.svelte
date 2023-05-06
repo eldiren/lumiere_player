@@ -85,14 +85,6 @@
 
     playlistName = "";
   };
-
-  const handleAddMediaFolder = () => {
-    mediaFolderAddMenu.setOpen(false);
-
-    database.addMediaFromFolder(client, { folder: folderLocation });
-
-    folderLocation = "";
-  };
 </script>
 
 <nav class="mainContainer">
@@ -138,32 +130,6 @@
           variant="raised"
           style="margin-top: 5px"
           on:click={handleAddPlaylist}
-        >
-          Add
-        </Button>
-      </div>
-    </Menu>
-
-    <Wrapper>
-      <IconButton
-        class="material-icons"
-        on:click={() => mediaFolderAddMenu.setOpen(true)}
-      >
-        perm_media
-      </IconButton>
-      <Tooltip>Add Media from folder</Tooltip>
-    </Wrapper>
-    <Menu bind:this={mediaFolderAddMenu}>
-      <div style="padding: 10px">
-        <TextField
-          name="folderLocation"
-          label="Folder"
-          bind:value={folderLocation}
-        />
-        <Button
-          variant="raised"
-          style="margin-top: 5px"
-          on:click={handleAddMediaFolder}
         >
           Add
         </Button>

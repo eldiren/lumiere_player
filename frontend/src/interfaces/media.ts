@@ -19,6 +19,11 @@ export enum CollectionPositionType {
   Back,
 }
 
+export enum MediaAddType {
+  New = 0,
+  Sync
+}
+
 export interface Playlist {
   id: string;
   name: string;
@@ -61,19 +66,13 @@ export interface Media {
 
 export interface MediaInput {
   name: string;
-  parents: {
-    parent: string;
-    order: number;
-  }[];
+  mediaType: number;
+  dateModified: Date;
+  dateAdded: Date;
   rating: number;
-  mediaType: MediaType;
-  metadata: {
-    name: string;
-    value: any;
-  }[];
+  metadata: { name: string; value: any }[];
   tags: string[];
-  smart: boolean;
-  smartQuery: string;
+  bookmarks: { note: string; time: number }[];
 }
 
 export interface MediaUpdateInput {
@@ -182,12 +181,12 @@ export interface AddPlaylistMutationVars {
   type: number;
 }
 
-export interface AddMediaFromFolderMutationData {
-  addMediaFromFolder: boolean;
+export interface AddMediaMutationData {
+  addMedia: Media[];
 }
 
-export interface AddMediaFromFolderMutationVars {
-  folder: string;
+export interface AddMediaMutationVars {
+  media: MediaInput[];
 }
 
 export interface AddToCollectionMutationData {

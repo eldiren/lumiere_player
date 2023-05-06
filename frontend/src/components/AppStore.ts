@@ -30,7 +30,7 @@ import {
   setPermissionsMutation,
   addPlayMutation,
   addPlaylistMutation,
-  addMediaFromFolderMutation,
+  addMediaMutation,
   getSearchResultsQuery,
 } from "../graphql";
 
@@ -68,8 +68,8 @@ import {
   type AddPlayMutationVars,
   type AddPlaylistMutationData,
   type AddPlaylistMutationVars,
-  type AddMediaFromFolderMutationData,
-  type AddMediaFromFolderMutationVars,
+  type AddMediaMutationData,
+  type AddMediaMutationVars,
   type GetSearchResultsQueryData,
   type GetSearchResultsQueryVars,
   MediaUpdateType,
@@ -87,6 +87,7 @@ export const togglePrevMedia = writable(false);
 export const toggleNextMedia = writable(false);
 export const openInfo = writable(false);
 export const openPreferences = writable(false);
+export const openSync = writable(false);
 export const editMedia = writable<Media[]>([]);
 export const collections = writable<Media[]>([emptyMedia]);
 export const mediaListHead = writable<Media>(emptyMedia);
@@ -981,18 +982,15 @@ const createDatabase = () => {
             mutationsColl.insert({ query: addPlaylistMutation, vars });
         });
     },
-    addMediaFromFolder: (
-      client: Client,
-      vars: AddMediaFromFolderMutationVars
-    ) => {
+    addMedia: (client: Client, vars: AddMediaMutationVars) => {
       client
-        .mutation<
-          AddMediaFromFolderMutationData,
-          AddMediaFromFolderMutationVars
-        >(addMediaFromFolderMutation, vars)
+        .mutation<AddMediaMutationData, AddMediaMutationVars>(
+          addMediaMutation,
+          vars
+        )
         .toPromise()
         .then((res) => {
-          console.log(res.data.addMediaFromFolder);
+          console.log(res.data.addMedia);
         });
     },
     searchMedia: (client: Client, vars: GetSearchResultsQueryVars) => {

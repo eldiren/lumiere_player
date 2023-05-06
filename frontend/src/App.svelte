@@ -7,6 +7,7 @@
   import UrqlContext from "./components/UrqlContext.svelte";
   import AppMediaEditDialog from "./components/AppMediaEditDialog.svelte";
   import AppPreferencesDialog from "./components/AppPreferencesDialog.svelte";
+  import AppSyncDbDialog from "./components/AppSyncDBDialog.svelte";
   import { onMount } from "svelte";
   import { emptyUser } from "./interfaces/user";
   import "material-icons/iconfont/material-icons.css";
@@ -32,6 +33,7 @@
   >
     <AppMediaEditDialog />
     <AppPreferencesDialog />
+    <AppSyncDbDialog />
     {#if $fetchingUser}
       <div
         style=" display: flex; margin-top: 50%; justify-content: center;

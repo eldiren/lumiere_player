@@ -6,15 +6,16 @@
 
   let localMediaDir = "";
 
-  const pickLocalMediaFolder = () => {
+  const pickLocalMediaFolder = async () => {
     if (typeof window.api !== "undefined") {
-      window.api.sendLocalMediaPick();
+      localMediaDir = await window.api.invokeLocalMediaPick();
     }
   };
-
-  if (typeof window.api !== "undefined") {
-    window.api.onLocalMediaDir((data) => (localMediaDir = data));
-  }
+  if (typeof window.api !== "undefined")
+    window.api.onPreferences((data) => {
+      openPreferences.set(true);
+      localMediaDir = data;
+    });
 </script>
 
 <Dialog bind:open={$openPreferences}>

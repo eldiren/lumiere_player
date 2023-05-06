@@ -68,14 +68,12 @@
   }
 
   if (typeof window.api !== "undefined") {
-    const { onOpenFile, onPreferences } = window.api;
+    const { onOpenFile } = window.api;
 
     onOpenFile((data) => {
       database.addLocalMedia(data);
       currentMedia.set(data);
     });
-
-    onPreferences(() => openPreferences.set(true));
   }
 </script>
 
