@@ -337,13 +337,38 @@ export class MediaResolvers {
   async addBookmark(
     @Arg("mediaID", () => ID) mediaID: string,
     @Arg("note") note: string,
-    @Arg("time", () => Float) time: number
+    @Arg("time", () => Float) time: number,
+    @Arg("ytID", { nullable: true }) ytID?: string
   ) {
-    const nMedia = await MediaModel.findByIdAndUpdate(
-      mediaID,
-      { $push: { bookmarks: { note, time } } },
-      { new: true }
-    );
+    let nMedia: Media | null = null;
+    if (ytID) {
+      const ytChapters = await axios.get(
+        `https://yt.lemnoslife.com/videos?part=chapters&id=${ytID}`
+      );
+
+      if (ytChapters && ytChapters.data) {
+        console.log(ytChapters.data);
+        nMedia = await MediaModel.findByIdAndUpdate(
+          mediaID,
+          {
+            $push: {
+              bookmarks: ytChapters.data.items[0].chapters.chapters.map(
+                (c: { title: string; time: number }) => ({
+                  note: c.title,
+                  time: c.time,
+                })
+              ),
+            },
+          },
+          { new: true }
+        );
+      }
+    } else
+      nMedia = await MediaModel.findByIdAndUpdate(
+        mediaID,
+        { $push: { bookmarks: { note, time } } },
+        { new: true }
+      );
 
     if (nMedia) return nMedia;
 

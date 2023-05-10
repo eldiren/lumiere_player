@@ -645,7 +645,7 @@ const createDatabase = () => {
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
 
-      if (mItem) {
+      if (mItem && !vars.ytID) {
         const nBookmarks = mItem.bookmarks.slice();
         nBookmarks.push({ note: vars.note, time: vars.time });
 

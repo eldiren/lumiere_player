@@ -233,8 +233,8 @@ export const getSearchResultsQuery = gql`
 `;
 
 export const addBookmarkMutation = gql`
-  mutation addBookmark($mediaID: ID!, $note: String!, $time: Float!) {
-    addBookmark(mediaID: $mediaID, note: $note, time: $time) {
+  mutation addBookmark($mediaID: ID!, $note: String!, $time: Float!, $ytID: String) {
+    addBookmark(mediaID: $mediaID, note: $note, time: $time, ytID: $ytID) {
       _id
       bookmarks {
         time

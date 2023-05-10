@@ -153,6 +153,7 @@ export interface AddBookmarkMutationVars {
   mediaID: string;
   time: number;
   note: string;
+  ytID?: string;
 }
 
 export interface AddPlayMutationData {

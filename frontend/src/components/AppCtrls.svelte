@@ -45,6 +45,7 @@
   let ctrlsClass = ["ios", "android"].includes(Capacitor.getPlatform())
     ? "playerCtrlMobileContainer"
     : "playerCtrlContainer";
+  let ytbookmark: boolean = false;
 
   const millisecondsToTime = (time: number) => {
     return new Date(1000 * time).toISOString().substr(11, 8);
@@ -93,22 +94,34 @@
           >
             bookmark_add
           </IconButton>
+
           <Menu bind:this={bookmarkAddMenu}>
             <TextField bind:value={noteValue} />
-            <Button
-              on:click={() => {
-                database.addBookmark(client, {
-                  mediaID: $currentMedia._id,
-                  note: noteValue,
-                  time: $currentTime,
-                });
-                noteValue = "";
+            <div style="display: flex; align-items: center;">
+              <Button
+                on:click={() => {
+                  database.addBookmark(client, {
+                    mediaID: $currentMedia._id,
+                    note: noteValue,
+                    time: $currentTime,
+                    ytID: ytbookmark ? noteValue : undefined,
+                  });
 
-                bookmarkAddMenu.setOpen(false);
-              }}
-            >
-              Add
-            </Button>
+                  noteValue = "";
+                  bookmarkAddMenu.setOpen(false);
+                }}
+              >
+                Add
+              </Button>
+              <IconButton
+                class={ytbookmark
+                  ? "material-icons"
+                  : "material-icons-two-tone"}
+                on:click={() => (ytbookmark = !ytbookmark)}
+                >subscriptions</IconButton
+              >
+            </div>
+
             <List>
               {#each $currentMedia.bookmarks as bookmark}
                 <Item on:click={() => currentTime.set(bookmark.time)}>
