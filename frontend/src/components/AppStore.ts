@@ -1021,7 +1021,7 @@ const createDatabase = () => {
               });
 
               searchList.update((list) => ({
-                data: [...list.data, ...res.data.search],
+                data: [...new Map([...list.data, ...res.data.search].map((m) => [m._id, m])).values()],
                 fetching: false,
               }));
 

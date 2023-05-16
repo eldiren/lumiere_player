@@ -147,6 +147,10 @@ export const getCollectionsQuery = gql`
       name
       mediaType
       smart
+      metadata {
+        name
+        value
+      }
     }
   }
 `;
