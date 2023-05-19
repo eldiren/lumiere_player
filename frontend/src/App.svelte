@@ -18,6 +18,7 @@
     signup,
     forgot,
   } from "./components/AppStore";
+  import AppYoutubeDialog from "./components/AppYoutubeDialog.svelte";
 
   onMount(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);
@@ -34,6 +35,7 @@
     <AppMediaEditDialog />
     <AppPreferencesDialog />
     <AppSyncDbDialog />
+    <AppYoutubeDialog />
     {#if $fetchingUser}
       <div
         style=" display: flex; margin-top: 50%; justify-content: center;

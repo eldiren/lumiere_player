@@ -9,16 +9,11 @@ import fs from "fs";
 import path from "path";
 import Store from "electron-store";
 import { MediaAddType, MediaInput, MediaType } from "./interfaces/media";
+import axios from "axios";
+import ytdl from "ytdl-core";
+import sanitize from "sanitize-filename";
 import { autoUpdater } from "electron-updater";
-
-import {
-  app,
-  BrowserWindow,
-  MenuItem,
-  dialog,
-  protocol,
-  session,
-} from "electron";
+import { app, BrowserWindow, MenuItem, dialog, protocol } from "electron";
 
 import {
   getCapacitorElectronConfig,
@@ -275,6 +270,31 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
                     fs.lstatSync(path.resolve(res.filePaths[0], r)).isFile()
                   ),
                 });
+              }
+            });
+        },
+      },
+      {
+        label: "Add Youtube Video or Playlist",
+        click: () => {
+          const localRoot = getLocalRoot();
+          if (!localRoot) {
+            dialog.showErrorBox(
+              "Not set",
+              "You must set local media directory in preferences"
+            );
+            return;
+          }
+
+          const focusedWindow = BrowserWindow.getFocusedWindow()?.webContents;
+          dialog
+            .showOpenDialog({
+              properties: ["openDirectory"],
+              title: "Directory to download files",
+            })
+            .then((res) => {
+              if (!res.canceled) {
+                focusedWindow.send("onYoutubeEntry", res.filePaths[0]);
               }
             });
         },
@@ -571,5 +591,144 @@ ipcMain.handle(
     }
 
     return media;
+  }
+);
+
+ipcMain.handle(
+  "invokeYoutubeFetch",
+  async (
+    event,
+    data: {
+      yID: string;
+      isPlaylist: boolean;
+      processPath: string;
+      downloadMedia?: MediaInput[];
+    }
+  ) => {
+    const { yID, isPlaylist, processPath, downloadMedia } = data;
+
+    let vIDs: string[] = [];
+    let ytMedia: MediaInput[] = [];
+    const localRoot = getLocalRoot();
+
+    if (downloadMedia) {
+      for (let idx = 0; idx < downloadMedia.length; idx++) {
+        const youtubeID = downloadMedia[idx].metadata.find(
+          (m) => m.name === "youtubeID"
+        )?.value;
+
+        const location = downloadMedia[idx].metadata.find(
+          (m) => m.name === "location"
+        )?.value;
+
+        if (youtubeID && location) {
+          try {
+            const ytStream = ytdl(
+              `http://www.youtube.com/watch?v=${youtubeID}`,
+              { filter: "audioandvideo", quality: "highestvideo" }
+            );
+
+            ytStream.pipe(fs.createWriteStream(localRoot + location));
+
+            ytStream.on("response", (res) => {
+              let totalSize = res.headers["content-length"];
+              let dataRead = 0;
+
+              res.on("data", (data) => {
+                dataRead += data.length;
+                let percent = dataRead / totalSize;
+
+                event.sender.send("onYoutubeProgress", {
+                  vID: youtubeID,
+                  progress: percent,
+                });
+              });
+            });
+
+            const code = await new Promise((res) => ytStream.on("end", res));
+
+            if (!code) {
+              event.sender.send("onYoutubeProgress", {
+                vID: youtubeID,
+                progress: 1,
+              });
+            }
+          } catch (err) {
+            console.log(err);
+          }
+        }
+      }
+
+      return downloadMedia;
+    }
+
+    if (isPlaylist) {
+      const ytPlaylist = await axios.get(
+        `https://yt.lemnoslife.com/playlistItems?part=snippet&playlistId=${yID}`
+      );
+
+      if (ytPlaylist.data)
+        vIDs = ytPlaylist.data.items.map(
+          (itm) => itm.snippet.resourceId.videoId
+        );
+    } else vIDs.push(yID);
+
+    if (vIDs.length) {
+      const ytVidList = await axios.get(
+        `https://yt.lemnoslife.com/noKey/videos?part=snippet&id=${vIDs}`
+      );
+      const ytChapters = await axios.get(
+        `https://yt.lemnoslife.com/videos?part=chapters&id=${vIDs}`
+      );
+
+      if (ytChapters && ytVidList && ytChapters.data && ytVidList.data) {
+        for (let idx = 0; idx < ytVidList.data.items.length; idx++) {
+          ytMedia.push({
+            rating: 0,
+            name: ytVidList.data.items[idx].snippet.title,
+            bookmarks: ytChapters.data.items[idx].chapters.chapters.map(
+              (c: { title: string; time: number }) => ({
+                note: c.title,
+                time: c.time,
+              })
+            ),
+            mediaType: MediaType.VideoTrack,
+            metadata: [
+              {
+                name: "artist",
+                value: ytVidList.data.items[idx].snippet.channelTitle,
+              },
+              {
+                name: "description",
+                value: ytVidList.data.items[idx].snippet.description,
+              },
+              {
+                name: "year",
+                value: new Date(
+                  ytVidList.data.items[idx].snippet.publishedAt
+                ).getFullYear(),
+              },
+              {
+                name: "youtubeID",
+                value: ytVidList.data.items[idx].id,
+              },
+              {
+                name: "location",
+                value: `${processPath.split(localRoot)[1]}/${sanitize(
+                  ytVidList.data.items[idx].snippet.title
+                )}.mp4`,
+              },
+            ],
+            dateAdded: new Date(ytVidList.data.items[idx].snippet.publishedAt),
+            tags: ytVidList.data.items[idx].snippet.tags
+              ? ytVidList.data.items[idx].snippet.tags
+              : [],
+            dateModified: new Date(),
+          });
+        }
+      }
+    }
+
+    return ytMedia;
   }
 );

@@ -88,6 +88,7 @@ export const toggleNextMedia = writable(false);
 export const openInfo = writable(false);
 export const openPreferences = writable(false);
 export const openSync = writable(false);
+export const openYoutube = writable(false);
 export const editMedia = writable<Media[]>([]);
 export const collections = writable<Media[]>([emptyMedia]);
 export const mediaListHead = writable<Media>(emptyMedia);
@@ -989,9 +990,7 @@ const createDatabase = () => {
           vars
         )
         .toPromise()
-        .then((res) => {
-          console.log(res.data.addMedia);
-        });
+        .then((_res) => {});
     },
     searchMedia: (client: Client, vars: GetSearchResultsQueryVars) => {
       const mediaColl = lokidb?.getCollection("media");
@@ -1021,7 +1020,11 @@ const createDatabase = () => {
               });
 
               searchList.update((list) => ({
-                data: [...new Map([...list.data, ...res.data.search].map((m) => [m._id, m])).values()],
+                data: [
+                  ...new Map(
+                    [...list.data, ...res.data.search].map((m) => [m._id, m])
+                  ).values(),
+                ],
                 fetching: false,
               }));
 
