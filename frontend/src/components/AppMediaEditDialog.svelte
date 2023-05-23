@@ -121,8 +121,11 @@
   const handleInputDelete = (name: string) => {
     const dataIdx = $editMedia[0].metadata.findIndex((m) => m.name === name);
 
-    if (dataIdx === -1) formValues[name] = undefined;
-    else {
+    if (dataIdx === -1) {
+      const nValues = formValues;
+      delete nValues[name];
+      formValues = nValues;
+    } else {
       formValues[name].edit =
         formValues[name].edit === MediaUpdateType.Delete
           ? MediaUpdateType.Edit
