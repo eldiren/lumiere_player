@@ -1,4 +1,3 @@
-import type { OperationResult, TypedDocumentNode } from "@urql/svelte";
 import type { Media } from "./media";
 
 export interface RegisterInput {
