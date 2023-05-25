@@ -10,7 +10,7 @@ import path from "path";
 import Store from "electron-store";
 import { MediaAddType, MediaInput, MediaType } from "./interfaces/media";
 import axios from "axios";
-import ytdl from "ytdl-core";
+import ytdl from "@distube/ytdl-core";
 import sanitize from "sanitize-filename";
 import { autoUpdater } from "electron-updater";
 import { app, BrowserWindow, MenuItem, dialog, protocol } from "electron";
