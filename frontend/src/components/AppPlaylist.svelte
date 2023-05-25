@@ -1,7 +1,5 @@
 <script lang="ts">
   import { createMediaUrlsMutation } from "../graphql";
-  import { mutationStore, getContextClient } from "@urql/svelte";
-  import type { OperationResultStore } from "@urql/svelte/dist/types/common";
   import { NavOperationType } from "../interfaces/navnotification";
   import { playlist, playlists, navNotifications, database } from "./AppStore";
   import List, { Item, Text } from "@smui/list";
@@ -19,6 +17,12 @@
     IDLibrary,
   } from "../interfaces/media";
 
+  import {
+    mutationStore,
+    getContextClient,
+    type OperationResultStore,
+  } from "@urql/svelte";
+
   const client = getContextClient();
   let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;
   let isDragActive: boolean = false;
@@ -35,7 +39,6 @@
     const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
 
     createMediaUrlsResult = mutationStore<
-      any,
       CreateMediaUrlsMutationData,
       CreateMediaUrlsMutationVars
     >({
@@ -61,7 +64,6 @@
         url: signedUrls[i],
         completed: false,
         loaded: 0,
-        progress: 0,
         total: 0,
       });
     }
