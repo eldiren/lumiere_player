@@ -35,10 +35,6 @@
       [MediaType.Collection]: "perm_media",
       [MediaType.Album]: "album",
     }[media.mediaType];
-
-    const artMeta = media.metadata.find((m) => m.name === "artwork");
-
-    if (artMeta) mediaImg = artMeta.value;
   }
 </script>
 
@@ -72,8 +68,8 @@
         }}
       />
     {/if}
-    {#if mediaImg}
-      <img style="width: 7vh; height: 7vh; object-fit: contain;" src={mediaImg} alt="Album Art" />
+    {#if media.artwork.length}
+      <img style="width: 7vh; height: 7vh; object-fit: contain;" src={media.artwork[0]} alt="Album Art" />
     {:else}
       <Icon
         class="material-icons"

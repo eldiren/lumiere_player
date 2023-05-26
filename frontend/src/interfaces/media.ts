@@ -21,7 +21,7 @@ export enum CollectionPositionType {
 
 export enum MediaAddType {
   New = 0,
-  Sync
+  Sync,
 }
 
 export interface Playlist {
@@ -60,6 +60,8 @@ export interface Media {
   }[];
   smart?: boolean;
   smartQuery?: string;
+  artwork: string[];
+  description: string;
   localLocation?: string;
   [key: string]: any;
 }
@@ -73,6 +75,8 @@ export interface MediaInput {
   metadata: { name: string; value: any }[];
   tags: string[];
   bookmarks: { note: string; time: number }[];
+  artwork: string[];
+  description: string;
 }
 
 export interface MediaUpdateInput {
@@ -260,6 +264,8 @@ export const emptyMedia: Media = {
   metadata: [],
   parents: [],
   bookmarks: [],
+  artwork: [],
+  description: "",
   smart: false,
   smartQuery: "",
 };

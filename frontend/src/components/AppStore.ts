@@ -839,6 +839,8 @@ const createDatabase = () => {
           const mItem: Media = mediaColl.findOne({ _id: mID });
           const nameIdx = vars.updates.findIndex((d) => d.name === "name");
           const tagsIdx = vars.updates.findIndex((d) => d.name === "tags");
+          const descIdx = vars.updates.findIndex((d) => d.name === "description");
+          const artIdx = vars.updates.findIndex((d) => d.name === "artwork");
           let nMeta = mItem.metadata.slice();
 
           for (let j = 0; j < vars.updates.length; j++) {
@@ -851,6 +853,8 @@ const createDatabase = () => {
               [
                 "name",
                 "tags",
+                "description",
+                "artwork",
                 "location",
                 "playDate",
                 "playCount",
@@ -882,6 +886,8 @@ const createDatabase = () => {
             ...mItem,
             name: nameIdx > -1 ? vars.updates[nameIdx].value : mItem.name,
             tags: tagsIdx > -1 ? vars.updates[tagsIdx].value : mItem.tags,
+            description: descIdx > -1 ? vars.updates[descIdx].value : mItem.description,
+            artwork: artIdx > -1 ? vars.updates[artIdx].value : mItem.artwork,
             metadata: nMeta,
           });
         });

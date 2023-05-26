@@ -465,7 +465,6 @@ ipcMain.handle(
               name: "genre",
               value: metadata.common.genre[0],
             });
-
           metadataInput.push({
             name: "year",
             value: metadata?.common.year
@@ -474,12 +473,6 @@ ipcMain.handle(
               ? year
               : 0,
           });
-
-          if (metadata?.common.picture)
-            metadataInput.push({
-              name: "artworkCount",
-              value: metadata.common.picture.length,
-            });
           metadataInput.push({
             name: "mediatype",
             value: fType,
@@ -580,6 +573,8 @@ ipcMain.handle(
             metadata: metadataInput,
             tags: [],
             bookmarks: [],
+            description: "",
+            artwork: [],
           });
 
           event.sender.send("onAddMediaProgress", {
@@ -693,15 +688,14 @@ ipcMain.handle(
               })
             ),
             mediaType: MediaType.VideoTrack,
+            description: ytVidList.data.items[idx].snippet.description,
+            artwork: [],
             metadata: [
               {
                 name: "artist",
                 value: ytVidList.data.items[idx].snippet.channelTitle,
               },
-              {
-                name: "description",
-                value: ytVidList.data.items[idx].snippet.description,
-              },
+
               {
                 name: "year",
                 value: new Date(

@@ -90,6 +90,8 @@ export const getMediaQuery = gql`
         time
         note
       }
+      artwork
+      description
       local
     }
   }
@@ -124,6 +126,8 @@ export const getPlaylistMediaQuery = gql`
         time
         note
       }
+      artwork
+      description
       local
     }
   }
@@ -232,6 +236,8 @@ export const getSearchResultsQuery = gql`
         time
         note
       }
+      artwork
+      description
     }
   }
 `;
@@ -244,6 +250,8 @@ export const addBookmarkMutation = gql`
         time
         note
       }
+      artwork
+      description
     }
   }
 `;
@@ -285,6 +293,8 @@ export const updateMediaMutation = gql`
         time
         note
       }
+      artwork
+      description
     }
   }
 `;
@@ -376,6 +386,8 @@ export const addMediaMutation = gql`
         time
         note
       }
+      artwork
+      description
       local
     }
   }

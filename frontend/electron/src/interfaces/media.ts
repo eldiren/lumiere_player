@@ -9,7 +9,7 @@ export enum MediaType {
 
 export enum MediaAddType {
   New = 0,
-  Sync
+  Sync,
 }
 
 export interface Media {
@@ -35,6 +35,8 @@ export interface Media {
   }[];
   smart?: boolean;
   smartQuery?: string;
+  artwork: string[];
+  description: string;
   localLocation?: string;
   [key: string]: any;
 }
@@ -48,6 +50,8 @@ export interface MediaInput {
   metadata: { name: string; value: any }[];
   tags: string[];
   bookmarks: { note: string; time: number }[];
+  artwork: string[];
+  description: string;
 }
 
 export const emptyMedia: Media = {
@@ -63,4 +67,6 @@ export const emptyMedia: Media = {
   bookmarks: [],
   smart: false,
   smartQuery: "",
+  description: "",
+  artwork: [],
 };

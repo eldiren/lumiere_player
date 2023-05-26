@@ -63,6 +63,12 @@
       edit: MediaUpdateType.Unchanged,
     };
 
+    formValues["description"] = {
+      name: "description",
+      value: $editMedia[0].description,
+      edit: MediaUpdateType.Unchanged,
+    };
+
     for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
       const m = $editMedia[0].metadata[idx];
       formValues[m.name] = {
@@ -303,16 +309,7 @@
                     gap: 5px;"
           >
             {#if Array.isArray(m[1].value)}
-              <p
-                style="
-                          color: #dededec7;
-                          font-size: 1rem;
-                          font-weight: 400;
-                          line-height: 1.4375em;
-                          letter-spacing: 0.00938em;
-                          transform: translate(-10px, 0px) scale(0.75);
-                        "
-              >
+              <p class="metaName">
                 {m[1].name}
               </p>
               <Tags
@@ -344,7 +341,7 @@
                 disabled={frozenMeta.includes(m[1].name)}
               />
             {/if}
-            {#if !["name", "tags", ...frozenMeta].includes(m[1].name)}
+            {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
               <IconButton
                 class="material-icons"
                 on:click={(e) => {
@@ -383,5 +380,14 @@
   .flexColumnContainer {
     display: flex;
     flex-direction: column;
+  }
+
+  .metaName {
+    color: #dededec7;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.4375em;
+    letter-spacing: 0.00938em;
+    transform: translate(-10px, 0px) scale(0.75);
   }
 </style>

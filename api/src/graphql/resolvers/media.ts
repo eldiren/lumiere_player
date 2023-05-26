@@ -110,6 +110,12 @@ class MediaInput {
 
   @Field(() => [BookmarkInput])
   bookmarks: BookmarkInput[];
+
+  @Field(() => [String])
+  artwork: string[];
+
+  @Field()
+  description: string;
 }
 
 @Resolver()
@@ -226,6 +232,8 @@ export class MediaResolvers {
               acl: [],
               dateModified: new Date(),
               parents: [],
+              artwork: [],
+              description: "",
               local: false,
             });
           }
@@ -405,6 +413,8 @@ export class MediaResolvers {
 
     const nameIdx = updates.findIndex((d) => d.name === "name");
     const tagsIdx = updates.findIndex((d) => d.name === "tags");
+    const descIdx = updates.findIndex((d) => d.name === "description");
+    const artIdx = updates.findIndex((d) => d.name === "artwork");
 
     for (let i = 0; i < oMedia.length; i++) {
       let nMeta = oMedia[i].metadata.slice();
@@ -416,6 +426,8 @@ export class MediaResolvers {
           [
             "name",
             "tags",
+            "description",
+            "artwork",
             "location",
             "playDate",
             "playCount",
@@ -450,6 +462,9 @@ export class MediaResolvers {
           dateModified: new Date(),
           metadata: nMeta,
           tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
+          description:
+            descIdx > -1 ? updates[descIdx].value : oMedia[i].description,
+          artwork: artIdx > -1 ? updates[artIdx].value : oMedia[i].artwork,
         },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );

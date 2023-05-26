@@ -63,16 +63,15 @@ export const flattenMetadataQuery = [
 
 export const addLocation = (mediaList: Media[]) => {
   const media = mediaList.map((m) => {
+    m.artwork = m.artwork.map(
+      (v: string) => `${process.env.S3_ENDPOINT}/media${v}`
+    );
+
     for (let i = 0; i < m.metadata.length; i++) {
       if (m.metadata[i].name === "location")
         m.metadata[
           i
         ].value = `${process.env.S3_ENDPOINT}/media${m.metadata[i].value}`;
-
-      if (m.metadata[i].name === "artwork")
-        m.metadata[i].value = m.metadata[i].value.map(
-          (v: string) => `${process.env.S3_ENDPOINT}/media${v}`
-        );
     }
 
     return m;

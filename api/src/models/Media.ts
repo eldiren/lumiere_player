@@ -138,6 +138,14 @@ export class Media {
   @prop({ _id: false, type: [SmartQuery] })
   public smartQuery?: SmartQuery[];
 
+  @Field(() => [String], { nullable: "items" })
+  @prop({ type: [String] })
+  public artwork: string[];
+
+  @Field()
+  @prop()
+  public description: string;
+
   @Field({ nullable: true })
   local: boolean;
 }
