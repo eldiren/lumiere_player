@@ -567,8 +567,37 @@ const createDatabase = () => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
+      const playlistsColl = lokidb?.getCollection("playlists");
 
-      if (mItem) {
+      let pList: LocalPlaylist | null = playlistsColl?.findOne({
+        _id: vars.playlist.id,
+      });
+
+      if (mItem && pList) {
+        const mList = get(mediaList);
+        const mItm = mList.data.find(
+          (m) =>
+            m.parents.filter(
+              (p) =>
+                p.parent._id === vars.playlist.id &&
+                p.order === vars.destinationOrder
+            ).length
+        );
+
+        if (mItm) {
+          const insertIdx = pList.items.findIndex((itm) => itm === mItm._id);
+          const itmIdx = pList.items.findIndex((itm) => itm === vars.mediaID);
+
+          if (insertIdx > -1 && itmIdx > -1) {
+            pList.items.splice(insertIdx, 0, pList.items.splice(itmIdx, 1)[0]);
+            playlistsColl.update(pList);
+
+            mediaList.set({
+              data: resolveMedia(vars.playlist.id),
+              fetching: false,
+            });
+          }
+        }
       }
 
       client
@@ -839,7 +868,9 @@ const createDatabase = () => {
           const mItem: Media = mediaColl.findOne({ _id: mID });
           const nameIdx = vars.updates.findIndex((d) => d.name === "name");
           const tagsIdx = vars.updates.findIndex((d) => d.name === "tags");
-          const descIdx = vars.updates.findIndex((d) => d.name === "description");
+          const descIdx = vars.updates.findIndex(
+            (d) => d.name === "description"
+          );
           const artIdx = vars.updates.findIndex((d) => d.name === "artwork");
           let nMeta = mItem.metadata.slice();
 
@@ -886,7 +917,8 @@ const createDatabase = () => {
             ...mItem,
             name: nameIdx > -1 ? vars.updates[nameIdx].value : mItem.name,
             tags: tagsIdx > -1 ? vars.updates[tagsIdx].value : mItem.tags,
-            description: descIdx > -1 ? vars.updates[descIdx].value : mItem.description,
+            description:
+              descIdx > -1 ? vars.updates[descIdx].value : mItem.description,
             artwork: artIdx > -1 ? vars.updates[artIdx].value : mItem.artwork,
             metadata: nMeta,
           });

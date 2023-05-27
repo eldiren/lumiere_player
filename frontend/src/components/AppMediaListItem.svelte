@@ -68,17 +68,22 @@
         }}
       />
     {/if}
-    {#if media.artwork.length}
-      <img style="width: 7vh; height: 7vh; object-fit: contain;" src={media.artwork[0]} alt="Album Art" />
-    {:else}
-      <Icon
-        class="material-icons"
-        on:mousedown={() => dispatch("startDrag")}
-        on:touchstart={() => dispatch("startDrag")}
-        on:mouseup={() => dispatch("stopDrag")}
-        on:touchend={() => dispatch("stopDrag")}>help</Icon
-      >
-    {/if}
+    <div
+      on:mousedown={() => dispatch("startDrag")}
+      on:touchstart={() => dispatch("startDrag")}
+      on:mouseup={() => dispatch("stopDrag")}
+      on:touchend={() => dispatch("stopDrag")}
+    >
+      {#if media.artwork.length}
+        <img
+          style="width: 7vh; height: 7vh; object-fit: contain;"
+          src={media.artwork[0]}
+          alt="Album Art"
+        />
+      {:else}
+        <Icon class="material-icons">help</Icon>
+      {/if}
+    </div>
   </Graphic>
   <Text>
     <PrimaryText>

@@ -52,7 +52,9 @@
     });
   }
 
-  $: {
+  $: $mediaList, updateList();
+
+  const updateList = () => {
     listItems = $mediaList.data.slice();
 
     diskHeads = [];
@@ -75,7 +77,7 @@
         }
       });
     }
-  }
+  };
 
   $: if ($togglePrevMedia || $toggleNextMedia) {
     if ($togglePrevMedia) {
