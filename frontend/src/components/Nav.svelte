@@ -38,6 +38,7 @@
   let searchQuery = "";
   let searchOffset = 0;
   let logoutResult: OperationResultStore<LogoutMutationData>;
+  let ytSearch = false;
 
   let timer: NodeJS.Timeout;
 
@@ -65,6 +66,7 @@
     query: searchQuery,
     limit: 10,
     offset: searchOffset,
+    youtube: ytSearch,
   });
 
   const searchMedia = () => {
@@ -154,6 +156,10 @@
       bind:value={searchInput}
       style="height:auto;"
     />
+    <IconButton
+      class={ytSearch ? "material-icons" : "material-icons-two-tone"}
+      on:click={() => (ytSearch = !ytSearch)}>subscriptions</IconButton
+    >
     <div>
       <IconButton style="position: relative;">
         <IconButton

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
   import { type Media, MediaType } from "../interfaces/media";
-  import { playlist, database } from "./AppStore";
+  import { playlist, database, currentMedia } from "./AppStore";
   import Checkbox from "@smui/checkbox";
   import { Icon } from "@smui/button";
   import { createEventDispatcher } from "svelte";
@@ -34,6 +34,7 @@
       [MediaType.Playlist]: "perm_media",
       [MediaType.Collection]: "perm_media",
       [MediaType.Album]: "album",
+      [MediaType.YouTube]: "subscriptions",
     }[media.mediaType];
   }
 </script>
@@ -54,6 +55,9 @@
           mediaType: media.mediaType,
           offsetID: "",
         });
+        break;
+      case MediaType.YouTube:
+        currentMedia.set(media)
         break;
     }
   }}
