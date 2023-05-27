@@ -2,10 +2,10 @@
   import axios, { type AxiosProgressEvent } from "axios";
   import LinearProgress from "@smui/linear-progress";
   import { Directory } from "@capacitor/filesystem";
-  import write_blob from "capacitor-blob-writer";
   import { NavOperationType } from "../interfaces/navnotification";
   import IconButton from "@smui/icon-button";
   import List, { Item } from "@smui/list";
+  import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
 
   import {
     database,
@@ -57,51 +57,38 @@
             newNotitifications[0].operation == NavOperationType.Download
           ) {
             if (newNotitifications[0].extraInfo?.id) {
-              const fileName = newNotitifications[0].url
-                .split("/")
-                .slice(-1)[0];
+              // decoding here because cordova file transfer double encodes encoded filenames
+              // breaking ability to load them later, can remove later if using different library
+              const fileName = decodeURI(
+                newNotitifications[0].url.split("/").slice(-1)[0]
+              );
 
-              axios
-                .get(newNotitifications[0].url, {
-                  responseType: "blob",
-                  onDownloadProgress: (progressEvent: AxiosProgressEvent) => {
-                    const { loaded, total } = progressEvent;
+              const fileTransferObject = new FileTransferObject();
+              fileTransferObject.onProgress((event) => {
+                navNotifications.editNotification(activeID, {
+                  loaded: event.loaded,
+                  total: event.total,
+                });
+              });
 
-                    navNotifications.editNotification(activeID, {
-                      loaded,
-                      total,
-                    });
-                  },
-                })
-                .then(async (response) => {
-                  const completeWrite = () => {
-                    database.addStorageMedia(
-                      newNotitifications[0].extraInfo.id,
-                      fileName
-                    );
+              fileTransferObject
+                .download(
+                  newNotitifications[0].url,
+                  `cdvfile://localhost/persistent/${fileName}`,
+                  true
+                )
+                .then((res) => {
+                  console.log(res);
 
-                    navNotifications.editNotification(activeID, {
-                      completed: true,
-                    });
-                    activeID = "";
-                  };
+                  database.addStorageMedia(
+                    newNotitifications[0].extraInfo.id,
+                    fileName
+                  );
 
-                  await write_blob({
-                    path: fileName,
-                    blob: response.data,
-                    fast_mode: true,
-                    directory: Directory.Documents,
-                    on_fallback(err) {
-                      console.log(`Hit fallback: ${err}`);
-
-                      completeWrite();
-                    },
+                  navNotifications.editNotification(activeID, {
+                    completed: true,
                   });
-
-                  completeWrite();
-                })
-                .catch((error) => {
-                  console.log(error);
+                  activeID = "";
                 });
             }
           }

@@ -9,6 +9,7 @@
   },
   "private": true,
   "dependencies": {
+    "@awesome-cordova-plugins/file-transfer": "^6.3.0",
     "@capacitor-community/electron": "^4.1.2",
     "@capacitor/core": "^4.7.1",
     "@capacitor/filesystem": "^4.1.4",
@@ -17,7 +18,8 @@
     "@urql/exchange-graphcache": "^6.0.2",
     "@urql/svelte": "^4.0.0",
     "axios": "^1.4.0",
-    "capacitor-blob-writer": "^1.1.9",
+    "cordova-plugin-file": "^7.0.0",
+    "cordova-plugin-file-transfer": "^1.7.1",
     "graphql": "^16.6.0",
     "lokijs": "^1.5.12",
     "material-icons": "^1.12.2",
