@@ -225,6 +225,12 @@ export const getSearchResultsQuery = gql`
       mediaType
       tags
       parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        ancestors
         order
       }
       rating
