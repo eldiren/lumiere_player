@@ -6,7 +6,8 @@
   import Accordion, { Panel, Header, Content } from "@smui-extra/accordion";
   import IconButton from "@smui/icon-button";
   import List, { Item, Text } from "@smui/list";
-  import { MediaType } from "../interfaces/media";
+  import { MediaType, MediaUpdateType } from "../interfaces/media";
+  import AppImgCarousel from "./AppImgCarousel.svelte";
 
   import {
     openInfo,
@@ -138,6 +139,21 @@
       <Text>Delete</Text>
     </Item>
   </List>
+  <div style="margin: 16px">
+    <p class="metaName">Artwork</p>
+    <AppImgCarousel
+      artList={$editMedia[0].artwork.map((a) => ({
+        fileName: a,
+        file: null,
+        fileData: "",
+        edit: MediaUpdateType.Unchanged,
+        notificationIdx: -1,
+      }))}
+    />
+
+    <p class="metaName">Description</p>
+    <p>{$editMedia[0].description}</p>
+  </div>
 {:else}
   <div style="display: flex;">
     <p>No media selected</p>

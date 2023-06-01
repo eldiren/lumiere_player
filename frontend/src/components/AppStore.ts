@@ -664,8 +664,6 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          console.log(res);
-
           if (res.error && mutationsColl)
             mutationsColl.insert({ query: deleteMediaMutation, vars });
         });
@@ -838,7 +836,6 @@ const createDatabase = () => {
             });
 
           if (res.error && mutationsColl) {
-            console.log({ query: addPlayMutation, vars });
             mutationsColl.insert({ query: addPlayMutation, vars });
           }
         });

@@ -22,7 +22,6 @@
   export let showSelect: boolean;
   export let selected: boolean;
   let mediaIcon: string;
-  let mediaImg: string;
 
   const client = getContextClient();
   const dispatch = createEventDispatcher();

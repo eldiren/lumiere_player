@@ -1,7 +1,6 @@
 <script lang="ts">
   import axios, { type AxiosProgressEvent } from "axios";
   import LinearProgress from "@smui/linear-progress";
-  import { Directory } from "@capacitor/filesystem";
   import { NavOperationType } from "../interfaces/navnotification";
   import IconButton from "@smui/icon-button";
   import List, { Item } from "@smui/list";
@@ -77,9 +76,7 @@
                   `cdvfile://localhost/persistent/${fileName}`,
                   true
                 )
-                .then((res) => {
-                  console.log(res);
-
+                .then(() => {
                   database.addStorageMedia(
                     newNotitifications[0].extraInfo.id,
                     fileName

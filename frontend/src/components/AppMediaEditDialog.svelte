@@ -9,9 +9,9 @@
   import Button from "@smui/button";
   import IconButton from "@smui/icon-button";
   import Tags from "svelte-tags-input";
-  import { currentUser, usersList } from "./AppStore";
-  import { onMount } from "svelte";
+  import { currentUser, usersList, navNotifications } from "./AppStore";
   import { Role } from "../interfaces/user";
+  import AppImgCarousel from "./AppImgCarousel.svelte";
 
   import {
     editMedia,
@@ -26,6 +26,7 @@
     MediaUpdateType,
     CollectionPositionType,
     MediaType,
+    type MediaArt,
   } from "../interfaces/media";
 
   const frozenMeta = [
@@ -38,6 +39,7 @@
   ];
   const client = getContextClient();
   let formValues: { [index: string]: MediaUpdateInput } = {};
+  let artList: MediaArt[] = [];
   let collectionSelect = "";
   let collectionPosition = 0;
   let newMetadataName = "";
@@ -45,39 +47,51 @@
   let recursive = false;
   let newPermissions: string[] = [];
 
-  $: if ($editMedia.length) {
-    if ($editMedia[0]._id === $currentMedia._id)
-      currentMedia.set($editMedia[0]);
+  const initValues = () => {
+    if ($editMedia.length) {
+      if ($editMedia[0]._id === $currentMedia._id)
+        currentMedia.set($editMedia[0]);
 
-    formValues = {};
+      artList = $editMedia[0].artwork.map((a) => ({
+        fileName: a,
+        file: null,
+        fileData: "",
+        edit: MediaUpdateType.Unchanged,
+        notificationIdx: -1,
+      }));
 
-    formValues["tags"] = {
-      name: "tags",
-      value: $editMedia[0].tags,
-      edit: MediaUpdateType.Unchanged,
-    };
+      formValues = {};
 
-    formValues["name"] = {
-      name: "name",
-      value: $editMedia[0].name,
-      edit: MediaUpdateType.Unchanged,
-    };
-
-    formValues["description"] = {
-      name: "description",
-      value: $editMedia[0].description,
-      edit: MediaUpdateType.Unchanged,
-    };
-
-    for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
-      const m = $editMedia[0].metadata[idx];
-      formValues[m.name] = {
-        name: m.name,
-        value: m.value,
+      formValues["tags"] = {
+        name: "tags",
+        value: $editMedia[0].tags,
         edit: MediaUpdateType.Unchanged,
       };
+
+      formValues["name"] = {
+        name: "name",
+        value: $editMedia[0].name,
+        edit: MediaUpdateType.Unchanged,
+      };
+
+      formValues["description"] = {
+        name: "description",
+        value: $editMedia[0].description,
+        edit: MediaUpdateType.Unchanged,
+      };
+
+      for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
+        const m = $editMedia[0].metadata[idx];
+        formValues[m.name] = {
+          name: m.name,
+          value: m.value,
+          edit: MediaUpdateType.Unchanged,
+        };
+      }
     }
-  }
+  };
+
+  $: $editMedia, initValues();
 
   $: if ($database.initialized) {
     database.getUsers(client);
@@ -155,16 +169,44 @@
   };
 
   const editSubmit = () => {
-    database.updateMedia(
-      client,
+    const updates = Object.entries(formValues)
+      .map((m) => m[1])
+      .filter((m) => m.edit !== MediaUpdateType.Unchanged);
 
-      {
-        mediaID: $editMedia.map((m) => m._id),
-        updates: Object.entries(formValues)
-          .map((m) => m[1])
-          .filter((m) => m.edit !== MediaUpdateType.Unchanged),
-      }
-    );
+    if (
+      artList.find(
+        (a) =>
+          a.edit === MediaUpdateType.Add &&
+          a.notificationIdx > -1 &&
+          $navNotifications[a.notificationIdx].completed
+      ) ||
+      artList.length !== $editMedia[0].artwork.length
+    ) {
+      updates.push({
+        name: "artwork",
+        edit: MediaUpdateType.Edit,
+        value: artList.reduce((acc, cval) => {
+          if (cval.edit === MediaUpdateType.Unchanged) {
+            let fName = cval.fileName.split("/artwork/").slice(-1)[0];
+            console.log(`/artwork/${fName}`);
+            acc.push(`/artwork/${fName}`);
+          } else if (
+            cval.edit === MediaUpdateType.Add &&
+            cval.notificationIdx > -1 &&
+            $navNotifications[cval.notificationIdx].completed
+          ) {
+            acc.push(`/artwork/queue/${cval.fileName}`);
+          }
+
+          return acc;
+        }, [] as string[]),
+      });
+    }
+
+    database.updateMedia(client, {
+      mediaID: $editMedia.map((m) => m._id),
+      updates,
+    });
   };
 
   $: if (!$openInfo) formValues = {};
@@ -284,6 +326,10 @@
           </div>
         </div>
       {/if}
+      <div class="flexRowContainer" style="margin: 8px;">
+        <p class="metaName">Artwork</p>
+        <AppImgCarousel bind:artList id={$editMedia[0]._id} edit />
+      </div>
       <Separator />
       <div
         style="

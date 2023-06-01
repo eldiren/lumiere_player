@@ -24,6 +24,14 @@ export enum MediaAddType {
   Sync,
 }
 
+export interface MediaArt {
+  fileName: string;
+  file: File | null;
+  fileData: string;
+  edit: MediaUpdateType;
+  notificationIdx: number;
+}
+
 export interface Playlist {
   id: string;
   name: string;
@@ -146,6 +154,14 @@ export interface CreateMediaUrlsMutationData {
 }
 
 export interface CreateMediaUrlsMutationVars {
+  fileNames: string[];
+}
+
+export interface CreateArtUrlsMutationData {
+  createArtUrls: string[];
+}
+
+export interface CreateArtUrlsMutationVars {
   fileNames: string[];
 }
 

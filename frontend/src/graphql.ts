@@ -177,6 +177,12 @@ export const createMediaUrlsMutation = gql`
   }
 `;
 
+export const createArtUrlsMutation = gql`
+  mutation createArtUrls($fileNames: [String]!) {
+    createArtUrls(fileNames: $fileNames)
+  }
+`;
+
 export const reorderPlaylistMutation = gql`
   mutation reorderPlaylist(
     $playlist: PlaylistInput!

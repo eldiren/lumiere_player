@@ -279,6 +279,42 @@ export class MediaResolvers {
   }
 
   @Authorized()
+  @Mutation(() => [String])
+  async createArtUrls(
+    @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
+  ) {
+    let pUrls: string[] = [];
+    const s3bucket = new AWS.S3({
+      endpoint: process.env.S3_ENDPOINT!,
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
+      },
+      s3ForcePathStyle: true,
+      signatureVersion: "v4",
+      params: {
+        Bucket: "media",
+        ACL: "public-read",
+      },
+    });
+
+    for (const f of fileNames) {
+      const ext = f.split(".").slice(-1);
+
+      pUrls.push(
+        s3bucket.getSignedUrl("putObject", {
+          Bucket: "media",
+          Key: "artwork/queue/" + f,
+          ContentType: `image/${ext}`,
+          Expires: 180,
+        })
+      );
+    }
+
+    return pUrls;
+  }
+
+  @Authorized()
   @Mutation(() => Media)
   async addPlay(@Arg("mediaID", () => ID) mediaID: string) {
     let media = await MediaModel.findOneAndUpdate(
