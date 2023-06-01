@@ -30,10 +30,8 @@
 
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
-  let mediaFolderAddMenu: Menu;
   let playlistType = 2;
   let playlistName = "";
-  let folderLocation = "";
   let searchInput = "";
   let searchQuery = "";
   let searchOffset = 0;

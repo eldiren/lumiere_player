@@ -117,6 +117,8 @@ export const addAlbum = async (media: Media[]) => {
           parents: [],
           bookmarks: [],
           acl: [],
+          artwork: [],
+          description: "",
         });
 
         const nAlbum = await MediaModel.findById(nAlbumID.insertedId);

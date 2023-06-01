@@ -8,7 +8,7 @@ import unhandled from "electron-unhandled";
 import fs from "fs";
 import path from "path";
 import Store from "electron-store";
-import { MediaAddType, MediaInput, MediaType } from "./interfaces/media";
+import { Media, MediaAddType, MediaInput, MediaType } from "./interfaces/media";
 import axios from "axios";
 import ytdl from "@distube/ytdl-core";
 import sanitize from "sanitize-filename";
@@ -149,7 +149,7 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
                     return "";
                   })(),
                 });
-                const media = {
+                const media: Media = {
                   _id: randomUUID(),
                   dateModified: new Date(),
                   dateAdded: new Date(),
@@ -162,6 +162,8 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
                   tags: [],
                   parents: [],
                   bookmarks: [],
+                  artwork: [],
+                  description: "",
                 };
 
                 focusedWindow.webContents.send("onOpenFile", media);

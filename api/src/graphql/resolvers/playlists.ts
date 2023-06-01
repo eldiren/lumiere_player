@@ -454,6 +454,8 @@ export class PlaylistsResolvers {
       parents: [],
       bookmarks: [],
       acl: [],
+      artwork: [],
+      description: "",
     });
 
     const nMedia = await MediaModel.findById(insertRes.insertedId);
