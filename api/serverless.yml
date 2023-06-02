@@ -8,7 +8,7 @@ provider:
   region: us-east-1
 functions:
   graphql:
-    timeout: 120
+    timeout: 30
     handler: src/index.graphqlHandler
     environment:
       MONGODB: ${env:MONGODB}

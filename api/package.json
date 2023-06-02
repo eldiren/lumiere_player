@@ -1,6 +1,6 @@
 {
   "name": "lumiereplayerapi",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "scripts": {
     "backend": "env-cmd -e dev ts-node-dev --respawn src/index.ts",
     "backend:sls": "env-cmd -e dev-sls sls offline start --httpPort 3001 --stage dev",
