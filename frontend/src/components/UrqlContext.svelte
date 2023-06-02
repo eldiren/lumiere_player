@@ -6,7 +6,6 @@
 
   import {
     createClient,
-    dedupExchange,
     mapExchange,
     fetchExchange,
   } from "@urql/core";
@@ -14,7 +13,6 @@
   const client = createClient({
     url: import.meta.env.VITE_APP_API_URL,
     exchanges: [
-      dedupExchange,
       cacheExchange({
         keys: {
           Metadata: () => null,
