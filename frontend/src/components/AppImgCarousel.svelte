@@ -144,7 +144,6 @@
       <div class="carousel">
         {#if artList[currentIdx]}
           <img
-            style="grid-row: 1; grid-column: 1;"
             src={artList[currentIdx].file
               ? artList[currentIdx].fileData
               : artList[currentIdx].fileName}
@@ -220,8 +219,10 @@
   }
 
   .carousel-image {
-    max-width: 100%;
-    max-height: 100%;
+    grid-row: 1; grid-column: 1;
+    width: 10vw;
+    height: 10vw;
+    object-fit: contain;
   }
 
   input[type="file"] {
