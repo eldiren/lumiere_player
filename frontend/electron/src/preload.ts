@@ -27,7 +27,7 @@ export const API = {
     ipcRenderer.on("onYoutubeEntry", (_event, args) => {
       callback(args);
     }),
-  invokeLocalMediaPick: () => ipcRenderer.invoke("sendLocalMediaPick"),
+  invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
   invokeAddMedia: (data: {
     processPath: string;
     addType: MediaAddType;
