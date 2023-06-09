@@ -225,6 +225,7 @@ export class PlaylistsResolvers {
         ],
         acl: await authCheck(userID),
       })
+        .sort({name: 1})
         .limit(limit)
         .skip(offset);
 
