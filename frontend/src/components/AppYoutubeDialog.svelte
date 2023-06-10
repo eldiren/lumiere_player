@@ -18,12 +18,18 @@
     Meta,
   } from "@smui/list";
 
+  interface YtMediaProcess {
+    id: string;
+    item: MediaInput;
+    progress: number;
+  }
+
   let processPath = "";
   let yID = "";
   const client = getContextClient();
   let processingFetch = false;
   let isPlaylist = false;
-  let nMedia: { id: string; item: MediaInput; progress: number }[] = [];
+  let nMedia: YtMediaProcess[] = [];
 
   const handleYoutubeFetch = async () => {
     if (typeof window.api !== "undefined") {
@@ -45,14 +51,14 @@
 
   const handleProcess = async () => {
     if (typeof window.api !== "undefined") {
-      await window.api.invokeYoutubeFetch({
+      const media: MediaInput[] = await window.api.invokeYoutubeFetch({
         processPath,
         yID,
         isPlaylist,
         downloadMedia: nMedia.map((m) => m.item),
       });
 
-      database.addMedia(client, { media: nMedia.map((m) => m.item) });
+      database.addMedia(client, { media });
       yID = "";
     }
   };

@@ -7,6 +7,7 @@ import { Context } from "../../interfaces/context";
 import { authCheck } from "../../util/check-auth";
 import axios from "axios";
 import mongoose from "mongoose";
+import ytdl from "@distube/ytdl-core";
 
 import {
   Resolver,
@@ -341,7 +342,10 @@ export class MediaResolvers {
       },
       { "metadata.$.value": new Date() },
       { new: true }
-    );
+    ).populate({
+      path: "parents.parent",
+      model: "Media",
+    });
 
     if (!media) {
       media = await MediaModel.findByIdAndUpdate(
@@ -352,7 +356,10 @@ export class MediaResolvers {
           },
         },
         { new: true }
-      );
+      ).populate({
+        path: "parents.parent",
+        model: "Media",
+      });
     }
 
     if (media) return addLocation([media])[0];
@@ -369,9 +376,15 @@ export class MediaResolvers {
       mediaID,
       { $set: { rating } },
       { new: true }
-    );
+    ).populate({
+      path: "parents.parent",
+      model: "Media",
+    });
 
-    if (nMedia) return nMedia;
+    if (nMedia) {
+      await addAlbum([nMedia]);
+      return addLocation([nMedia])[0];
+    }
 
     throw new Error("Media doesn't exist.");
   }
@@ -386,26 +399,25 @@ export class MediaResolvers {
   ) {
     let nMedia: Media | null = null;
     if (ytID) {
-      const ytChapters = await axios.get(
-        `https://yt.lemnoslife.com/videos?part=chapters&id=${ytID}`
-      );
+      try {
+        const ytInfo = await ytdl.getInfo(
+          `http://www.youtube.com/watch?v=${ytID}`
+        );
 
-      if (ytChapters && ytChapters.data) {
-        console.log(ytChapters.data);
         nMedia = await MediaModel.findByIdAndUpdate(
           mediaID,
           {
             $push: {
-              bookmarks: ytChapters.data.items[0].chapters.chapters.map(
-                (c: { title: string; time: number }) => ({
-                  note: c.title,
-                  time: c.time,
-                })
-              ),
+              bookmarks: ytInfo.videoDetails.chapters.map((c) => ({
+                note: c.title,
+                time: c.start_time,
+              })),
             },
           },
           { new: true }
         );
+      } catch (err) {
+        throw new Error(err);
       }
     } else
       nMedia = await MediaModel.findByIdAndUpdate(
@@ -509,7 +521,7 @@ export class MediaResolvers {
     }
 
     if (nMedia) {
-      addAlbum(nMedia);
+      await addAlbum(nMedia);
 
       return addLocation(nMedia);
     }
@@ -577,7 +589,7 @@ export class MediaResolvers {
       model: "Media",
     });
 
-    if (nMedia) addAlbum(nMedia);
+    if (nMedia) await addAlbum(nMedia);
 
     return addLocation(nMedia);
   }

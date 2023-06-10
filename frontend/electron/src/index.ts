@@ -11,6 +11,7 @@ import Store from "electron-store";
 import { Media, MediaAddType, MediaInput, MediaType } from "./interfaces/media";
 import axios from "axios";
 import ytdl from "@distube/ytdl-core";
+import ytpl from "ytpl";
 import sanitize from "sanitize-filename";
 import { autoUpdater } from "electron-updater";
 import { app, BrowserWindow, MenuItem, dialog, protocol } from "electron";
@@ -604,7 +605,6 @@ ipcMain.handle(
   ) => {
     const { yID, isPlaylist, processPath, downloadMedia } = data;
 
-    let vIDs: string[] = [];
     let ytMedia: MediaInput[] = [];
     const localRoot = getLocalRoot();
 
@@ -614,12 +614,46 @@ ipcMain.handle(
           (m) => m.name === "youtubeID"
         )?.value;
 
-        const location = downloadMedia[idx].metadata.find(
-          (m) => m.name === "location"
-        )?.value;
-
-        if (youtubeID && location) {
+        if (youtubeID) {
           try {
+            const ytInfo = await ytdl.getInfo(
+              `http://www.youtube.com/watch?v=${youtubeID}`
+            );
+
+            const location = `${processPath.split(localRoot)[1]}/${sanitize(
+              ytInfo.videoDetails.title
+            )}.mp4`;
+
+            ytMedia.push({
+              name: ytInfo.videoDetails.title,
+              artwork: [],
+              description: ytInfo.videoDetails.description,
+              dateAdded: new Date(ytInfo.videoDetails.publishDate),
+              bookmarks: ytInfo.videoDetails.chapters.map((c) => ({
+                note: c.title,
+                time: c.start_time,
+              })),
+              mediaType: MediaType.VideoTrack,
+              metadata: [
+                ...downloadMedia[idx].metadata,
+                {
+                  name: "location",
+                  value: location,
+                },
+                {
+                  name: "year",
+                  value: new Date(
+                    ytInfo.videoDetails.publishDate
+                  ).getFullYear(),
+                },
+              ],
+              dateModified: new Date(),
+              rating: 0,
+              tags: ytInfo.videoDetails.keywords
+                ? ytInfo.videoDetails.keywords
+                : [],
+            });
+
             const ytStream = ytdl(
               `http://www.youtube.com/watch?v=${youtubeID}`,
               { filter: "audioandvideo", quality: "highestvideo" }
@@ -656,72 +690,74 @@ ipcMain.handle(
         }
       }
 
-      return downloadMedia;
+      return ytMedia;
     }
 
     if (isPlaylist) {
-      const ytPlaylist = await axios.get(
-        `https://yt.lemnoslife.com/playlistItems?part=snippet&playlistId=${yID}`
-      );
+      try {
+        const ytPlaylist = await ytpl(yID);
 
-      if (ytPlaylist.data)
-        vIDs = ytPlaylist.data.items.map(
-          (itm) => itm.snippet.resourceId.videoId
+        ytMedia = ytPlaylist.items.map((itm, idx) => ({
+          rating: 0,
+          name: itm.title,
+          bookmarks: [],
+          mediaType: MediaType.VideoTrack,
+          description: "",
+          artwork: [],
+          metadata: [
+            {
+              name: "artist",
+              value: itm.author.name,
+            },
+            {
+              name: "youtubeID",
+              value: itm.id,
+            },
+            { name: "album", value: ytPlaylist.title },
+            { name: "mediaNumber", value: idx + 1 },
+            { name: "mediaCount", value: ytPlaylist.items.length },
+          ],
+          dateAdded: new Date(),
+          tags: [],
+          dateModified: new Date(),
+        }));
+      } catch (err) {
+        console.log(err);
+      }
+    } else {
+      try {
+        const res = await ytdl.getInfo(
+          `https://www.youtube.com/watch?v=${yID}`
         );
-    } else vIDs.push(yID);
 
-    if (vIDs.length) {
-      const ytVidList = await axios.get(
-        `https://yt.lemnoslife.com/noKey/videos?part=snippet&id=${vIDs}`
-      );
-      const ytChapters = await axios.get(
-        `https://yt.lemnoslife.com/videos?part=chapters&id=${vIDs}`
-      );
-
-      if (ytChapters && ytVidList && ytChapters.data && ytVidList.data) {
-        for (let idx = 0; idx < ytVidList.data.items.length; idx++) {
-          ytMedia.push({
-            rating: 0,
-            name: ytVidList.data.items[idx].snippet.title,
-            bookmarks: ytChapters.data.items[idx].chapters.chapters.map(
-              (c: { title: string; time: number }) => ({
-                note: c.title,
-                time: c.time,
-              })
-            ),
-            mediaType: MediaType.VideoTrack,
-            description: ytVidList.data.items[idx].snippet.description,
+        ytMedia = [
+          {
+            name: res.videoDetails.title,
             artwork: [],
+            description: res.videoDetails.description,
+            dateAdded: new Date(res.videoDetails.publishDate),
+            bookmarks: res.videoDetails.chapters.map((c) => ({
+              note: c.title,
+              time: c.start_time,
+            })),
+            mediaType: MediaType.VideoTrack,
             metadata: [
               {
                 name: "artist",
-                value: ytVidList.data.items[idx].snippet.channelTitle,
-              },
-
-              {
-                name: "year",
-                value: new Date(
-                  ytVidList.data.items[idx].snippet.publishedAt
-                ).getFullYear(),
+                value: res.videoDetails.author.name,
               },
               {
                 name: "youtubeID",
-                value: ytVidList.data.items[idx].id,
-              },
-              {
-                name: "location",
-                value: `${processPath.split(localRoot)[1]}/${sanitize(
-                  ytVidList.data.items[idx].snippet.title
-                )}.mp4`,
+                value: res.videoDetails.videoId,
               },
             ],
-            dateAdded: new Date(ytVidList.data.items[idx].snippet.publishedAt),
-            tags: ytVidList.data.items[idx].snippet.tags
-              ? ytVidList.data.items[idx].snippet.tags
-              : [],
             dateModified: new Date(),
-          });
-        }
+            rating: 0,
+            tags: res.videoDetails.keywords ? res.videoDetails.keywords : [],
+          },
+        ];
+      } catch (err) {
+        console.log(err);
       }
     }
 

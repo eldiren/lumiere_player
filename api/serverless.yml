@@ -2,7 +2,7 @@ service: lumiere-player-api
 useDotenv: true
 provider:
   name: aws
-  runtime: nodejs14.x
+  runtime: nodejs16.x
   versionFunctions: false
   stage: ${opt:stage, self:provider.stage}
   region: us-east-1

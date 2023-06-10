@@ -163,6 +163,14 @@ export const addPlayMutation = gql`
   mutation addPlay($mediaID: ID!) {
     addPlay(mediaID: $mediaID) {
       _id
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        order
+      }
       metadata {
         name
         value
@@ -213,6 +221,14 @@ export const changeRatingMutation = gql`
   mutation changeRating($mediaID: ID!, $rating: Int!) {
     changeRating(mediaID: $mediaID, rating: $rating) {
       _id
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        order
+      }
       rating
     }
   }
