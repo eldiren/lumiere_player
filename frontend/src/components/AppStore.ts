@@ -104,6 +104,7 @@ export const appDrawerOpen = writable(false);
 export const notificationDrawerOpen = writable(false);
 export const isPlaylistEnd = writable(false);
 export const playbackSpeed = writable(1);
+export const apiUrl = writable("");
 
 export const playlists = writable<{ data: Media[]; fetching: boolean }>({
   data: [],

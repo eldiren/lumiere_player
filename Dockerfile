@@ -1,14 +1,13 @@
-FROM ubuntu:bionic
+FROM ubuntu:bionic as dev
 
 RUN mkdir /mnt/dev
 
 RUN apt update &&\
 apt install -y curl &&\
-curl -sL https://deb.nodesource.com/setup_12.x | bash - &&\
-apt install -y nodejs git 
+curl -sL https://deb.nodesource.com/setup_16.x | bash - &&\
+apt install -y nodejs git
 
-RUN npm i -g @angular/cli &&\
-npm i electron --unsafe-perm=true --allow-root -g &&\
+RUN npm i electron --unsafe-perm=true --allow-root -g &&\
 npm i electron-packager -g &&\
 npm i electron-builder -g &&\
 npm i -g asar
@@ -25,3 +24,13 @@ libgtk2.0-0 libsm6 libgbm1
 WORKDIR /mnt/dev
 
 CMD tail -f /dev/null
+
+FROM node:16 as api
+
+WORKDIR /mnt/app
+
+COPY ./api /mnt/app
+
+RUN npm i
+
+CMD npx ts-node src/index.ts

@@ -6,6 +6,7 @@
     "backend:sls": "env-cmd -e dev-sls sls offline start --httpPort 3001 --stage dev",
     "backend:local": "env-cmd -e local ts-node-dev --respawn src/index.ts",
     "backend:sls:prod": "env-cmd -e prod sls offline start --httpPort 3001 --stage prod",
+    "build": "tsc",
     "deploy": "env-cmd -e prod sls deploy --stage prod"
   },
   "private": true,

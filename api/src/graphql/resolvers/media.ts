@@ -158,7 +158,7 @@ export class MediaResolvers {
     let ytMedia: Media[] = [];
     const userID = (context.req.session as any).userID;
 
-    const { body } = await client.search({
+    const searchRes = await client.search({
       index: "lumiereplayer",
       sort: "_id:asc",
       from: offset,
@@ -172,6 +172,8 @@ export class MediaResolvers {
         },
       },
     });
+
+    const body = (searchRes as any).body
 
     let res = body.hits.hits.map((hit) => {
       return hit._id;

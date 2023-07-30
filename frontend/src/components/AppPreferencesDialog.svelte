@@ -1,7 +1,7 @@
 <script lang="ts">
   import Dialog, { Title, Content } from "@smui/dialog";
   import TextField from "@smui/textfield";
-  import { openPreferences } from "./AppStore";
+  import { apiUrl, openPreferences } from "./AppStore";
   import IconButton from "@smui/icon-button";
 
   let localMediaDir = "";
@@ -11,11 +11,14 @@
       localMediaDir = await window.api.invokeLocalMediaPick();
     }
   };
+
   if (typeof window.api !== "undefined")
     window.api.onPreferences((data) => {
       openPreferences.set(true);
       localMediaDir = data;
     });
+
+  $: localStorage.setItem("apiUrl", $apiUrl);
 </script>
 
 <Dialog bind:open={$openPreferences}>
@@ -26,6 +29,7 @@
 
       <div style="display: flex;">
         <TextField label="Local Media Directory" bind:value={localMediaDir} />
+        <TextField label="API Url" bind:value={$apiUrl} />
         <IconButton class="material-icons" on:click={pickLocalMediaFolder}
           >folder</IconButton
         >

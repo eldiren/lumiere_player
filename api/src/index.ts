@@ -18,6 +18,7 @@ import {
 require("dotenv").config();
 
 const devEnv = ["local", "dev"].includes(process.env.NODE_ENV!);
+const localEnv = process.env.LAMBDA! === "false";
 
 export const graphqlHandler = async (event, context, callback) => {
   const schema = buildSchema({
@@ -73,10 +74,10 @@ export const graphqlHandler = async (event, context, callback) => {
 
   app.post("/upload", addMediaPost);
 
-  if (devEnv) {
+  if (localEnv) {
     const apolloServer = new ApolloServerExpress({
       schema: await schema,
-      plugins: [ApolloServerPluginLandingPageGraphQLPlayground()],
+      plugins: devEnv ? [ApolloServerPluginLandingPageGraphQLPlayground()] : [],
       context: ({ req, res }) => ({ req, res }),
     });
 
@@ -133,6 +134,6 @@ export const graphqlHandler = async (event, context, callback) => {
   }
 };
 
-if (devEnv) {
+if (localEnv) {
   graphqlHandler(null, null, null);
 }
