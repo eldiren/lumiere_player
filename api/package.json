@@ -11,7 +11,7 @@
   "private": true,
   "dependencies": {
     "@distube/ytdl-core": "^4.11.10",
-    "@elastic/elasticsearch": "^7.15.0",
+    "@elastic/elasticsearch": "^8.8.1",
     "@tokenizer/http": "^0.6.1",
     "@typegoose/typegoose": "^9.11.0",
     "@types/express-session": "^1.17.5",
