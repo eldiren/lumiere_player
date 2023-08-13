@@ -38,7 +38,7 @@
     "electron:make": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron && cd electron && npm run electron:make",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "prepare": "npm run smui-theme-light && npm run smui-theme-dark",
+    "prepcss": "npm run smui-theme-light && npm run smui-theme-dark",
     "smui-theme-light": "npx smui-theme compile assets/css/smui.css -i src/theme",
     "smui-theme-dark": "npx smui-theme compile assets/css/smui-dark.css -i src/theme/dark"
   },
