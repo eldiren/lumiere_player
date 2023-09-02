@@ -7,7 +7,7 @@
   import Button from "@smui/button";
   import List, { Subheader } from "@smui/list";
   import { flip } from "svelte/animate";
-  import { MediaType, type Media } from "../interfaces/media";
+  import { MediaType, type Media, IDQuickPlay } from "../interfaces/media";
 
   import {
     dndzone,
@@ -128,17 +128,24 @@
           (p) => p.parent._id === $playlist.id
         );
 
-        if (srcIdx > -1 && destIdx > -1 && pIdx > -1) {
-          database.reorderPlaylist(client, {
-            playlist: {
-              id: $playlist.id,
-              name: $playlist.name,
-              mediaType: $playlist.mediaType,
-            },
-            mediaID: evt.detail.info.id,
-            destinationOrder: media[destIdx].parents[pIdx].order,
-            after: srcIdx < destIdx,
-          });
+        if (srcIdx > -1 && destIdx > -1) {
+          if ($playlist.id === IDQuickPlay)
+            database.reorderQuickPlay({
+              mediaID: evt.detail.info.id,
+              destinationIdx: destIdx,
+              after: srcIdx < destIdx,
+            });
+          else if (pIdx > -1)
+            database.reorderPlaylist(client, {
+              playlist: {
+                id: $playlist.id,
+                name: $playlist.name,
+                mediaType: $playlist.mediaType,
+              },
+              mediaID: evt.detail.info.id,
+              destinationOrder: media[destIdx].parents[pIdx].order,
+              after: srcIdx < destIdx,
+            });
         }
       }
     }

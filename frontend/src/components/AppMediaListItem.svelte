@@ -1,12 +1,12 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import { type Media, MediaType } from "../interfaces/media";
-  import { playlist, database } from "./AppStore";
+  import { type Media, MediaType, IDQuickPlay } from "../interfaces/media";
+  import { playlist, database, editMedia, appDrawerOpen } from "./AppStore";
   import Checkbox from "@smui/checkbox";
   import { Icon } from "@smui/button";
   import { createEventDispatcher } from "svelte";
   import IconButton from "@smui/icon-button";
-  import { editMedia, appDrawerOpen } from "./AppStore";
+  import Tooltip, { Wrapper } from "@smui/tooltip";
 
   import {
     Item,
@@ -98,6 +98,37 @@
       <Icon class="material-icons"
         >{database.isLocal(media._id) ? "storage" : ""}</Icon
       >
+      {#if $playlist.id !== IDQuickPlay}
+        <Wrapper>
+          <IconButton
+            class="material-icons"
+            style="margin-left: auto;"
+            on:click={(e) => {
+              database.addQuickPlay({ mediaID: [media._id] });
+              e.stopPropagation();
+            }}
+          >
+            add_to_queue
+          </IconButton>
+          <Tooltip>Add to quick play</Tooltip>
+        </Wrapper>
+      {:else}
+        <Wrapper>
+          <IconButton
+            class="material-icons"
+            style="margin-left: auto;"
+            on:click={(e) => {
+              database.deleteCollection(client, {
+                mediaID: [media._id],
+                collectionID: IDQuickPlay,
+              });
+            }}
+          >
+            remove_from_queue
+          </IconButton>
+          <Tooltip>Remove from quick play</Tooltip>
+        </Wrapper>
+      {/if}
       <IconButton
         class="material-icons"
         on:click={(e) => {

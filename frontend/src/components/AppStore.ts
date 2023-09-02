@@ -74,9 +74,11 @@ import {
   type GetSearchResultsQueryVars,
   MediaUpdateType,
   IDAlbums,
-  IDVideos,
   IDLibrary,
   CollectionPositionType,
+  IDQuickPlay,
+  type QuickAddVars,
+  type ReorderQuickPlayVars,
 } from "../interfaces/media";
 
 export const signup = writable(false);
@@ -202,8 +204,8 @@ const createDatabase = () => {
             items: [],
           },
           {
-            _id: IDVideos,
-            name: "Videos",
+            _id: IDQuickPlay,
+            name: "Quick Play",
             items: [],
           },
         ]);
@@ -288,7 +290,7 @@ const createDatabase = () => {
             items: [],
           },
           {
-            _id: IDVideos,
+            _id: IDQuickPlay,
             name: "Videos",
             items: [],
           },
@@ -470,6 +472,15 @@ const createDatabase = () => {
           mediaList.set({ data: [], fetching: true });
         }
 
+        if ([IDQuickPlay].includes(vars.playlist.id)) {
+          mediaList.set({
+            data: resolveMedia(vars.playlist.id),
+            fetching: false,
+          });
+
+          return;
+        }
+
         client
           .query<GetPlaylistMediaData, GetPlaylistMediaVars>(
             getPlaylistMediaQuery,
@@ -499,7 +510,7 @@ const createDatabase = () => {
 
               mediaList.set({
                 data: resolveMedia(
-                  [IDAlbums, IDLibrary, IDVideos].includes(vars.playlist.id)
+                  [IDAlbums, IDLibrary].includes(vars.playlist.id)
                     ? vars.playlist.id
                     : mHead._id
                 ),
@@ -613,6 +624,33 @@ const createDatabase = () => {
           if (res.error && mutationsColl)
             mutationsColl.insert({ query: reorderPlaylistMutation, vars });
         });
+    },
+    reorderQuickPlay: (vars: ReorderQuickPlayVars) => {
+      const mediaColl = lokidb?.getCollection("media");
+      const mItem: Media = mediaColl.findOne({ _id: vars.mediaID });
+      const playlistsColl = lokidb?.getCollection("playlists");
+
+      let pList: LocalPlaylist | null = playlistsColl?.findOne({
+        _id: IDQuickPlay,
+      });
+
+      if (mItem && pList) {
+        const itmIdx = pList.items.findIndex((itm) => itm === vars.mediaID);
+
+        if (vars.destinationIdx > -1 && itmIdx > -1) {
+          pList.items.splice(
+            vars.destinationIdx,
+            0,
+            pList.items.splice(itmIdx, 1)[0]
+          );
+          playlistsColl.update(pList);
+
+          mediaList.set({
+            data: resolveMedia(IDQuickPlay),
+            fetching: false,
+          });
+        }
+      }
     },
     changeRating: (client: Client, vars: ChangeRatingMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
@@ -823,6 +861,8 @@ const createDatabase = () => {
         });
       }
 
+      if (vars.collectionID === IDQuickPlay) return;
+
       client
         .mutation<DeleteCollectionMutationData, DeleteCollectionMutationVars>(
           deleteCollectionMutation,
@@ -939,6 +979,41 @@ const createDatabase = () => {
             if (res.error && mutationsColl)
               mutationsColl.insert({ query: addPlayMutation, vars });
           });
+      }
+    },
+    addQuickPlay: (vars: QuickAddVars) => {
+      const mediaColl = lokidb?.getCollection("media");
+      const playlistsColl = lokidb?.getCollection("playlists");
+
+      let pList: LocalPlaylist | null = playlistsColl?.findOne({
+        _id: IDQuickPlay,
+      });
+
+      vars.mediaID.forEach((mID) => {
+        const mItem: Media = mediaColl.findOne({ _id: mID });
+
+        if (mItem) {
+          updateMedia(mItem, {
+            ...mItem,
+            parents: mItem.parents.filter((p) => p.parent._id !== mID),
+          });
+        }
+      });
+
+      if (pList) {
+        pList.items.unshift(...vars.mediaID);
+
+        playlistsColl.update(pList);
+        lokidb.saveDatabase((err) => {
+          if (!err) {
+            if (get(playlist).id === IDQuickPlay) {
+              mediaList.update((list) => ({
+                ...list,
+                data: resolveMedia(IDQuickPlay),
+              }));
+            }
+          }
+        });
       }
     },
     addPlay: (client: Client, vars: AddPlayMutationVars) => {

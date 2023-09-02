@@ -64,6 +64,11 @@
       on:change={handleRatingChange}
     />
     <Item
+      on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
+    >
+      <Text>Add To Quick Play</Text>
+    </Item>
+    <Item
       on:click={() => {
         openInfo.set(true);
         appDrawerOpen.set(false);

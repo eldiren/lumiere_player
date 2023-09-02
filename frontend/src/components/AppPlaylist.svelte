@@ -13,8 +13,8 @@
     type CreateMediaUrlsMutationVars,
     MediaType,
     IDAlbums,
-    IDVideos,
     IDLibrary,
+    IDQuickPlay,
   } from "../interfaces/media";
 
   import {
@@ -112,13 +112,13 @@
       <Item
         on:click={() =>
           playlist.set({
-            id: IDVideos,
-            name: "videos",
+            id: IDQuickPlay,
+            name: "Quick Play",
             mediaType: MediaType.Playlist,
             offsetID: "",
           })}
       >
-        Videos
+        Quick Play
       </Item>
     </Dropzone>
     <div style="display: flex; align-items: center; flex-direction: row">

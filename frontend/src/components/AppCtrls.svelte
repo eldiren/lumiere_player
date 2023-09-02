@@ -1,12 +1,12 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
+  import { Capacitor } from "@capacitor/core";
+  import AppSlider from "./AppSlider.svelte";
   import IconButton from "@smui/icon-button";
   import Button from "@smui/button";
   import TextField from "@smui/textfield";
   import Menu from "@smui/menu";
-  import { Capacitor } from "@capacitor/core";
   import { Anchor } from "@smui/menu-surface";
-  import AppSlider from "./AppSlider.svelte";
 
   import {
     currentMedia,
@@ -330,11 +330,11 @@
   }
 
   @media only screen and (max-width: 600px) {
-    .mainContainer{
+    .mainContainer {
       width: 100vw;
     }
     .playerCtrlContainer {
-      grid-template-rows: 24px 1fr 32px  32px 1fr;
+      grid-template-rows: 24px 1fr 32px 32px 1fr;
       grid-template-columns: 3fr 1fr;
       grid-template-areas:
         "timeslider time"

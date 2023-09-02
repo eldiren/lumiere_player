@@ -240,6 +240,12 @@ export interface ReorderPlaylistMutationVars {
   after: boolean;
 }
 
+export interface ReorderQuickPlayVars {
+  mediaID: string;
+  destinationIdx: number;
+  after: boolean;
+}
+
 export interface ChangeRatingMutationData {
   changeRating: Media;
 }
@@ -254,6 +260,10 @@ export interface DeleteMediaMutationData {
 }
 
 export interface DeleteMediaMutationVars {
+  mediaID: string[];
+}
+
+export interface QuickAddVars {
   mediaID: string[];
 }
 
@@ -289,4 +299,4 @@ export const emptyMedia: Media = {
 export const IDUnknown = "000000000000000000000000";
 export const IDLibrary = "000000000000000000000001";
 export const IDAlbums = "000000000000000000000002";
-export const IDVideos = "000000000000000000000003";
+export const IDQuickPlay = "000000000000000000000003";
