@@ -70,9 +70,17 @@
                 });
               });
 
+              let downloadUrl = newNotitifications[0].url.replace(
+                import.meta.env.VITE_APP_MEDIA_URL,
+                ""
+              );
+
+              if (downloadUrl === decodeURI(downloadUrl))
+                downloadUrl = encodeURI(downloadUrl);
+
               fileTransferObject
                 .download(
-                  newNotitifications[0].url,
+                  `${import.meta.env.VITE_APP_MEDIA_URL}${downloadUrl}`,
                   `cdvfile://localhost/persistent/${fileName}`,
                   true
                 )
