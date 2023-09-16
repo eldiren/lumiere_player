@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import Dialog, { Title, Content } from "@smui/dialog";
+  import Dialog, { Title, Content, Actions } from "@smui/dialog";
   import TextField from "@smui/textfield";
   import Checkbox from "@smui/checkbox";
   import FormField from "@smui/form-field";
@@ -168,7 +168,8 @@
     });
   };
 
-  const editSubmit = () => {
+  const editSubmit = (e) => {
+    e.stopPropagation();
     const updates = Object.entries(formValues)
       .map((m) => m[1])
       .filter((m) => m.edit !== MediaUpdateType.Unchanged);
@@ -403,10 +404,12 @@
           </div>
         {/each}
       </div>
+    </Content>
+    <Actions>
       <Button variant="raised" color="primary" on:click={editSubmit}>
         Update
       </Button>
-    </Content>
+    </Actions>
   {:else}
     <Content>No media selected</Content>
   {/if}
