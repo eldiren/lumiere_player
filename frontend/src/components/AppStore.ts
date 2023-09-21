@@ -5,6 +5,7 @@ import type { Client } from "urql";
 import type { NavNotification } from "../interfaces/navnotification";
 import moment from "moment";
 import { Directory, Filesystem } from "@capacitor/filesystem";
+import { nanoid } from "nanoid";
 
 import type {
   GetUsersData,
@@ -79,6 +80,7 @@ import {
   IDQuickPlay,
   type QuickAddVars,
   type ReorderQuickPlayVars,
+  type MediaMutationItem,
 } from "../interfaces/media";
 
 export const signup = writable(false);
@@ -622,7 +624,12 @@ const createDatabase = () => {
           if (res.data) updateMedia(mItem, res.data.reorderPlaylist);
 
           if (res.error && mutationsColl)
-            mutationsColl.insert({ query: reorderPlaylistMutation, vars });
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: reorderPlaylistMutation,
+              vars,
+            });
+          lokidb.saveDatabase();
         });
     },
     reorderQuickPlay: (vars: ReorderQuickPlayVars) => {
@@ -666,10 +673,16 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          updateMedia(mItem, res.data.changeRating);
+          if (res.data) updateMedia(mItem, res.data.changeRating);
 
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: changeRatingMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: changeRatingMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     deleteMedia: (client: Client, vars: DeleteMediaMutationVars) => {
@@ -703,8 +716,14 @@ const createDatabase = () => {
         )
         .toPromise()
         .then((res) => {
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: deleteMediaMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: deleteMediaMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     addBookmark: (client: Client, vars: AddBookmarkMutationVars) => {
@@ -727,8 +746,14 @@ const createDatabase = () => {
         .toPromise()
         .then((res) => {
           if (res.data) updateMedia(mItem, res.data.addBookmark);
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: addBookmarkMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: addBookmarkMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     removeBookmark: (client: Client, vars: RemoveBookmarkMutationVars) => {
@@ -751,8 +776,14 @@ const createDatabase = () => {
         .then((res) => {
           if (res.data) updateMedia(mItem, res.data.removeBookmark);
 
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: removeBookmarkMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: removeBookmarkMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     getUsers: (client: Client) => {
@@ -832,8 +863,14 @@ const createDatabase = () => {
             });
           }
 
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: addToCollectionMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: addToCollectionMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     deleteCollection: (client: Client, vars: DeleteCollectionMutationVars) => {
@@ -877,7 +914,12 @@ const createDatabase = () => {
             });
 
           if (res.error && mutationsColl) {
-            mutationsColl.insert({ query: addPlayMutation, vars });
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: deleteCollectionMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
           }
         });
     },
@@ -976,8 +1018,14 @@ const createDatabase = () => {
                 updateMedia(mItem, m);
               });
 
-            if (res.error && mutationsColl)
-              mutationsColl.insert({ query: addPlayMutation, vars });
+            if (res.error && mutationsColl) {
+              mutationsColl.insert({
+                _id: nanoid(10),
+                query: updateMediaMutation,
+                vars,
+              });
+              lokidb.saveDatabase();
+            }
           });
       }
     },
@@ -1052,8 +1100,15 @@ const createDatabase = () => {
         .toPromise()
         .then((res) => {
           if (res.data) updateMedia(mItem, res.data.addPlay);
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: addPlayMutation, vars });
+          if (res.error && mutationsColl) {
+            console.log("got error");
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: addPlayMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     setPermissions: (client: Client, vars: SetPermissionsMutationVars) => {
@@ -1074,8 +1129,14 @@ const createDatabase = () => {
             });
           }
 
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: setPermissionsMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: setPermissionsMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     addPlaylist: (client: Client, vars: AddPlaylistMutationVars) => {
@@ -1090,8 +1151,14 @@ const createDatabase = () => {
         .then((res) => {
           if (res.data) database.getCollections(client);
 
-          if (res.error && mutationsColl)
-            mutationsColl.insert({ query: addPlaylistMutation, vars });
+          if (res.error && mutationsColl) {
+            mutationsColl.insert({
+              _id: nanoid(10),
+              query: addPlaylistMutation,
+              vars,
+            });
+            lokidb.saveDatabase();
+          }
         });
     },
     addMedia: (client: Client, vars: AddMediaMutationVars) => {
@@ -1168,6 +1235,29 @@ const createDatabase = () => {
           lokidb.saveDatabase();
         }
       }
+    },
+    sendOfflineMutations: (client: Client) => {
+      if (!navigator.onLine) return;
+
+      const mutationsColl = lokidb?.getCollection("mutations");
+      let mutations: MediaMutationItem[] = mutationsColl.find({});
+
+      const processMutations = async () => {
+        for (const mutation of mutations) {
+          const res = await client
+            .mutation(mutation.query, mutation.vars)
+            .toPromise();
+
+          if (res.data) {
+            mutationsColl.remove(mutation);
+            lokidb.saveDatabase();
+          }
+
+          if (res.error) return;
+        }
+      };
+
+      processMutations();
     },
     isLocal: (mid: string) => {
       const mediaColl = lokidb?.getCollection("media");

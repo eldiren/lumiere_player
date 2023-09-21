@@ -1,7 +1,6 @@
 <script lang="ts">
   import { createMediaUrlsMutation } from "../graphql";
   import { NavOperationType } from "../interfaces/navnotification";
-  import { playlist, playlists, navNotifications, database } from "./AppStore";
   import List, { Item, Text } from "@smui/list";
   import Dropzone from "svelte-file-dropzone";
   import IconButton from "@smui/icon-button";
@@ -17,6 +16,8 @@
     IDQuickPlay,
   } from "../interfaces/media";
 
+  import { playlist, playlists, navNotifications, database } from "./AppStore";
+
   import {
     mutationStore,
     getContextClient,
@@ -28,7 +29,10 @@
   let isDragActive: boolean = false;
   let filteredUploadFiles: File[] = [];
 
-  $: if ($database.initialized) database.getPlaylists(client);
+  $: if ($database.initialized) {
+    database.getPlaylists(client);
+    if (navigator.onLine) database.sendOfflineMutations(client);
+  }
 
   const handleDrop = (e) => {
     const { acceptedFiles } = e.detail;
@@ -69,6 +73,13 @@
     }
   }
 </script>
+
+<svelte:window
+  on:online={() => {
+    if ($database.initialized && navigator.onLine)
+      database.sendOfflineMutations(client);
+  }}
+/>
 
 <div class="display:flex; flex-direction: column">
   <List>

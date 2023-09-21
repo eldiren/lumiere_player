@@ -1,3 +1,5 @@
+import type { TypedDocumentNode } from "urql";
+
 export enum MediaType {
   AudioTrack = 0,
   VideoTrack,
@@ -275,7 +277,7 @@ export interface LocalPlaylist {
 
 export interface MediaMutationItem {
   _id: string;
-  query: string;
+  query: TypedDocumentNode;
   vars: any;
 }
 
