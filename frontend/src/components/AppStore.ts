@@ -99,6 +99,7 @@ export const mediaListHead = writable<Media>(emptyMedia);
 
 export const playing = writable(false);
 export const vol = writable(0.3);
+export const muted = writable(false);
 export const currentTime = writable(0);
 export const toggleFullscreen = writable(false);
 export const togglePip = writable(false);

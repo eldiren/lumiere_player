@@ -23,6 +23,7 @@
     appDrawerOpen,
     database,
     playbackSpeed,
+    muted,
   } from "./AppStore";
 
   import List, {
@@ -72,7 +73,13 @@
     <div class="timeslider">
       {#if !["ios", "android"].includes(Capacitor.getPlatform())}
         <div class="vol">
-          <div class="material-icons">volume_up</div>
+          <div
+            class="material-icons"
+            on:click={() => muted.set(!$muted)}
+            on:keypress={() => muted.set(!$muted)}
+          >
+            {$muted ? "volume_mute" : "volume_up"}
+          </div>
           <div class="volSlider" id="volSlider">
             <AppSlider min={0} max={1} step={0.01} bind:value={$vol} />
           </div>

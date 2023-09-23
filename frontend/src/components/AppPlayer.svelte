@@ -18,6 +18,7 @@
     duration,
     database,
     playbackSpeed,
+    muted,
   } from "./AppStore";
 
   export let style = "";
@@ -196,6 +197,8 @@
 
     togglePip.set(false);
   }
+
+  $: if (videoPlayer) videoPlayer.muted = $muted;
 </script>
 
 <svelte:window
