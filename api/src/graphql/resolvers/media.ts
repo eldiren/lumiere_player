@@ -1,6 +1,6 @@
 import { Media, MediaModel } from "../../models/Media";
 import AWS from "aws-sdk";
-import { Client } from "@elastic/elasticsearch";
+import { MeiliSearch } from "meilisearch";
 import moment from "moment";
 import Anything from "../anytype";
 import { Context } from "../../interfaces/context";
@@ -31,14 +31,6 @@ import {
 } from "../../util/media";
 
 require("dotenv").config();
-
-const client = new Client({
-  node: process.env.ELASTIC_URL!,
-  auth: {
-    username: "elastic",
-    password: process.env.ELASTIC_PASSWORD!,
-  },
-});
 
 const parseVal = (val: any) => {
   var dateFormats = [
@@ -158,26 +150,24 @@ export class MediaResolvers {
     let ytMedia: Media[] = [];
     const userID = (context.req.session as any).userID;
 
-    const searchRes = await client.search({
-      index: "lumiereplayer",
-      sort: "_id:asc",
-      from: offset,
-      size: offset + limit,
-      body: {
-        query: {
-          simple_query_string: {
-            query: `"${query}"`,
-            fields: [],
-          },
-        },
-      },
+    const meiliSearch = new MeiliSearch({
+      host: process.env.MEILISEARCH_HOST!,
+      apiKey: process.env.MEILISEARCH_API_KEY!,
     });
 
-    const body = (searchRes as any).body
+    const searchRes = await meiliSearch
+      .index(process.env.MEILISEARCH_INDEX!)
+      .search(query, {
+        offset,
+        limit,
+        attributesToRetrieve: ["_id"],
+      });
 
-    let res = body.hits.hits.map((hit) => {
+    let res = searchRes.hits.map((hit) => {
       return hit._id;
     });
+
+    console.log(res);
 
     const media = await MediaModel.find({
       _id: { $in: res },

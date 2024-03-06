@@ -5,8 +5,8 @@ declare global {
     interface ProcessEnv {
       MONGODB: string;
       SECRET_KEY: string;
-      ELASTIC_URL: string;
-      ELASTIC_PASSWORD: string;
+      MEILISEARCH_HOST: string;
+      MEILISEARCH_API_KEY: string;
       S3_ENDPOINT: string;
       S3_ACCESS_KEY_ID: string;
       S3_ACCESS_SECRET_KEY: string;

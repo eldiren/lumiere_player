@@ -12,7 +12,6 @@
   "private": true,
   "dependencies": {
     "@distube/ytdl-core": "^4.11.10",
-    "@elastic/elasticsearch": "^8.8.1",
     "@tokenizer/http": "^0.6.1",
     "@typegoose/typegoose": "^9.11.0",
     "@types/express-session": "^1.17.5",
@@ -29,6 +28,7 @@
     "graphql": "^15.5.0",
     "graphql-tag": "^2.12.4",
     "jsonwebtoken": "^8.5.1",
+    "meilisearch": "^0.37.0",
     "moment": "^2.29.4",
     "mongoose": "^6.5.0",
     "music-metadata": "^7.11.8",
