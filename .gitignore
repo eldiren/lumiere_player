@@ -49,6 +49,7 @@ package-lock.json
 .env.production.local
 .vscode
 .idea
+*.http
 
 npm-debug.log*
 yarn-debug.log*
