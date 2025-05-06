@@ -43,10 +43,6 @@ testem.log
 /typings
 package-lock.json
 .DS_Store
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
 .vscode
 .idea
 *.http
