@@ -30,8 +30,6 @@ import {
   MediaType,
 } from "../../util/media";
 
-require("dotenv").config();
-
 const parseVal = (val: any) => {
   var dateFormats = [
     moment.ISO_8601,

@@ -15,8 +15,6 @@ import {
   AuthenticationError,
 } from "apollo-server-core";
 
-require("dotenv").config();
-
 const devEnv = ["local", "dev"].includes(process.env.NODE_ENV!);
 const localEnv = process.env.LAMBDA! === "false";
 
@@ -33,9 +31,7 @@ export const graphqlHandler = async (event, context, callback) => {
   });
 
   try {
-    await mongoose.connect(process.env.MONGODB!, {
-      directConnection: true,
-    });
+    await mongoose.connect(process.env.MONGODB!);
 
     console.log("Connected to database");
   } catch (err) {
@@ -84,7 +80,7 @@ export const graphqlHandler = async (event, context, callback) => {
     await apolloServer.start();
 
     apolloServer.applyMiddleware({
-      app,
+      app: app as any,
       cors: {
         origin: process.env.ORIGIN!,
         credentials: true,

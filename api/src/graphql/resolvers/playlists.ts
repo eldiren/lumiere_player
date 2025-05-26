@@ -24,8 +24,6 @@ import {
   CollectionPositionType,
 } from "../../util/media";
 
-require("dotenv").config();
-
 @InputType()
 class PlaylistInput {
   @Field(() => ID)
@@ -225,7 +223,7 @@ export class PlaylistsResolvers {
         ],
         acl: await authCheck(userID),
       })
-        .sort({name: 1})
+        .sort({ name: 1 })
         .limit(limit)
         .skip(offset);
 

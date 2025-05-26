@@ -20,8 +20,6 @@ import {
   Int,
 } from "type-graphql";
 
-require("dotenv").config();
-
 @InputType()
 class RegisterInput {
   @Field()

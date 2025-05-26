@@ -2,11 +2,8 @@ import { Media, MediaModel } from "../models/Media";
 import mm, { IAudioMetadata } from "music-metadata";
 import { makeTokenizer } from "@tokenizer/http";
 import https from "https";
-import { ITokenizer } from "strtok3";
 import { IncomingHttpHeaders } from "http";
 import { Request, Response } from "express";
-
-require("dotenv").config();
 
 export enum MediaType {
   TRACK = 0,
@@ -196,7 +193,6 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
   const location = req.body.Key.split("/").slice(1).join("/");
   const fileName = location.split("/").slice(-1)[0];
   let headers: IncomingHttpHeaders;
-  let httpTokenizer: ITokenizer;
   let metadata: IAudioMetadata;
 
   try {
@@ -208,8 +204,8 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
         });
       });
     });
-    httpTokenizer = await makeTokenizer(mediaUrl);
-    metadata = await mm.parseFromTokenizer(httpTokenizer);
+
+    metadata = await mm.parseFromTokenizer(await makeTokenizer(mediaUrl));
   } catch (err) {
     console.log(err);
     return;
