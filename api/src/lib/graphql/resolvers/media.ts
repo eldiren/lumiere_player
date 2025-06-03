@@ -1,13 +1,16 @@
-import { Media, MediaModel } from "../../models/Media";
+import { Media, Metadata, MediaModel } from "$lib/server/models/Media";
 import AWS from "aws-sdk";
 import { MeiliSearch } from "meilisearch";
-import moment from "moment";
+import moment, { type MomentInput } from "moment";
 import Anything from "../anytype";
-import { Context } from "../../interfaces/context";
-import { authCheck } from "../../util/check-auth";
+import { authCheck } from "$lib/server/util/check-auth";
 import axios from "axios";
-import mongoose from "mongoose";
+import mongoose, { MongooseError } from "mongoose";
 import ytdl from "@distube/ytdl-core";
+import type { Context } from "$lib/server/models/User";
+import { addLocation, addAlbum, MediaUpdateType, MediaType } from "$lib/server/util/media";
+import { env } from "$env/dynamic/private";
+import { GraphQLError } from "graphql";
 
 import {
   Resolver,
@@ -20,48 +23,35 @@ import {
   ID,
   Float,
   Authorized,
-  Ctx,
+  Ctx
 } from "type-graphql";
 
-import {
-  addLocation,
-  addAlbum,
-  MediaUpdateType,
-  MediaType,
-} from "../../util/media";
+const parseVal = (val: unknown) => {
+  const dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
 
-const parseVal = (val: any) => {
-  var dateFormats = [
-    moment.ISO_8601,
-    "MM/DD/YYYY",
-    "DD/MM/YYYY",
-    "YYYY-MM-DD",
-    "YYYY.MM.DD",
-  ];
-
-  if (val === "") val = val;
-  else if (!isNaN(val)) val = parseInt(val);
-  else if (moment(val, dateFormats, true).isValid()) val = new Date(val);
+  if (val === "") return val;
+  else if (typeof val === "string") val = parseInt(val);
+  else if (moment(val as MomentInput, dateFormats, true).isValid()) val = new Date(val);
 
   return val;
 };
 
 @InputType()
 class MediaUpdateInput {
-  @Field()
-  name: string;
+  @Field(() => String)
+  name!: string;
 
   @Field(() => Anything)
   value: any;
 
   @Field(() => Int)
-  edit: number;
+  edit!: number;
 }
 
 @InputType()
 class MetadataInput {
-  @Field()
-  name: string;
+  @Field(() => String)
+  name!: string;
 
   @Field(() => Anything)
   value: any;
@@ -69,63 +59,61 @@ class MetadataInput {
 
 @InputType()
 class BookmarkInput {
-  @Field()
-  note: string;
+  @Field(() => String)
+  note!: string;
 
   @Field(() => Anything)
-  time: number;
+  time!: number;
 }
 
 @InputType()
 class MediaInput {
-  @Field()
-  name: string;
+  @Field(() => String)
+  name!: string;
 
   @Field(() => Int)
-  mediaType: number;
+  mediaType!: number;
 
   @Field(() => Date)
-  dateModified: Date;
+  dateModified!: Date;
 
   @Field(() => Date)
-  dateAdded: Date;
+  dateAdded!: Date;
 
   @Field(() => Int)
-  rating: number;
+  rating!: number;
 
   @Field(() => [MetadataInput])
-  metadata: MetadataInput[];
+  metadata!: MetadataInput[];
 
   @Field(() => [String])
-  tags: string[];
+  tags!: string[];
 
   @Field(() => [BookmarkInput])
-  bookmarks: BookmarkInput[];
+  bookmarks!: BookmarkInput[];
 
   @Field(() => [String])
-  artwork: string[];
+  artwork!: string[];
 
-  @Field()
-  description: string;
+  @Field(() => String)
+  description!: string;
 }
 
 @Resolver()
 export class MediaResolvers {
   @Authorized()
   @Query(() => Media, { nullable: true })
-  async getMedia(
-    @Ctx() context: Context,
-    @Arg("mediaID", () => ID) mediaID: string
-  ) {
-    const userID = (context.req.session as any).userID;
+  async getMedia(@Ctx() context: Context, @Arg("mediaID", () => ID) mediaID: string) {
+    if (!context.locals.user && !context.locals.session)
+      throw new GraphQLError("Unauthorized, not logged in");
 
     try {
-      let media = await MediaModel.findOne({
+      const media = await MediaModel.findOne({
         _id: mediaID,
-        acl: await authCheck(userID),
+        acl: authCheck(context.locals.user)
       }).populate({
         path: "parents.parent",
-        model: "Media",
+        model: "Media"
       });
 
       if (media) return addLocation([media])[0];
@@ -140,28 +128,28 @@ export class MediaResolvers {
   @Query(() => [Media])
   async search(
     @Ctx() context: Context,
-    @Arg("query") query: string,
+    @Arg("query", () => String) query: string,
     @Arg("limit", () => Int) limit: number,
     @Arg("offset", () => Int) offset: number,
-    @Arg("youtube", { nullable: true }) youtube?: boolean
+    @Arg("youtube", () => Boolean, { nullable: true }) youtube?: boolean
   ) {
-    let ytMedia: Media[] = [];
-    const userID = (context.req.session as any).userID;
+    if (!context.locals.user && !context.locals.session)
+      throw new GraphQLError("Unauthorized, not logged in");
+
+    const ytMedia: Media[] = [];
 
     const meiliSearch = new MeiliSearch({
-      host: process.env.MEILISEARCH_HOST!,
-      apiKey: process.env.MEILISEARCH_API_KEY!,
+      host: env.MEILISEARCH_HOST!,
+      apiKey: env.MEILISEARCH_API_KEY!
     });
 
-    const searchRes = await meiliSearch
-      .index(process.env.MEILISEARCH_INDEX!)
-      .search(query, {
-        offset,
-        limit,
-        attributesToRetrieve: ["_id"],
-      });
+    const searchRes = await meiliSearch.index(env.MEILISEARCH_INDEX!).search(query, {
+      offset,
+      limit,
+      attributesToRetrieve: ["_id"]
+    });
 
-    let res = searchRes.hits.map((hit) => {
+    const res = searchRes.hits.map((hit) => {
       return hit._id;
     });
 
@@ -169,7 +157,7 @@ export class MediaResolvers {
 
     const media = await MediaModel.find({
       _id: { $in: res },
-      acl: await authCheck(userID),
+      acl: authCheck(context.locals.user)
     }).populate("parents.parent");
 
     if (youtube) {
@@ -195,7 +183,7 @@ export class MediaResolvers {
               bookmarks: ytChapters.data.items[i].chapters.chapters.map(
                 (c: { title: string; time: number }) => ({
                   note: c.title,
-                  time: c.time,
+                  time: c.time
                 })
               ),
               mediaType: MediaType.YOUTUBE,
@@ -203,18 +191,16 @@ export class MediaResolvers {
                 { name: "youtubeID", value: ytVidList.data.items[i].id },
                 {
                   name: "artist",
-                  value: ytVidList.data.items[i].snippet.channelTitle,
+                  value: ytVidList.data.items[i].snippet.channelTitle
                 },
                 {
                   name: "description",
-                  value: ytVidList.data.items[i].snippet.description,
+                  value: ytVidList.data.items[i].snippet.description
                 },
                 {
                   name: "year",
-                  value: new Date(
-                    ytVidList.data.items[i].snippet.publishedAt
-                  ).getFullYear(),
-                },
+                  value: new Date(ytVidList.data.items[i].snippet.publishedAt).getFullYear()
+                }
               ],
               dateAdded: new Date(ytVidList.data.items[i].snippet.publishedAt),
               tags: ytVidList.data.items[i].snippet.tags
@@ -225,7 +211,7 @@ export class MediaResolvers {
               parents: [],
               artwork: [],
               description: "",
-              local: false,
+              local: false
             });
           }
         }
@@ -240,19 +226,19 @@ export class MediaResolvers {
   async createMediaUrls(
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
-    let pUrls: string[] = [];
+    const pUrls: string[] = [];
     const s3bucket = new AWS.S3({
       endpoint: process.env.S3_ENDPOINT!,
       credentials: {
         accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
+        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!
       },
       s3ForcePathStyle: true,
       signatureVersion: "v4",
       params: {
         Bucket: "media",
-        ACL: "public-read",
-      },
+        ACL: "public-read"
+      }
     });
 
     for (const f of fileNames) {
@@ -261,7 +247,7 @@ export class MediaResolvers {
           Bucket: "media",
           Key: "newfiles/" + f,
           ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
-          Expires: 180,
+          Expires: 180
         })
       );
     }
@@ -274,19 +260,19 @@ export class MediaResolvers {
   async createArtUrls(
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
-    let pUrls: string[] = [];
+    const pUrls: string[] = [];
     const s3bucket = new AWS.S3({
       endpoint: process.env.S3_ENDPOINT!,
       credentials: {
         accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!,
+        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!
       },
       s3ForcePathStyle: true,
       signatureVersion: "v4",
       params: {
         Bucket: "media",
-        ACL: "public-read",
-      },
+        ACL: "public-read"
+      }
     });
 
     for (const f of fileNames) {
@@ -297,7 +283,7 @@ export class MediaResolvers {
           Bucket: "media",
           Key: "artwork/queue/" + f,
           ContentType: `image/${ext}`,
-          Expires: 180,
+          Expires: 180
         })
       );
     }
@@ -311,7 +297,7 @@ export class MediaResolvers {
     let media = await MediaModel.findOneAndUpdate(
       {
         _id: mediaID,
-        "metadata.name": "playCount",
+        "metadata.name": "playCount"
       },
       { $inc: { "metadata.$.value": 1 } },
       { new: true }
@@ -328,13 +314,13 @@ export class MediaResolvers {
     media = await MediaModel.findOneAndUpdate(
       {
         _id: mediaID,
-        "metadata.name": "playDate",
+        "metadata.name": "playDate"
       },
       { "metadata.$.value": new Date() },
       { new: true }
     ).populate({
       path: "parents.parent",
-      model: "Media",
+      model: "Media"
     });
 
     if (!media) {
@@ -342,13 +328,13 @@ export class MediaResolvers {
         mediaID,
         {
           $push: {
-            metadata: { name: "playDate", value: new Date() },
-          },
+            metadata: { name: "playDate", value: new Date() }
+          }
         },
         { new: true }
       ).populate({
         path: "parents.parent",
-        model: "Media",
+        model: "Media"
       });
     }
 
@@ -368,7 +354,7 @@ export class MediaResolvers {
       { new: true }
     ).populate({
       path: "parents.parent",
-      model: "Media",
+      model: "Media"
     });
 
     if (nMedia) {
@@ -383,16 +369,14 @@ export class MediaResolvers {
   @Mutation(() => Media)
   async addBookmark(
     @Arg("mediaID", () => ID) mediaID: string,
-    @Arg("note") note: string,
+    @Arg("note", () => String) note: string,
     @Arg("time", () => Float) time: number,
-    @Arg("ytID", { nullable: true }) ytID?: string
+    @Arg("ytID", () => String, { nullable: true }) ytID?: string
   ) {
     let nMedia: Media | null = null;
     if (ytID) {
       try {
-        const ytInfo = await ytdl.getInfo(
-          `http://www.youtube.com/watch?v=${ytID}`
-        );
+        const ytInfo = await ytdl.getInfo(`http://www.youtube.com/watch?v=${ytID}`);
 
         nMedia = await MediaModel.findByIdAndUpdate(
           mediaID,
@@ -400,14 +384,14 @@ export class MediaResolvers {
             $push: {
               bookmarks: ytInfo.videoDetails.chapters.map((c) => ({
                 note: c.title,
-                time: c.start_time,
-              })),
-            },
+                time: c.start_time
+              }))
+            }
           },
           { new: true }
         );
       } catch (err) {
-        throw new Error(err);
+        if (err instanceof MongooseError) throw new Error(err.message);
       }
     } else
       nMedia = await MediaModel.findByIdAndUpdate(
@@ -447,7 +431,7 @@ export class MediaResolvers {
   ) {
     const oMedia = await MediaModel.find({ _id: { $in: mediaID } });
 
-    let nMedia: Media[] = [];
+    const nMedia: Media[] = [];
 
     const nameIdx = updates.findIndex((d) => d.name === "name");
     const tagsIdx = updates.findIndex((d) => d.name === "tags");
@@ -458,7 +442,7 @@ export class MediaResolvers {
       let nMeta = oMedia[i].metadata.slice();
 
       for (let j = 0; j < updates.length; j++) {
-        let metaVal = { name: updates[j].name, value: updates[j].value };
+        const metaVal = { name: updates[j].name, value: updates[j].value };
 
         if (
           [
@@ -471,14 +455,14 @@ export class MediaResolvers {
             "playCount",
             "size",
             "totalTime",
-            "kind",
+            "kind"
           ].includes(metaVal.name)
         )
           continue;
 
         switch (updates[j].edit) {
           case MediaUpdateType.ADD:
-          case MediaUpdateType.EDIT:
+          case MediaUpdateType.EDIT: {
             const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
             if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
             else {
@@ -487,6 +471,7 @@ export class MediaResolvers {
               nMeta.unshift(metaVal);
             }
             break;
+          }
           case MediaUpdateType.DELETE:
             nMeta = nMeta.filter((d) => d.name !== metaVal.name);
             break;
@@ -500,9 +485,8 @@ export class MediaResolvers {
           dateModified: new Date(),
           metadata: nMeta,
           tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
-          description:
-            descIdx > -1 ? updates[descIdx].value : oMedia[i].description,
-          artwork: artIdx > -1 ? updates[artIdx].value : oMedia[i].artwork,
+          description: descIdx > -1 ? updates[descIdx].value : oMedia[i].description,
+          artwork: artIdx > -1 ? updates[artIdx].value : oMedia[i].artwork
         },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
@@ -525,7 +509,7 @@ export class MediaResolvers {
     let nMedia: Media[] = [];
 
     const locations: string[] = media.reduce((acc, cval) => {
-      const loc = cval.metadata.find((e: any) => e.name === "location")?.value;
+      const loc = cval.metadata.find((e) => e.name === "location")?.value;
       if (loc) {
         acc.push(loc);
         acc.push(encodeURI(loc));
@@ -535,35 +519,33 @@ export class MediaResolvers {
       return acc;
     }, [] as string[]);
 
-    let locMatches = await MediaModel.aggregate([
+    const mediaMatches = await MediaModel.aggregate<Media>([
       {
         $match: {
           metadata: {
             $elemMatch: {
               name: "location",
               value: {
-                $in: locations,
-              },
-            },
-          },
-        },
-      },
+                $in: locations
+              }
+            }
+          }
+        }
+      }
     ]).allowDiskUse(true);
 
-    locMatches = locMatches.map(
-      (m) => m.metadata.find((e: any) => e.name === "location")?.value
+    const locMatches: Metadata[] = mediaMatches.map(
+      (m) => m.metadata.find((e) => e.name === "location")?.value
     );
 
     const processMedia = media.filter((m) => {
-      const loc = m.metadata.find((e: any) => e.name === "location")?.value;
+      const loc = m.metadata.find((e) => e.name === "location")?.value;
 
       if (loc) {
         return !(
           locMatches.includes(loc) ||
           locMatches.includes(encodeURI(loc)) ||
-          locMatches.includes(
-            encodeURI(loc).replace("(", "%28").replace(")", "%29")
-          )
+          locMatches.includes(encodeURI(loc).replace("(", "%28").replace(")", "%29"))
         );
       } else return true;
     });
@@ -573,10 +555,10 @@ export class MediaResolvers {
     );
 
     nMedia = await MediaModel.find({
-      _id: { $in: Object.entries(insertRes.insertedIds).map(([_, v]) => v) },
+      _id: { $in: Object.entries(insertRes.insertedIds).map(([_, v]) => v) }
     }).populate({
       path: "parents.parent",
-      model: "Media",
+      model: "Media"
     });
 
     if (nMedia) await addAlbum(nMedia);
@@ -586,15 +568,11 @@ export class MediaResolvers {
 
   @Authorized()
   @Mutation(() => [Media])
-  async deleteMedia(
-    @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[]
-  ) {
+  async deleteMedia(@Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[]) {
     const media = await MediaModel.find({ _id: { $in: mediaID } });
 
     for (let i = 0; i < media.length; i++) {
-      if (
-        [MediaType.PLAYLIST, MediaType.COLLECTION].includes(media[i].mediaType)
-      ) {
+      if ([MediaType.PLAYLIST, MediaType.COLLECTION].includes(media[i].mediaType)) {
         await MediaModel.updateMany(
           { "parents.parent": media[i]._id },
           { $pull: { "parents.parent": media[i]._id } }

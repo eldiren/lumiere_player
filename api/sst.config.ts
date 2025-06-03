@@ -1,0 +1,47 @@
+/// <reference path="./.sst/platform/config.d.ts" />
+
+export default $config({
+  app(input) {
+    return {
+      name: "lumiere-player",
+      removal: input?.stage === "production" ? "retain" : "remove",
+      protect: ["production"].includes(input?.stage),
+      home: "aws",
+      providers: {
+        aws: {
+          region: "us-east-1",
+          profile: "production"
+        }
+      }
+    };
+  },
+  async run() {
+    new sst.aws.SvelteKit("LumierePlayer", {
+      domain: {
+        name: "player.example.com",
+        dns: false,
+        cert: process.env.CERT_ARN
+      },
+      environment: {
+        MONGODB: process.env.MONGODB!,
+        SECRET_KEY: process.env.SECRET_KEY!,
+        MEILISEARCH_API_KEY: process.env.MEILISEARCH_API_KEY!,
+        MEILISEARCH_HOST: process.env.MEILISEARCH_HOST!,
+        MEILISEARCH_INDEX: process.env.MEILISEARCH_INDEX!,
+        S3_ENDPOINT: process.env.S3_ENDPOINT!,
+        S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID!,
+        S3_ACCESS_SECRET_KEY: process.env.S3_ACCESS_SECRET_KEY!,
+        ORIGIN: process.env.ORIGIN!,
+        YOUTUBE_API: process.env.YOUTUBE_API!,
+        SMTP_HOST: process.env.SMTP_HOST!,
+        SMTP_PORT: process.env.SMTP_PORT!,
+        SMTP_USER: process.env.SMTP_USER!,
+        SMTP_PASS: process.env.SMTP_PASS!,
+        SMTP_SENDER: process.env.SMTP_SENDER!,
+        BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET!,
+        BETTER_AUTH_URL: process.env.BETTER_AUTH_URL!,
+        CERT_ARN: process.env.CERT_ARN!
+      }
+    });
+  }
+});

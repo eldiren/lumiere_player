@@ -1,9 +1,10 @@
-import { Media, MediaModel } from "../models/Media";
-import mm, { IAudioMetadata } from "music-metadata";
-import { makeTokenizer } from "@tokenizer/http";
+import { env } from "$env/dynamic/private";
+import { Media, MediaModel } from "$lib/server/models/Media";
+import { parseFromTokenizer, type IAudioMetadata } from "music-metadata";
 import https from "https";
-import { IncomingHttpHeaders } from "http";
-import { Request, Response } from "express";
+import { type IncomingHttpHeaders } from "http";
+import { S3Client } from "@aws-sdk/client-s3";
+import { makeTokenizer } from "@tokenizer/s3";
 
 export enum MediaType {
   TRACK = 0,
@@ -61,14 +62,14 @@ export const flattenMetadataQuery = [
 export const addLocation = (mediaList: Media[]) => {
   const media = mediaList.map((m) => {
     m.artwork = m.artwork.map(
-      (v: string) => `${process.env.S3_ENDPOINT}/media${v}`
+      (v: string) => `${env.S3_ENDPOINT}/media${v}`
     );
 
     for (let i = 0; i < m.metadata.length; i++) {
       if (m.metadata[i].name === "location")
         m.metadata[
           i
-        ].value = `${process.env.S3_ENDPOINT}/media${m.metadata[i].value}`;
+        ].value = `${env.S3_ENDPOINT}/media${m.metadata[i].value}`;
     }
 
     return m;
@@ -188,8 +189,27 @@ export const generateOrder = (prev: string, next: string) => {
   return str + String.fromCharCode(Math.ceil((p + n) / 2)); // append middle character
 };
 
+const makeS3TestDataTokenizer = async (key, options) => {
+  const s3 = new S3Client({
+    endpoint: env.S3_ENDPOINT!,
+    credentials: {
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_ACCESS_SECRET_KEY!,
+    },
+  });
+
+  return await makeTokenizer(
+    s3,
+    {
+      Bucket: "media",
+      Key: key,
+    },
+    options
+  );
+};
+
 export const addMediaPost = async (req: Request, _res?: Response) => {
-  const mediaUrl = `${process.env.S3_ENDPOINT!}/${req.body.Key}`;
+  const mediaUrl = `${env.S3_ENDPOINT!}/${req.body.Key}`;
   const location = req.body.Key.split("/").slice(1).join("/");
   const fileName = location.split("/").slice(-1)[0];
   let headers: IncomingHttpHeaders;
@@ -204,8 +224,9 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
         });
       });
     });
+    const s3Tokenizer = await makeS3TestDataTokenizer(mediaUrl, { disableChunked: false });
 
-    metadata = await mm.parseFromTokenizer(await makeTokenizer(mediaUrl));
+    metadata = await parseFromTokenizer(s3Tokenizer);
   } catch (err) {
     console.log(err);
     return;

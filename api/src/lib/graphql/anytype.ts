@@ -1,4 +1,4 @@
-import { GraphQLScalarType, Kind, ValueNode } from "graphql";
+import { GraphQLScalarType, Kind, type ValueNode } from "graphql";
 
 const Anything = new GraphQLScalarType({
   name: "Anything",

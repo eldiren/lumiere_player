@@ -1,4 +1,4 @@
-version: '3.5'
+version: "3.5"
 services:
   lumiere_player_dev:
     build:
@@ -13,11 +13,11 @@ services:
     build:
       context: .
       target: api
-    image: registry.example.com/lolumi/lumiere_player_api:0.1.6
+    image: registry.example.com/lolumi/lumiere_player_api:0.2.1
     environment:
-      - NODE_ENV=prod,
       - MONGODB=${PLAYER_MONGODB_URI}
-      - SECRET_KEY=${SECRET_KEY}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - MEILISEARCH_API_KEY=${MEILISEARCH_API_KEY}
       - MEILISEARCH_HOST=${MEILISEARCH_HOST}
       - MEILISEARCH_INDEX=${MEILISEARCH_INDEX}
@@ -26,6 +26,10 @@ services:
       - S3_ACCESS_SECRET_KEY=${S3_ACCESS_SECRET_KEY}
       - ORIGIN=${ORIGIN}
       - YOUTUBE_API=${YOUTUBE_API_KEY}
-      - LAMBDA=false
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMTP_SENDER=${SMTP_SENDER}
     container_name: lumiere_player_api
     restart: unless-stopped

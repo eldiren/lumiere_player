@@ -12,6 +12,12 @@ The dependencies are documented in the package.json
 
 ## Building and running
 
+You need your mongodb server url, and SMTP information. The required environment variables can be seen in the docker-compose.yml. You can use this command line to get a base64 encryption key for the auth
+
+```bash
+openssl rand -base64 32
+```
+
 For the dev Docker
 
 ```bash
@@ -60,22 +66,32 @@ npx cap open ios
 npx cap open android
 ```
 
-For the server config serverless and deploy
-```
-cd api
-sls config credentials --provider aws --key yourkey --secret yoursecret
-sls deploy
+### To deploy to AWS with SST
+
+Create a ~/.aws/credentials file
+
+```bash
+nano ~/.aws/credentials
 ```
 
+Add credentials
 
-To do server testing offline via Serverless
 ```
-cd api
-npm run backend
+[production]
+aws_access_key_id = the-access-key-id
+aws_secret_access_key = the-secret-key
 ```
 
-or via Serverless
+In this case we added a profile to the stage production, but you could easily add more for different testing purposes
+
+Use SST to deploy to AWS
+
+```bash
+npx sst deploy --stage production
 ```
-cd api
-sls offline start --httpPort 3001
+
+### To remove AWS resources
+
+```bash
+sst remove --stage production
 ```
