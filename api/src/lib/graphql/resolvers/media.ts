@@ -30,8 +30,10 @@ const parseVal = (val: unknown) => {
   const dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
 
   if (val === "") return val;
-  else if (typeof val === "string") val = parseInt(val);
-  else if (moment(val as MomentInput, dateFormats, true).isValid()) val = new Date(val);
+  else if (typeof val === "string") {
+    if (!isNaN(parseInt(val))) return parseInt(val);
+    else if (moment(val as MomentInput, dateFormats, true).isValid()) return new Date(val);
+  }
 
   return val;
 };
