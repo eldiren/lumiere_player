@@ -12,18 +12,18 @@ export enum MediaType {
   PLAYLIST,
   ALBUM,
   COLLECTION,
-  YOUTUBE,
+  YOUTUBE
 }
 
 export const MediaUpdateType = {
   ADD: 0,
   EDIT: 1,
-  DELETE: 2,
+  DELETE: 2
 };
 
 export const CollectionPositionType = {
   FRONT: 0,
-  BACK: 1,
+  BACK: 1
 };
 
 export const flattenMetadataQuery = [
@@ -40,36 +40,32 @@ export const flattenMetadataQuery = [
                 [
                   {
                     k: "$$this.name",
-                    v: "$$this.value",
-                  },
-                ],
-              ],
-            },
-          },
-        },
-      },
-    },
+                    v: "$$this.value"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
   },
   {
     $replaceRoot: {
       newRoot: {
-        $mergeObjects: ["$$ROOT", "$metadataflat"],
-      },
-    },
-  },
+        $mergeObjects: ["$$ROOT", "$metadataflat"]
+      }
+    }
+  }
 ];
 
 export const addLocation = (mediaList: Media[]) => {
   const media = mediaList.map((m) => {
-    m.artwork = m.artwork.map(
-      (v: string) => `${env.S3_ENDPOINT}/media${v}`
-    );
+    m.artwork = m.artwork.map((v: string) => `${env.S3_ENDPOINT}/media${v}`);
 
     for (let i = 0; i < m.metadata.length; i++) {
       if (m.metadata[i].name === "location")
-        m.metadata[
-          i
-        ].value = `${env.S3_ENDPOINT}/media${m.metadata[i].value}`;
+        m.metadata[i].value = `${env.S3_ENDPOINT}/media${m.metadata[i].value}`;
     }
 
     return m;
@@ -91,14 +87,14 @@ export const addAlbum = async (media: Media[]) => {
         if ((albumData.parent as Media)?.name === album.value) continue;
         else {
           await MediaModel.findByIdAndUpdate(media[i]._id, {
-            $pull: { parents: { parent: albumData.parent?._id } },
+            $pull: { parents: { parent: albumData.parent?._id } }
           });
         }
       }
 
       const albumMedia = await MediaModel.findOne({
         name: album.value,
-        mediaType: MediaType.ALBUM,
+        mediaType: MediaType.ALBUM
       });
 
       if (!albumMedia) {
@@ -116,7 +112,7 @@ export const addAlbum = async (media: Media[]) => {
           bookmarks: [],
           acl: [],
           artwork: [],
-          description: "",
+          description: ""
         });
 
         const nAlbum = await MediaModel.findById(nAlbumID.insertedId);
@@ -127,9 +123,9 @@ export const addAlbum = async (media: Media[]) => {
               parents: {
                 parent: nAlbum._id,
                 ancestors: [nAlbum._id],
-                order: "",
-              },
-            },
+                order: ""
+              }
+            }
           });
         }
       } else {
@@ -137,13 +133,10 @@ export const addAlbum = async (media: Media[]) => {
           $push: {
             parents: {
               parent: albumMedia._id,
-              ancestors: [
-                albumMedia._id,
-                ...albumMedia.parents.map((p) => p.parent),
-              ],
-              order: "",
-            },
-          },
+              ancestors: [albumMedia._id, ...albumMedia.parents.map((p) => p.parent)],
+              order: ""
+            }
+          }
         });
       }
     }
@@ -194,15 +187,15 @@ const makeS3TestDataTokenizer = async (key, options) => {
     endpoint: env.S3_ENDPOINT!,
     credentials: {
       accessKeyId: env.S3_ACCESS_KEY_ID!,
-      secretAccessKey: env.S3_ACCESS_SECRET_KEY!,
-    },
+      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
+    }
   });
 
   return await makeTokenizer(
     s3,
     {
       Bucket: "media",
-      Key: key,
+      Key: key
     },
     options
   );
@@ -219,8 +212,8 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
     headers = await new Promise((resolve) => {
       https.get(mediaUrl, (res) => {
         resolve({
-          contentType: res.headers["content-type"],
-          contentLength: res.headers["content-length"],
+          contentType: res.headers["Content-Type"],
+          contentLength: res.headers["Content-Length"]
         });
       });
     });
@@ -237,76 +230,75 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
   if (metadata?.format.duration)
     metadataInput.push({
       name: "totalTime",
-      value: Math.floor(metadata?.format.duration * 1000),
+      value: Math.floor(metadata?.format.duration * 1000)
     });
   if (metadata?.format.bitrate)
     metadataInput.push({
       name: "bitrate",
-      value: Math.floor(metadata?.format.bitrate / 1000),
+      value: Math.floor(metadata?.format.bitrate / 1000)
     });
   if (metadata?.format.sampleRate)
     metadataInput.push({
       name: "sampleRate",
-      value: metadata?.format.sampleRate,
+      value: metadata?.format.sampleRate
     });
   if (metadata?.common.artist)
     metadataInput.push({
       name: "artist",
-      value: metadata?.common.artist,
+      value: metadata?.common.artist
     });
   if (metadata?.common.albumartist)
     metadataInput.push({
       name: "albumArtist",
-      value: metadata?.common.albumartist,
+      value: metadata?.common.albumartist
     });
   if (metadata?.common.album)
     metadataInput.push({
       name: "album",
-      value: metadata?.common.album,
+      value: metadata?.common.album
     });
   if (metadata?.common.genre)
     metadataInput.push({
       name: "genre",
-      value: metadata?.common.genre[0],
+      value: metadata?.common.genre[0]
     });
-  if (metadata?.common.year)
-    metadataInput.push({ name: "year", value: metadata?.common.year });
+  if (metadata?.common.year) metadataInput.push({ name: "year", value: metadata?.common.year });
   if (metadata?.common.track.no)
     metadataInput.push({
       name: "mediaNumber",
-      value: metadata?.common.track.no,
+      value: metadata?.common.track.no
     });
   if (metadata?.common.track.of)
     metadataInput.push({
       name: "mediaCount",
-      value: metadata?.common.track.of,
+      value: metadata?.common.track.of
     });
   if (metadata?.common.disk.no)
     metadataInput.push({
       name: "diskNumber",
-      value: metadata?.common.disk.no,
+      value: metadata?.common.disk.no
     });
   if (metadata?.common.disk.of)
     metadataInput.push({
       name: "diskCount",
-      value: metadata?.common.disk.of,
+      value: metadata?.common.disk.of
     });
   if (metadata?.common.picture)
     metadataInput.push({
       name: "artworkCount",
-      value: metadata?.common.picture.length,
+      value: metadata?.common.picture.length
     });
   metadataInput.push({
     name: "mediatype",
-    value: headers.contentType,
+    value: headers.contentType
   });
   metadataInput.push({
     name: "size",
-    value: parseInt(headers.contentLength as string),
+    value: parseInt(headers.contentLength as string)
   });
   metadataInput.push({
     name: "location",
-    value: `/${location}`,
+    value: `/${location}`
   });
 
   metadataInput.push({
@@ -315,7 +307,7 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
       if (req.body.Key.endsWith("mp4")) return "MPEG-4 video file";
       if (req.body.Key.endsWith("mp3")) return "MPEG audio file";
       return "";
-    })(),
+    })()
   });
 
   const insertRes = await MediaModel.collection.insertOne({
@@ -323,19 +315,17 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
     dateAdded: new Date(),
     mediaType: req.body.Key.endsWith("mp3") ? MediaType.TRACK : MediaType.VIDEO,
     rating: 0,
-    name: metadata?.common.title
-      ? metadata?.common.title
-      : fileName.split(".")[0],
+    name: metadata?.common.title ? metadata?.common.title : fileName.split(".")[0],
     metadata: metadataInput,
     tags: [],
     parents: [],
     bookmarks: [],
-    acl: [],
+    acl: []
   });
 
   const nMedia = await MediaModel.findById(insertRes.insertedId).populate({
     path: "parents.parent",
-    model: "Media",
+    model: "Media"
   });
 
   if (nMedia) {

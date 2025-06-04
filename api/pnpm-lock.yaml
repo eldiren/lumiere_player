@@ -69,9 +69,6 @@ importers:
       '@graphql-yoga/render-graphiql':
         specifier: ^5.13.5
         version: 5.13.5(graphql-yoga@5.13.5(graphql@16.11.0))
-      '@schema-hub/zod-graphql-query-builder':
-        specifier: ^0.0.10
-        version: 0.0.10(zod@3.25.28)
       '@sveltejs/adapter-node':
         specifier: ^5.2.12
         version: 5.2.12(@sveltejs/kit@2.21.1(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.33.2)(vite@5.4.19(@types/node@22.15.29)))(svelte@5.33.2)(vite@5.4.19(@types/node@22.15.29)))
@@ -779,12 +776,6 @@ packages:
     resolution: {integrity: sha512-Wq2zpapRYLfi4aKxf2Xff0tN+7slj2d4R87WEzqw7ZLsVvO5zwYCIuEGSZYiK41+GlwUo1HiR+GdkLEJnCKTCw==}
     cpu: [x64]
     os: [win32]
-
-  '@schema-hub/zod-graphql-query-builder@0.0.10':
-    resolution: {integrity: sha512-REjKjWIIuoFm7oiyNe3TPaMllY0gkxrEiNGaJ1w+T30Z47cXOy+Zozqz6ZyTrqoAP5xS2qCeQwA8Lgc2rNaw5w==}
-    engines: {node: ^22}
-    peerDependencies:
-      zod: ^3.22.4
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
@@ -1676,10 +1667,6 @@ packages:
     engines: {node: '>=18.0.0'}
     peerDependencies:
       graphql: ^15.2.0 || ^16.0.0
-
-  graphql@16.10.0:
-    resolution: {integrity: sha512-AjqGKbDGUFRKIRCP9tCKiIGHyriz2oHEbPIbEtcSLSs4YjReZOIPQQWek4+6hjw62H9QShXHyaGivGiYVLeYFQ==}
-    engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
 
   graphql@16.11.0:
     resolution: {integrity: sha512-mS1lbMsxgQj6hge1XZ6p7GPhbrtFwUFYi3wRzXAC/FmYnyXMTvvI3td3rjmQ2u8ewXueaSvRPWaEcgVVOT9Jnw==}
@@ -3621,11 +3608,6 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.41.1':
     optional: true
 
-  '@schema-hub/zod-graphql-query-builder@0.0.10(zod@3.25.28)':
-    dependencies:
-      graphql: 16.10.0
-      zod: 3.25.28
-
   '@sec-ant/readable-stream@0.4.1': {}
 
   '@simplewebauthn/browser@13.1.0': {}
@@ -4802,8 +4784,6 @@ snapshots:
       graphql: 16.11.0
       lru-cache: 10.4.3
       tslib: 2.8.1
-
-  graphql@16.10.0: {}
 
   graphql@16.11.0: {}
 

@@ -153,8 +153,6 @@ export class MediaResolvers {
       return hit._id;
     });
 
-    console.log(res);
-
     const media = await MediaModel.find({
       _id: { $in: res },
       acl: authCheck(context.locals.user)

@@ -22,6 +22,24 @@ export default $config({
         dns: false,
         cert: process.env.CERT_ARN
       },
+      transform: {
+        server(args) {
+          args.url = {
+            cors: {
+              allowOrigins: ["*"],
+              allowMethods: ["GET", "POST", "PUT", "DELETE"],
+              allowHeaders: [
+                "Authorization",
+                "Content-Type",
+                "Content-Length",
+                "x-client-ip",
+                "content-type"
+              ],
+              allowCredentials: true
+            }
+          };
+        }
+      },
       environment: {
         MONGODB: process.env.MONGODB!,
         SECRET_KEY: process.env.SECRET_KEY!,

@@ -5,12 +5,13 @@ import { buildSchema } from "type-graphql";
 import { resolvers } from "$lib/graphql/resolvers";
 import { renderGraphiQL } from "@graphql-yoga/render-graphiql";
 import { env } from "$env/dynamic/private";
+import { GraphQLError } from "graphql";
 
 const schema = await buildSchema({
   authChecker: ({ context: { locals } }) => {
-    if (locals.user.id) return true;
+    if (locals.user?.id) return true;
 
-    throw new Error("Not authenticated.");
+    throw new GraphQLError("Not authenticated.", { extensions: { code: "UNAUTHENTICATED" } });
   },
   resolvers
 });

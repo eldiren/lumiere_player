@@ -34,7 +34,7 @@ export class User {
   @Field(() => Boolean)
   public emailVerified!: boolean;
 
-  @Field(() => String)
+  @Field(() => String, { nullable: true })
   public username?: string | null | undefined;
 
   @Field(() => String)

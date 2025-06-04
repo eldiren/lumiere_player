@@ -1,7 +1,8 @@
-import mongoose, { Document } from "mongoose";
+import mongoose from "mongoose";
 import { Media, MediaModel, SmartQuery } from "$lib/server/models/Media";
 import { authCheck } from "$lib/server/util/check-auth";
 import type { Context, User } from "$lib/server/models/User";
+import { GraphQLError } from "graphql";
 
 import {
   Resolver,
@@ -23,7 +24,6 @@ import {
   flattenMetadataQuery,
   CollectionPositionType
 } from "$lib/server/util/media";
-import { GraphQLError } from "graphql";
 
 @InputType()
 class PlaylistInput {

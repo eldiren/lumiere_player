@@ -68,14 +68,14 @@ export class UserResolvers {
 
     if (!lookup.length) throw new GraphQLError("User not found");
 
-    const user = await UserModel.findOne({ $or: lookup });
-    if (user)
-      return {
-        ...(user as any)._doc,
-        isAdmin: isAdmin(context.locals.user)
-      };
+    const user = await UserModel.findOne({ $or: lookup }).lean();
 
-    throw new GraphQLError("User not found");
+    if (!user) throw new GraphQLError("User not found");
+
+    return {
+      ...user,
+      isAdmin: isAdmin(context.locals.user)
+    };
   }
 
   @Authorized()
@@ -126,6 +126,7 @@ export class UserResolvers {
         maxAge: parsedCookie.maxAge,
         path: parsedCookie.path!,
         httpOnly: parsedCookie.httpOnly,
+        secure: parsedCookie.secure,
         sameSite: parsedCookie.sameSite as boolean | "strict" | "lax" | "none" | undefined
       });
 
@@ -246,7 +247,7 @@ export class UserResolvers {
           $push: {
             acl: {
               userID: new mongoose.Types.ObjectId(principleID),
-              role: roles
+              roles
             }
           }
         });
