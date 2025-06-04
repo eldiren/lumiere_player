@@ -12,14 +12,7 @@
   import { emptyUser } from "./interfaces/user";
   import "material-icons/iconfont/material-icons.css";
   import AppYoutubeDialog from "./components/AppYoutubeDialog.svelte";
-  
-  import {
-    currentUser,
-    fetchingUser,
-    signup,
-    forgot,
-  } from "./components/AppStore";
-
+  import { currentUser, fetchingUser, signup, forgot } from "./components/AppStore";
 
   onMount(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);

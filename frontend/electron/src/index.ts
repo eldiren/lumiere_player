@@ -39,6 +39,12 @@ const getLocalRoot = (): string => {
   } else return "";
 };
 
+const getApiUrl = (): string => {
+  const apiUrl = storage.get("apiUrl");
+
+  return typeof apiUrl === "string" ? apiUrl : ""
+};
+
 // Graceful handling of unhandled errors.
 unhandled();
 
@@ -181,17 +187,17 @@ const appMenuBarMenuTemplate: (MenuItemConstructorOptions | MenuItem)[] = [
         click: () => {
           const focusedWindow = BrowserWindow.getFocusedWindow()?.webContents;
 
-          focusedWindow.send("onPreferences", getLocalRoot());
+          focusedWindow.send("onPreferences", { mediaDir: getLocalRoot(), apiUrl: getApiUrl() });
         },
       },
       ...(isMac
         ? ([
-            { type: "separator" },
-            { role: "services" },
-            { type: "separator" },
-            { role: "hide" },
-            { role: "unhide" },
-          ] as any)
+          { type: "separator" },
+          { role: "services" },
+          { type: "separator" },
+          { role: "hide" },
+          { role: "unhide" },
+        ] as any)
         : []),
       { type: "separator" },
       { role: "quit" },
@@ -390,6 +396,10 @@ ipcMain.handle("invokeLocalMediaPick", async () => {
   return "";
 });
 
+ipcMain.handle("invokeSaveApiUrl", async (event, data) => {
+  storage.set("apiUrl", data);
+});
+
 ipcMain.handle(
   "invokeAddMedia",
   async (
@@ -450,8 +460,8 @@ ipcMain.handle(
               value: raw
                 ? metadata.common.artist
                 : artist
-                ? artist
-                : metadata.common.artist,
+                  ? artist
+                  : metadata.common.artist,
             });
           if (metadata?.common.albumartist)
             metadataInput.push({
@@ -473,8 +483,8 @@ ipcMain.handle(
             value: metadata?.common.year
               ? metadata.common.year
               : year
-              ? year
-              : 0,
+                ? year
+                : 0,
           });
           metadataInput.push({
             name: "mediatype",

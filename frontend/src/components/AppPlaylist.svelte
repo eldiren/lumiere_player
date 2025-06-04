@@ -5,7 +5,7 @@
   import Dropzone from "svelte-file-dropzone";
   import IconButton from "@smui/icon-button";
   import CircularProgress from "@smui/circular-progress";
-  import Separator from "@smui/list/src/Separator.svelte";
+  import Separator from "@smui/list";
 
   import {
     type CreateMediaUrlsMutationData,
@@ -13,16 +13,12 @@
     MediaType,
     IDAlbums,
     IDLibrary,
-    IDQuickPlay,
+    IDQuickPlay
   } from "../interfaces/media";
 
   import { playlist, playlists, navNotifications, database } from "./AppStore";
 
-  import {
-    mutationStore,
-    getContextClient,
-    type OperationResultStore,
-  } from "@urql/svelte";
+  import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
 
   const client = getContextClient();
   let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;
@@ -42,14 +38,13 @@
     );
     const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
 
-    createMediaUrlsResult = mutationStore<
-      CreateMediaUrlsMutationData,
-      CreateMediaUrlsMutationVars
-    >({
-      client,
-      query: createMediaUrlsMutation,
-      variables: { fileNames },
-    });
+    createMediaUrlsResult = mutationStore<CreateMediaUrlsMutationData, CreateMediaUrlsMutationVars>(
+      {
+        client,
+        query: createMediaUrlsMutation,
+        variables: { fileNames }
+      }
+    );
   };
 
   $: if (
@@ -68,7 +63,7 @@
         url: signedUrls[i],
         completed: false,
         loaded: 0,
-        total: 0,
+        total: 0
       });
     }
   }
@@ -76,8 +71,7 @@
 
 <svelte:window
   on:online={() => {
-    if ($database.initialized && navigator.onLine)
-      database.sendOfflineMutations(client);
+    if ($database.initialized && navigator.onLine) database.sendOfflineMutations(client);
   }}
 />
 
@@ -102,7 +96,7 @@
             id: IDLibrary,
             name: "Library",
             mediaType: MediaType.Playlist,
-            offsetID: "",
+            offsetID: ""
           })}
       >
         Library
@@ -114,7 +108,7 @@
             id: IDAlbums,
             name: "Albums",
             mediaType: MediaType.Playlist,
-            offsetID: "",
+            offsetID: ""
           })}
       >
         Albums
@@ -126,7 +120,7 @@
             id: IDQuickPlay,
             name: "Quick Play",
             mediaType: MediaType.Playlist,
-            offsetID: "",
+            offsetID: ""
           })}
       >
         Quick Play
@@ -137,10 +131,7 @@
       {#if $playlists.fetching}
         <CircularProgress style="height: 32px; width: 32px;" indeterminate />
       {/if}
-      <IconButton
-        class="material-icons"
-        on:click={() => database.refreshPlaylists(client)}
-      >
+      <IconButton class="material-icons" on:click={() => database.refreshPlaylists(client)}>
         refresh
       </IconButton>
     </div>
@@ -152,7 +143,7 @@
               id: p._id,
               name: p.name,
               mediaType: p.mediaType,
-              offsetID: "",
+              offsetID: ""
             })}
         >
           <Text>{p.name}</Text>

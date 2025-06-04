@@ -9,63 +9,30 @@
   import MediaQuery from "./MediaQuery.svelte";
   import AppMediaMenu from "./AppMediaMenu.svelte";
   import AppNotification from "./AppNotification.svelte";
-  import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
-  import { getUserInfoQuery } from "../graphql";
-
-  import {
-    getContextClient,
-    queryStore,
-    type OperationResultStore,
-  } from "@urql/svelte";
+  import { getContextClient } from "@urql/svelte";
 
   import {
     appDrawerOpen,
     currentMedia,
-    currentUser,
     database,
     notificationDrawerOpen,
-    openPreferences,
+    getUserInfo,
+    openPreferences
   } from "./AppStore";
 
-  import Drawer, {
-    Scrim,
-    AppContent,
-    Content,
-    Header,
-    Title,
-  } from "@smui/drawer";
+  import Drawer, { Scrim, AppContent, Content, Header, Title } from "@smui/drawer";
 
   let tabs = [
     { label: "Media", icon: "music_note" },
     { label: "Playlist", icon: "playlist_play" },
-    { label: "Player", icon: "play_arrow" },
+    { label: "Player", icon: "play_arrow" }
   ];
 
   let selectedTab = tabs[0];
   const navHeight = 60;
+
   const client = getContextClient();
-
-  let getUserInfoResult: OperationResultStore<GetUserInfoData, GetUserInfoVars>;
-
-  $: if ($currentUser._id) {
-    getUserInfoResult = queryStore<GetUserInfoData, GetUserInfoVars>({
-      client,
-      query: getUserInfoQuery,
-      variables: {},
-    });
-  }
-
-  $: if (
-    $getUserInfoResult &&
-    !$getUserInfoResult.fetching &&
-    $getUserInfoResult.data
-  ) {
-    currentUser.set($getUserInfoResult.data.getUserInfo);
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ ...$getUserInfoResult.data.getUserInfo })
-    );
-  }
+  getUserInfo(client);
 
   if (typeof window.api !== "undefined") {
     const { onOpenFile } = window.api;
@@ -102,9 +69,7 @@
       {#if matches}
         <div class="mobileMain" style="--nav-height: {navHeight}px">
           <div
-            style={`display: ${
-              selectedTab.label === "Media" ? "grid" : "none"
-            }`}
+            style={`display: ${selectedTab.label === "Media" ? "grid" : "none"}`}
             class="mobileMedia"
           >
             <div class="mobileMediaList">
@@ -113,17 +78,13 @@
             <div><AppCtrls /></div>
           </div>
           <div
-            style={`display: ${
-              selectedTab.label === "Playlist" ? "block" : "none"
-            }`}
+            style={`display: ${selectedTab.label === "Playlist" ? "block" : "none"}`}
             class="mobilePlaylist"
           >
             <AppPlaylist />
           </div>
           <div
-            style={`display: ${
-              selectedTab.label === "Player" ? "block" : "none"
-            }`}
+            style={`display: ${selectedTab.label === "Player" ? "block" : "none"}`}
             class="mobilePlayer"
           >
             <AppPlayer />

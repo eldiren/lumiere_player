@@ -9,7 +9,7 @@ export const API = {
     ipcRenderer.on("onOpenFile", (_event, args) => {
       callback(args);
     }),
-  onPreferences: (callback: (data: string) => void) =>
+  onPreferences: (callback: (data: { mediaDir: string; apiUrl: string }) => void) =>
     ipcRenderer.on("onPreferences", (_event, args) => {
       callback(args);
     }),
@@ -28,6 +28,7 @@ export const API = {
       callback(args);
     }),
   invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
+  invokeSaveApiUrl: (data: string) => ipcRenderer.invoke("invokeSaveApiUrl", data),
   invokeAddMedia: (data: {
     processPath: string;
     addType: MediaAddType;

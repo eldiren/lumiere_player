@@ -5,6 +5,7 @@
   import IconButton from "@smui/icon-button";
 
   let localMediaDir = "";
+  let localApiUrl = "";
 
   const pickLocalMediaFolder = async () => {
     if (typeof window.api !== "undefined") {
@@ -15,24 +16,35 @@
   if (typeof window.api !== "undefined")
     window.api.onPreferences((data) => {
       openPreferences.set(true);
-      localMediaDir = data;
+      localMediaDir = data.mediaDir;
+      localApiUrl = data.apiUrl;
     });
 
-  $: localStorage.setItem("apiUrl", $apiUrl);
+  const saveApiUrl = async () => {
+    if (typeof window.api !== "undefined") {
+      await window.api.invokeSaveApiUrl(localApiUrl);
+    }
+
+    $apiUrl = localApiUrl;
+    localStorage.setItem("apiUrl", localApiUrl);
+  };
 </script>
 
 <Dialog bind:open={$openPreferences}>
   <Title>Preferences</Title>
   <Content>
-    <div style="padding: 20px">
-      <h2 style="visibility: hidden">Preferences Form</h2>
+    <div class="p-5">
+      <h2 class="hidden">Preferences Form</h2>
 
-      <div style="display: flex;">
-        <TextField label="Local Media Directory" bind:value={localMediaDir} />
-        <TextField label="API Url" bind:value={$apiUrl} />
-        <IconButton class="material-icons" on:click={pickLocalMediaFolder}
-          >folder</IconButton
-        >
+      <div class="flex flex-col gap-2">
+        <div>
+          <TextField label="Local Media Directory" bind:value={localMediaDir} />
+          <IconButton class="material-icons" on:click={pickLocalMediaFolder}>folder</IconButton>
+        </div>
+        <div>
+          <TextField label="API Url" bind:value={localApiUrl} />
+          <IconButton class="material-icons" on:click={saveApiUrl}>save</IconButton>
+        </div>
       </div>
     </div>
   </Content>

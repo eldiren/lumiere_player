@@ -4,7 +4,7 @@
   import { createArtUrlsMutation } from "../graphql";
   import { navNotifications } from "./AppStore";
   import { NavOperationType } from "../interfaces/navnotification";
-  import CircularProgress from "@smui/circular-progress/src/CircularProgress.svelte";
+  import CircularProgress from "@smui/circular-progress";
 
   import {
     getContextClient,
@@ -219,7 +219,8 @@
   }
 
   .carousel-image {
-    grid-row: 1; grid-column: 1;
+    grid-row: 1;
+    grid-column: 1;
     width: 10vw;
     height: 10vw;
     object-fit: contain;

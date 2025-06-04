@@ -4,7 +4,7 @@
   import TextField from "@smui/textfield";
   import Checkbox from "@smui/checkbox";
   import FormField from "@smui/form-field";
-  import Separator from "@smui/list/src/Separator.svelte";
+  import Separator from "@smui/list";
   import Select, { Option } from "@smui/select";
   import Button from "@smui/button";
   import IconButton from "@smui/icon-button";
@@ -13,30 +13,17 @@
   import { Role } from "../interfaces/user";
   import AppImgCarousel from "./AppImgCarousel.svelte";
 
-  import {
-    editMedia,
-    collections,
-    openInfo,
-    currentMedia,
-    database,
-  } from "./AppStore";
+  import { editMedia, collections, openInfo, currentMedia, database } from "./AppStore";
 
   import {
     type MediaUpdateInput,
     MediaUpdateType,
     CollectionPositionType,
     MediaType,
-    type MediaArt,
+    type MediaArt
   } from "../interfaces/media";
 
-  const frozenMeta = [
-    "location",
-    "playDate",
-    "playCount",
-    "size",
-    "totalTime",
-    "kind",
-  ];
+  const frozenMeta = ["location", "playDate", "playCount", "size", "totalTime", "kind"];
   const client = getContextClient();
   let formValues: { [index: string]: MediaUpdateInput } = {};
   let artList: MediaArt[] = [];
@@ -49,15 +36,14 @@
 
   const initValues = () => {
     if ($editMedia.length) {
-      if ($editMedia[0]._id === $currentMedia._id)
-        currentMedia.set($editMedia[0]);
+      if ($editMedia[0]._id === $currentMedia._id) currentMedia.set($editMedia[0]);
 
       artList = $editMedia[0].artwork.map((a) => ({
         fileName: a,
         file: null,
         fileData: "",
         edit: MediaUpdateType.Unchanged,
-        notificationIdx: -1,
+        notificationIdx: -1
       }));
 
       formValues = {};
@@ -65,19 +51,19 @@
       formValues["tags"] = {
         name: "tags",
         value: $editMedia[0].tags,
-        edit: MediaUpdateType.Unchanged,
+        edit: MediaUpdateType.Unchanged
       };
 
       formValues["name"] = {
         name: "name",
         value: $editMedia[0].name,
-        edit: MediaUpdateType.Unchanged,
+        edit: MediaUpdateType.Unchanged
       };
 
       formValues["description"] = {
         name: "description",
         value: $editMedia[0].description,
-        edit: MediaUpdateType.Unchanged,
+        edit: MediaUpdateType.Unchanged
       };
 
       for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
@@ -85,7 +71,7 @@
         formValues[m.name] = {
           name: m.name,
           value: m.value,
-          edit: MediaUpdateType.Unchanged,
+          edit: MediaUpdateType.Unchanged
         };
       }
     }
@@ -112,21 +98,19 @@
           case "read":
             return Role.READ;
         }
-      }),
+      })
     });
   };
 
   const handleInputAdd = () => {
     const nemName =
-      newMetadataName.charAt(0) === "@"
-        ? newMetadataName.substring(1)
-        : newMetadataName;
+      newMetadataName.charAt(0) === "@" ? newMetadataName.substring(1) : newMetadataName;
 
     if (!formValues[nemName]) {
       formValues[nemName] = {
         name: nemName,
         value: newMetadataName.charAt(0) === "@" ? [] : "",
-        edit: MediaUpdateType.Add,
+        edit: MediaUpdateType.Add
       };
     }
 
@@ -157,14 +141,14 @@
     database.addCollection(client, {
       collectionID: collectionSelect,
       mediaID: $editMedia.map((m) => m._id),
-      position: collectionPosition,
+      position: collectionPosition
     });
   };
 
   const handleCollectionDelete = (id: string) => {
     database.deleteCollection(client, {
       mediaID: $editMedia.map((m) => m._id),
-      collectionID: id,
+      collectionID: id
     });
   };
 
@@ -189,7 +173,6 @@
         value: artList.reduce((acc, cval) => {
           if (cval.edit === MediaUpdateType.Unchanged) {
             let fName = cval.fileName.split("/artwork/").slice(-1)[0];
-            console.log(`/artwork/${fName}`);
             acc.push(`/artwork/${fName}`);
           } else if (
             cval.edit === MediaUpdateType.Add &&
@@ -200,13 +183,13 @@
           }
 
           return acc;
-        }, [] as string[]),
+        }, [] as string[])
       });
     }
 
     database.updateMedia(client, {
       mediaID: $editMedia.map((m) => m._id),
-      updates,
+      updates
     });
   };
 
@@ -264,9 +247,7 @@
             <Option value={CollectionPositionType.Front}>Front</Option>
             <Option value={CollectionPositionType.Back}>Back</Option>
           </Select>
-          <IconButton class="material-icons" on:click={handleCollectionAdd}>
-            add
-          </IconButton>
+          <IconButton class="material-icons" on:click={handleCollectionAdd}>add</IconButton>
         </div>
       </div>
       {#if $currentUser.isAdmin}
@@ -316,11 +297,7 @@
                   autoComplete={["read", "write", "admin"]}
                 />
               </div>
-              <Button
-                style="margin: 10px"
-                variant="raised"
-                on:click={handleSetPermissions}
-              >
+              <Button style="margin: 10px" variant="raised" on:click={handleSetPermissions}>
                 Set Permissions
               </Button>
             </div>
@@ -342,9 +319,7 @@
       >
         <p style="margin-top: 15px">Metadata</p>
         <TextField label="New Field" bind:value={newMetadataName} />
-        <IconButton class="material-icons" on:click={handleInputAdd}>
-          add
-        </IconButton>
+        <IconButton class="material-icons" on:click={handleInputAdd}>add</IconButton>
       </div>
       <div style="paddingLeft: 10px">
         {#each Object.entries(formValues) as m}
@@ -396,9 +371,7 @@
                   e.stopPropagation();
                 }}
               >
-                {m[1].edit === MediaUpdateType.Delete
-                  ? "restore_from_trash"
-                  : "delete"}
+                {m[1].edit === MediaUpdateType.Delete ? "restore_from_trash" : "delete"}
               </IconButton>
             {/if}
           </div>
@@ -406,9 +379,7 @@
       </div>
     </Content>
     <Actions>
-      <Button variant="raised" color="primary" on:click={editSubmit}>
-        Update
-      </Button>
+      <Button variant="raised" color="primary" on:click={editSubmit}>Update</Button>
     </Actions>
   {:else}
     <Content>No media selected</Content>

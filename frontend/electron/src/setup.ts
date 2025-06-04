@@ -1,9 +1,4 @@
 import type { CapacitorElectronConfig } from '@capacitor-community/electron';
-import {
-  CapElectronEventEmitter,
-  CapacitorSplashScreen,
-  setupCapacitorElectronPlugins,
-} from '@capacitor-community/electron';
 import chokidar from 'chokidar';
 import type { MenuItemConstructorOptions } from 'electron';
 import { app, BrowserWindow, Menu, MenuItem, nativeImage, Tray, session } from 'electron';
@@ -11,6 +6,15 @@ import electronIsDev from 'electron-is-dev';
 import electronServe from 'electron-serve';
 import windowStateKeeper from 'electron-window-state';
 import { join } from 'path';
+import Store from "electron-store";
+
+import {
+  CapElectronEventEmitter,
+  CapacitorSplashScreen,
+  setupCapacitorElectronPlugins,
+} from '@capacitor-community/electron';
+
+const storage = new Store();
 
 // Define components for a watcher to detect when the webapp is changed so we can reload in Dev mode.
 const reloadWatcher = {
@@ -199,7 +203,9 @@ export class ElectronCapacitorApp {
     this.MainWindow.webContents.session.webRequest.onBeforeSendHeaders(
       (details, callback) => {
         const { requestHeaders } = details;
-        UpsertKeyValue(requestHeaders, 'Access-Control-Allow-Origin', ['https://player.example.com']);
+        const apiUrl = storage.get('apiUrl');
+
+        UpsertKeyValue(requestHeaders, 'Access-Control-Allow-Origin', [apiUrl]);
         callback({ requestHeaders });
       },
     );

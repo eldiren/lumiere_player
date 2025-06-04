@@ -6,6 +6,8 @@ import type { NavNotification } from "../interfaces/navnotification";
 import moment from "moment";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { nanoid } from "nanoid";
+import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
+import { getUserInfoQuery } from "../graphql";
 
 import type {
   GetUsersData,
@@ -109,7 +111,7 @@ export const appDrawerOpen = writable(false);
 export const notificationDrawerOpen = writable(false);
 export const isPlaylistEnd = writable(false);
 export const playbackSpeed = writable(1);
-export const apiUrl = writable("");
+export const apiUrl = writable(localStorage.getItem("apiUrl") || "");
 
 export const playlists = writable<{ data: Media[]; fetching: boolean }>({
   data: [],
@@ -167,6 +169,23 @@ export const currentUser = writable<User>({
   _id: "",
 } as User);
 
+export const getUserInfo = (client: Client) => {
+  const cuser = get(currentUser)
+  if (cuser._id) {
+    client
+      .query<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {})
+      .toPromise()
+      .then((res) => {
+        if (res.data) {
+          currentUser.set(res.data.getUserInfo);
+          localStorage.setItem(
+            "user",
+            JSON.stringify({ ...res.data.getUserInfo })
+          );
+        }
+      });
+  }
+}
 const createDatabase = () => {
   const { set, subscribe } = writable<{
     db: Loki | null;
@@ -1102,7 +1121,6 @@ const createDatabase = () => {
         .then((res) => {
           if (res.data) updateMedia(mItem, res.data.addPlay);
           if (res.error && mutationsColl) {
-            console.log("got error");
             mutationsColl.insert({
               _id: nanoid(10),
               query: addPlayMutation,
@@ -1169,7 +1187,7 @@ const createDatabase = () => {
           vars
         )
         .toPromise()
-        .then((_res) => {});
+        .then((_res) => { });
     },
     searchMedia: (client: Client, vars: GetSearchResultsQueryVars) => {
       const mediaColl = lokidb?.getCollection("media");
@@ -1285,7 +1303,7 @@ const createDatabase = () => {
                   localLocation: fileName,
                 });
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       }
