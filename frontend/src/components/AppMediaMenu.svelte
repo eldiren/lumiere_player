@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
   import { NavOperationType } from "../interfaces/navnotification";
-  import { StarRating } from "attractions";
+  import { StarRating } from "./lumiere-ui";
   import { Icon } from "@smui/button";
   import Accordion, { Panel, Header, Content } from "@smui-extra/accordion";
   import IconButton from "@smui/icon-button";
@@ -15,24 +15,22 @@
     navNotifications,
     playlist,
     appDrawerOpen,
-    database,
+    database
   } from "./AppStore";
 
   const client = getContextClient();
   let collectionPanelOpen = false;
   let rating: number;
 
-  const handleRatingChange = (e: any) => {
+  const handleRatingChange = () => {
     database.changeRating(client, {
       mediaID: $editMedia[0]._id,
-      rating: (e.detail.nativeEvent.target.__value * 100) / 5,
+      rating: (rating * 100) / 5
     });
   };
 
   const handleDownloadMedia = () => {
-    const mediaUri = $editMedia[0].metadata.find(
-      (e: any) => e.name === "location"
-    )?.value;
+    const mediaUri = $editMedia[0].metadata.find((e: any) => e.name === "location")?.value;
 
     if (mediaUri) {
       navNotifications.addNavNotification({
@@ -42,11 +40,11 @@
         operation: NavOperationType.Download,
         url: mediaUri,
         extraInfo: {
-          id: $editMedia[0]._id,
+          id: $editMedia[0]._id
         },
         completed: false,
         loaded: 0,
-        total: 0,
+        total: 0
       });
     }
 
@@ -58,14 +56,10 @@
 
 {#if $editMedia.length && $editMedia[0]._id}
   <List>
-    <StarRating
-      name="rating"
-      bind:value={rating}
-      on:change={handleRatingChange}
-    />
-    <Item
-      on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
-    >
+    <div style="display: flex; justify-content: center; width: 100%;">
+      <StarRating bind:value={rating} on:change={handleRatingChange} />
+    </div>
+    <Item on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}>
       <Text>Add To Quick Play</Text>
     </Item>
     <Item
@@ -80,19 +74,16 @@
       <Text>Download</Text>
     </Item>
     <Item
-      disabled={$editMedia[0].parents.filter(
-        (p) => p.parent.mediaType === MediaType.Album
-      ).length < 1}
+      disabled={$editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.Album).length <
+        1}
       on:click={() => {
-        const albumData = $editMedia[0].parents.find(
-          (p) => p.parent.mediaType === MediaType.Album
-        );
+        const albumData = $editMedia[0].parents.find((p) => p.parent.mediaType === MediaType.Album);
         if (albumData) {
           playlist.set({
             id: albumData.parent._id,
             name: albumData.parent.name,
             mediaType: MediaType.Album,
-            offsetID: "",
+            offsetID: ""
           });
         }
         appDrawerOpen.set(false);
@@ -104,9 +95,7 @@
       <Panel>
         <div style="padding: 0 8px; margin: 8px; font-size: 14px">
           <Header>
-            <div
-              style="display: flex; flex-direction: row; align-items: center;"
-            >
+            <div style="display: flex; flex-direction: row; align-items: center;">
               Show in Collection
               <IconButton slot="icon" toggle pressed={collectionPanelOpen}>
                 <Icon class="material-icons" on>expand_less</Icon>
@@ -124,7 +113,7 @@
                     id: p.parent._id,
                     name: p.parent.name,
                     mediaType: MediaType.Playlist,
-                    offsetID: $editMedia[0]._id,
+                    offsetID: $editMedia[0]._id
                   });
                 }}
               >
@@ -152,7 +141,7 @@
         file: null,
         fileData: "",
         edit: MediaUpdateType.Unchanged,
-        notificationIdx: -1,
+        notificationIdx: -1
       }))}
     />
 
@@ -162,11 +151,6 @@
 {:else}
   <div style="display: flex;">
     <p>No media selected</p>
-    <IconButton
-      class="material-icons"
-      on:click={() => appDrawerOpen.set(false)}
-    >
-      close
-    </IconButton>
+    <IconButton class="material-icons" on:click={() => appDrawerOpen.set(false)}>close</IconButton>
   </div>
 {/if}

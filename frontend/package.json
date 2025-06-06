@@ -71,7 +71,6 @@
     "@sveltejs/vite-plugin-svelte": "^2.5.3",
     "@tsconfig/svelte": "^3.0.0",
     "@types/lokijs": "^1.5.14",
-    "attractions": "^3.7.2",
     "env-cmd": "^10.1.0",
     "smui-theme": "^7.0.0",
     "svelte": "^4.2.20",
