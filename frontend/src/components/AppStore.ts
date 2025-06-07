@@ -171,9 +171,10 @@ export const currentUser = writable<User>({
 
 export const getUserInfo = (client: Client) => {
   const cuser = get(currentUser)
+
   if (cuser._id) {
     client
-      .query<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {})
+      .query<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {id: cuser._id, username: cuser.username})
       .toPromise()
       .then((res) => {
         if (res.data) {
