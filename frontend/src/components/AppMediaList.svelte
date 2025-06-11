@@ -12,7 +12,7 @@
   import {
     dndzone,
     overrideItemIdKeyNameBeforeInitialisingDndZones,
-    type DndEvent,
+    type DndEvent
   } from "svelte-dnd-action";
 
   import {
@@ -26,7 +26,7 @@
     database,
     mediaListHead,
     mediaList,
-    isPlaylistEnd,
+    isPlaylistEnd
   } from "./AppStore";
 
   export let style: any = undefined;
@@ -45,10 +45,10 @@
       playlist: {
         id: $playlist.id,
         name: $playlist.name,
-        mediaType: $playlist.mediaType,
+        mediaType: $playlist.mediaType
       },
       limit: 10,
-      mediaID: $playlist.offsetID,
+      mediaID: $playlist.offsetID
     });
   }
 
@@ -81,9 +81,7 @@
 
   $: if ($togglePrevMedia || $toggleNextMedia) {
     if ($togglePrevMedia) {
-      const mIdx = $mediaList.data.findIndex(
-        (e: Media) => e._id === $currentMedia._id
-      );
+      const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
       if (mIdx > 0) {
         const prevMedia: Media = $mediaList.data[mIdx - 1];
         if (prevMedia) database.getMedia(client, prevMedia._id, true);
@@ -92,9 +90,7 @@
     }
 
     if ($toggleNextMedia) {
-      const mIdx = $mediaList.data.findIndex(
-        (e: Media) => e._id === $currentMedia._id
-      );
+      const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
       if (mIdx < $mediaList.data.length) {
         const nextMedia: Media = $mediaList.data[mIdx + 1];
         if (nextMedia) database.getMedia(client, nextMedia._id, true);
@@ -115,36 +111,30 @@
   const handleOnDragEnd = (evt: CustomEvent<DndEvent<Media>>) => {
     listItems = evt.detail.items;
 
-    if (
-      [MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
-    ) {
+    if ([MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)) {
       const media: Media[] = $mediaList.data;
       if (media) {
         const srcIdx = media.findIndex((m) => m._id === evt.detail.info.id);
-        const destIdx = evt.detail.items.findIndex(
-          (m: Media) => m._id === evt.detail.info.id
-        );
-        const pIdx = media[destIdx].parents.findIndex(
-          (p) => p.parent._id === $playlist.id
-        );
+        const destIdx = evt.detail.items.findIndex((m: Media) => m._id === evt.detail.info.id);
+        const pIdx = media[destIdx].parents.findIndex((p) => p.parent._id === $playlist.id);
 
         if (srcIdx > -1 && destIdx > -1) {
           if ($playlist.id === IDQuickPlay)
             database.reorderQuickPlay({
               mediaID: evt.detail.info.id,
               destinationIdx: destIdx,
-              after: srcIdx < destIdx,
+              after: srcIdx < destIdx
             });
           else if (pIdx > -1)
             database.reorderPlaylist(client, {
               playlist: {
                 id: $playlist.id,
                 name: $playlist.name,
-                mediaType: $playlist.mediaType,
+                mediaType: $playlist.mediaType
               },
               mediaID: evt.detail.info.id,
               destinationOrder: media[destIdx].parents[pIdx].order,
-              after: srcIdx < destIdx,
+              after: srcIdx < destIdx
             });
         }
       }
@@ -203,10 +193,10 @@
               playlist: {
                 id: $playlist.id,
                 name: $playlist.name,
-                mediaType: $playlist.mediaType,
+                mediaType: $playlist.mediaType
               },
               limit: 10,
-              mediaID: "",
+              mediaID: ""
             });
           }}
         >
@@ -239,9 +229,7 @@
           {/if}
         </Button>
         {#if showSelect}
-          <IconButton class="material-icons" on:click={handleOpenInfo}>
-            more_vert
-          </IconButton>
+          <IconButton class="material-icons" on:click={handleOpenInfo}>more_vert</IconButton>
         {/if}
       </div>
     </Subheader>
@@ -250,7 +238,7 @@
         use:dndzone={{
           items: listItems,
           dragDisabled,
-          flipDurationMs,
+          flipDurationMs
         }}
         on:consider={handleConsider}
         on:finalize={handleOnDragEnd}
@@ -279,7 +267,7 @@
               id: $playlist.id,
               name: $playlist.name,
               mediaType: $playlist.mediaType,
-              offsetID: $mediaList.data.slice(-1)[0]._id,
+              offsetID: $mediaList.data.slice(-1)[0]._id
             });
           }}
         />

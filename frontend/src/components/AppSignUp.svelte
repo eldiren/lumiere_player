@@ -9,21 +9,17 @@
   import type {
     RegisterInput,
     RegisterMutationData,
-    RegisterMutationVars,
+    RegisterMutationVars
   } from "../interfaces/user";
 
-  import {
-    getContextClient,
-    mutationStore,
-    type OperationResultStore,
-  } from "@urql/svelte";
+  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
 
   const client = getContextClient();
   let formValues: RegisterInput = {
     username: "",
     email: "",
     password: "",
-    confirmPassword: "",
+    confirmPassword: ""
   };
   let validationErrors = {} as RegisterInput;
   let registerResult: OperationResultStore<RegisterMutationData>;
@@ -32,30 +28,22 @@
     registerResult = mutationStore<RegisterMutationData, RegisterMutationVars>({
       client,
       query: registerMutation,
-      variables: { registerInput: formValues },
+      variables: { registerInput: formValues }
     });
   };
 
   $: if ($registerResult && !$registerResult.fetching && $registerResult.data) {
     currentUser.set($registerResult.data.register);
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ ...$registerResult.data.register })
-    );
+    localStorage.setItem("user", JSON.stringify({ ...$registerResult.data.register }));
     signup.set(false);
   }
 
-  $: if (
-    $registerResult &&
-    !$registerResult.fetching &&
-    $registerResult.error
-  ) {
+  $: if ($registerResult && !$registerResult.fetching && $registerResult.error) {
     let errs: RegisterInput = {} as RegisterInput;
 
     $registerResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
       (e: { property: string; constraints: any }) => {
-        errs[e.property as keyof RegisterInput] =
-          e.constraints[Object.keys(e.constraints)[0]];
+        errs[e.property as keyof RegisterInput] = e.constraints[Object.keys(e.constraints)[0]];
       }
     );
 
@@ -66,15 +54,10 @@
 <div class="main">
   <div class="signupContent">
     <div>
-      <img
-        src={LumiereLogo}
-        style="width: 170px; height: 100%"
-        alt="Lumiere Player Logo"
-      />
+      <img src={LumiereLogo} style="width: 170px; height: 100%" alt="Lumiere Player Logo" />
     </div>
     <TextField
       invalid={validationErrors.username ? true : false}
-      name="username"
       label="Username"
       bind:value={formValues.username}
     >
@@ -82,7 +65,6 @@
     </TextField>
     <TextField
       invalid={validationErrors.email ? true : false}
-      name="email"
       label="Email"
       bind:value={formValues.email}
     >
@@ -92,7 +74,6 @@
     </TextField>
     <TextField
       invalid={validationErrors.password ? true : false}
-      name="password"
       label="Password"
       bind:value={formValues.password}
       type="password"
@@ -101,7 +82,6 @@
     </TextField>
     <TextField
       invalid={validationErrors.confirmPassword ? true : false}
-      name="confirmPassword"
       label="Confirm Password"
       bind:value={formValues.confirmPassword}
       type="password"
@@ -109,9 +89,7 @@
       <HelperText>{validationErrors.confirmPassword || ""}</HelperText>
     </TextField>
     <div class="createAccount">
-      <Button variant="raised" color="primary" on:click={signupUserSubmit}>
-        Create Account
-      </Button>
+      <Button variant="raised" color="primary" on:click={signupUserSubmit}>Create Account</Button>
     </div>
     <div class="account">
       <p>Already got an account?</p>

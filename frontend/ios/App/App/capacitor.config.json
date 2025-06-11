@@ -4,17 +4,11 @@
 	"bundledWebRuntime": false,
 	"webDir": "build",
 	"plugins": {
-		"SplashScreen": {
-			"launchShowDuration": 0
-		},
 		"CapacitorHttp": {
 			"enabled": true
 		}
 	},
 	"cordova": {},
-	"electron": {
-		"splashScreenEnabled": true
-	},
 	"server": {
 		"hostname": "player.example.com"
 	}

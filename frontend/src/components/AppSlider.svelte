@@ -30,7 +30,7 @@
     appearance: none;
     cursor: pointer;
     outline: none;
-    width:100%;
+    width: 100%;
     height: var(--height);
     background: #3f3f42;
   }

@@ -8,15 +8,7 @@
   import IconButton from "@smui/icon-button";
   import Tooltip, { Wrapper } from "@smui/tooltip";
 
-  import {
-    Item,
-    Separator,
-    Text,
-    PrimaryText,
-    SecondaryText,
-    Graphic,
-    Meta,
-  } from "@smui/list";
+  import { Item, Separator, Text, PrimaryText, SecondaryText, Graphic, Meta } from "@smui/list";
 
   export let media: Media;
   export let showSelect: boolean;
@@ -32,7 +24,7 @@
       [MediaType.VideoTrack]: "movie",
       [MediaType.Playlist]: "perm_media",
       [MediaType.Collection]: "perm_media",
-      [MediaType.Album]: "album",
+      [MediaType.Album]: "album"
     }[media.mediaType];
   }
 </script>
@@ -51,7 +43,7 @@
           id: media._id,
           name: media.name,
           mediaType: media.mediaType,
-          offsetID: "",
+          offsetID: ""
         });
         break;
     }
@@ -72,6 +64,7 @@
       on:touchstart={() => dispatch("startDrag")}
       on:mouseup={() => dispatch("stopDrag")}
       on:touchend={() => dispatch("stopDrag")}
+      role="presentation"
     >
       {#if media.artwork.length}
         <img
@@ -89,15 +82,11 @@
       <Icon class="material-icons">{mediaIcon}</Icon>
       {media.name}
     </PrimaryText>
-    <SecondaryText
-      >{media.metadata.find((e) => e.name === "artist")?.value || ""}
-    </SecondaryText>
+    <SecondaryText>{media.metadata.find((e) => e.name === "artist")?.value || ""}</SecondaryText>
   </Text>
   <Meta>
     <div style="display: flex; align-items: center">
-      <Icon class="material-icons"
-        >{database.isLocal(media._id) ? "storage" : ""}</Icon
-      >
+      <Icon class="material-icons">{database.isLocal(media._id) ? "storage" : ""}</Icon>
       {#if $playlist.id !== IDQuickPlay}
         <Wrapper>
           <IconButton
@@ -120,7 +109,7 @@
             on:click={(e) => {
               database.deleteCollection(client, {
                 mediaID: [media._id],
-                collectionID: IDQuickPlay,
+                collectionID: IDQuickPlay
               });
             }}
           >

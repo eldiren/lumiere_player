@@ -1,25 +1,19 @@
-import { CapacitorElectronConfig } from "@capacitor-community/electron";
+import { CapacitorConfig } from "@capacitor/cli";
 
-const config: CapacitorElectronConfig = {
+const config: CapacitorConfig = {
   appId: "com.lolumi.player",
   appName: "Lumiere Player",
   bundledWebRuntime: false,
   webDir: "build",
   plugins: {
-    SplashScreen: {
-      launchShowDuration: 0,
-    },
     CapacitorHttp: {
-      enabled: true,
-    },
+      enabled: true
+    }
   },
   cordova: {},
-  electron: {
-    splashScreenEnabled: true,
-  },
   server: {
-    hostname: "player.example.com",
-  },
+    hostname: "player.example.com"
+  }
 };
 
 export default config;

@@ -10,13 +10,7 @@
   import IconButton from "@smui/icon-button";
   import CircularProgress from "@smui/circular-progress";
 
-  import List, {
-    Item,
-    Text,
-    PrimaryText,
-    SecondaryText,
-    Meta,
-  } from "@smui/list";
+  import List, { Item, Text, PrimaryText, SecondaryText, Meta } from "@smui/list";
 
   interface YtMediaProcess {
     id: string;
@@ -37,7 +31,7 @@
       const res: MediaInput[] = await window.api.invokeYoutubeFetch({
         processPath,
         yID,
-        isPlaylist,
+        isPlaylist
       });
 
       nMedia = res.map((r) => {
@@ -55,7 +49,7 @@
         processPath,
         yID,
         isPlaylist,
-        downloadMedia: nMedia.map((m) => m.item),
+        downloadMedia: nMedia.map((m) => m.item)
       });
 
       database.addMedia(client, { media });
@@ -92,16 +86,8 @@
             <span slot="label">Playlist</span>
           </FormField>
           <div style="display: flex; gap: 10px">
-            <Button
-              variant="raised"
-              color="primary"
-              on:click={handleYoutubeFetch}
-            >
-              Fetch
-            </Button>
-            <Button variant="raised" color="primary" on:click={handleProcess}>
-              Process
-            </Button>
+            <Button variant="raised" color="primary" on:click={handleYoutubeFetch}>Fetch</Button>
+            <Button variant="raised" color="primary" on:click={handleProcess}>Process</Button>
           </div>
         </div>
         {#if processingFetch}
@@ -113,8 +99,8 @@
                 <Text>
                   <PrimaryText>{media.item.name}</PrimaryText>
                   <SecondaryText
-                    >{media.item.metadata.find((e) => e.name === "artist")
-                      ?.value || ""}</SecondaryText
+                    >{media.item.metadata.find((e) => e.name === "artist")?.value ||
+                      ""}</SecondaryText
                   >
                 </Text>
                 <Meta>

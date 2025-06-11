@@ -1,6 +1,6 @@
 {
   "name": "lumiere-player",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Media manager and player",
   "homepage": "",
   "author": {
@@ -8,6 +8,7 @@
     "email": "logicielumiere@gmail.com"
   },
   "private": true,
+  "main": "build-electron/main.js",
   "dependencies": {
     "@awesome-cordova-plugins/file-transfer": "^6.16.0",
     "@capacitor/core": "^5.7.8",
@@ -20,11 +21,15 @@
     "axios": "^1.9.0",
     "cordova-plugin-file": "^7.0.0",
     "cordova-plugin-file-transfer": "^1.7.1",
+    "electron-store": "^10.0.1",
     "graphql": "^16.11.0",
     "lokijs": "^1.5.12",
     "material-icons": "^1.13.14",
+    "mime-types": "^3.0.1",
     "moment": "^2.30.1",
+    "music-metadata": "^11.2.3",
     "nanoid": "^3.3.11",
+    "sanitize-filename": "^1.6.3",
     "urql": "^4.2.2"
   },
   "type": "module",
@@ -33,10 +38,12 @@
     "start:local": "env-cmd -e local vite",
     "start:dev:prod": "env-cmd -e dev:prod vite",
     "start:prod": "env-cmd -e prod vite",
-    "build": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron",
+    "start:electron": "npm-run-all --parallel start dev:electron",
+    "build": "vite build && npx cap copy",
     "build:ios": "env-cmd -e prod vite build && npx cap copy && npx cap sync ios && npx cap open ios",
-    "electron:start-live": "env-cmd -e dev vite build && npx cap copy && npx cap sync @capacitor-community/electron && cd electron && node ./live-runner.js",
-    "electron:make": "env-cmd -e prod vite build && npx cap copy && npx cap sync @capacitor-community/electron && cd electron && pnpm run electron:make",
+    "build:electron": "tsc --project electron/tsconfig.json",
+    "dev:electron": "pnpm run build:electron && env-cmd -e dev electron .",
+    "make:electron": "pnpm run build && pnpm run build:electron && electron-builder build -p always",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "prepcss": "pnpm run smui-theme-light && pnpm run smui-theme-dark",
@@ -58,7 +65,7 @@
     "@smui/linear-progress": "^7.0.0",
     "@smui/list": "^7.0.0",
     "@smui/menu": "^7.0.0",
-    "@smui/menu-surface": "7.0.0-beta.0",
+    "@smui/menu-surface": "^7.0.0",
     "@smui/paper": "^7.0.0",
     "@smui/ripple": "^7.0.0",
     "@smui/select": "^7.0.0",
@@ -71,7 +78,15 @@
     "@sveltejs/vite-plugin-svelte": "^2.5.3",
     "@tsconfig/svelte": "^3.0.0",
     "@types/lokijs": "^1.5.14",
+    "@types/mime-types": "^3.0.0",
+    "@types/node": "^24.0.0",
+    "electron": "^36.4.0",
+    "electron-builder": "^26.0.12",
     "env-cmd": "^10.1.0",
+    "npm-run-all": "^4.1.5",
+    "prettier": "^3.5.3",
+    "prettier-plugin-svelte": "^3.4.0",
+    "prettier-plugin-tailwindcss": "^0.6.12",
     "smui-theme": "^7.0.0",
     "svelte": "^4.2.20",
     "svelte-check": "^3.8.6",
@@ -83,6 +98,6 @@
     "svelte-waypoint": "^0.1.4",
     "tslib": "^2.8.1",
     "typescript": "^5.8.3",
-    "vite": "^3.2.11"
+    "vite": "^4.5.14"
   }
 }

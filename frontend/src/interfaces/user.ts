@@ -34,7 +34,7 @@ export interface User {
 
 export enum UserInfoType {
   Current = 1,
-  Profile,
+  Profile
 }
 
 export const emptyUser: User = {
@@ -46,7 +46,7 @@ export const emptyUser: User = {
   updatedAt: new Date(),
   isAdmin: false,
   followers: [],
-  following: [],
+  following: []
 };
 
 export interface AuthMutationData {

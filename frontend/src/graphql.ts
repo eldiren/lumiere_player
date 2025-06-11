@@ -98,11 +98,7 @@ export const getMediaQuery = gql`
 `;
 
 export const getPlaylistMediaQuery = gql`
-  query getPlaylistMedia(
-    $playlist: PlaylistInput!
-    $limit: Int!
-    $mediaID: ID!
-  ) {
+  query getPlaylistMedia($playlist: PlaylistInput!, $limit: Int!, $mediaID: ID!) {
     getPlaylistMedia(playlist: $playlist, limit: $limit, mediaID: $mediaID) {
       _id
       name
@@ -235,12 +231,7 @@ export const changeRatingMutation = gql`
 `;
 
 export const getSearchResultsQuery = gql`
-  query search(
-    $query: String!
-    $limit: Int!
-    $offset: Int!
-    $youtube: Boolean
-  ) {
+  query search($query: String!, $limit: Int!, $offset: Int!, $youtube: Boolean) {
     search(query: $query, limit: $limit, offset: $offset, youtube: $youtube) {
       _id
       name
@@ -352,16 +343,8 @@ export const addPlaylistMutation = gql`
 `;
 
 export const addToCollectionMutation = gql`
-  mutation addToCollection(
-    $mediaID: [ID]!
-    $collectionID: ID!
-    $position: Int!
-  ) {
-    addToCollection(
-      mediaID: $mediaID
-      collectionID: $collectionID
-      position: $position
-    ) {
+  mutation addToCollection($mediaID: [ID]!, $collectionID: ID!, $position: Int!) {
+    addToCollection(mediaID: $mediaID, collectionID: $collectionID, position: $position) {
       _id
       parents {
         parent {

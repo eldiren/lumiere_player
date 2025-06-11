@@ -19,14 +19,10 @@
     navNotifications,
     notificationDrawerOpen,
     database,
-    searchList,
+    searchList
   } from "./AppStore";
 
-  import {
-    getContextClient,
-    mutationStore,
-    type OperationResultStore,
-  } from "@urql/svelte";
+  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
 
   let searchMenu: Menu;
   let playlistAddMenu: Menu;
@@ -62,7 +58,7 @@
   $: database.searchMedia(client, {
     query: searchQuery,
     limit: 10,
-    offset: searchOffset,
+    offset: searchOffset
   });
 
   const searchMedia = () => {
@@ -78,7 +74,7 @@
 
     database.addPlaylist(client, {
       name: playlistName,
-      type: playlistType,
+      type: playlistType
     });
 
     playlistName = "";
@@ -91,28 +87,21 @@
       <div style="display: flex; gap: 5px; flex-direction: row;">
         <img
           style="width: 30px; height: 30px"
-          src={$currentUser.profileimg
-            ? $currentUser.profileimg
-            : DefaultProfile}
+          src={$currentUser.profileimg ? $currentUser.profileimg : DefaultProfile}
           alt="profile"
         />
         <p>{$currentUser.username}</p>
       </div>
       <div>
         <Wrapper>
-          <IconButton class="material-icons" on:click={logoutUser}>
-            logout
-          </IconButton>
+          <IconButton class="material-icons" on:click={logoutUser}>logout</IconButton>
           <Tooltip>Logout</Tooltip>
         </Wrapper>
       </div>
     </div>
     <div>|</div>
     <Wrapper>
-      <IconButton
-        class="material-icons"
-        on:click={() => playlistAddMenu.setOpen(true)}
-      >
+      <IconButton class="material-icons" on:click={() => playlistAddMenu.setOpen(true)}>
         playlist_add
       </IconButton>
       <Tooltip>Add Playlist or Collection</Tooltip>
@@ -123,21 +112,12 @@
           <Option value={2}>Playlist</Option>
           <Option value={4}>Collection</Option>
         </Select>
-        <TextField name="playlistName" label="Name" bind:value={playlistName} />
-        <Button
-          variant="raised"
-          style="margin-top: 5px"
-          on:click={handleAddPlaylist}
-        >
-          Add
-        </Button>
+        <TextField label="Name" bind:value={playlistName} />
+        <Button variant="raised" style="margin-top: 5px" on:click={handleAddPlaylist}>Add</Button>
       </div>
     </Menu>
     <Wrapper>
-      <IconButton
-        class="material-icons"
-        on:click={() => database.resetStore(client)}
-      >
+      <IconButton class="material-icons" on:click={() => database.resetStore(client)}>
         layers_clear
       </IconButton>
       <Tooltip>Clear store</Tooltip>
@@ -148,20 +128,16 @@
     <TextField
       on:click={() => searchMenu.setOpen(true)}
       on:keyup={searchMedia}
-      name="search"
       bind:value={searchInput}
       style="height:auto;"
     />
     <div>
       <IconButton style="position: relative;">
-        <IconButton
-          class="material-icons"
-          on:click={() => notificationDrawerOpen.set(true)}>info</IconButton
+        <IconButton class="material-icons" on:click={() => notificationDrawerOpen.set(true)}
+          >info</IconButton
         >
         {#if $navNotifications.length > 0}
-          <Badge aria-label="unread notification count"
-            >{$navNotifications.length}</Badge
-          >
+          <Badge aria-label="unread notification count">{$navNotifications.length}</Badge>
         {/if}
       </IconButton>
     </div>
@@ -172,20 +148,13 @@
         <List twoLine avatarList>
           {#if $searchList.data && $searchList.data.length > 0}
             {#each $searchList.data as res (res._id)}
-              <AppMediaListItem
-                media={res}
-                selected={false}
-                showSelect={false}
-              />
+              <AppMediaListItem media={res} selected={false} showSelect={false} />
             {/each}
           {:else}
             <p>No results</p>
           {/if}
           {#if $searchList.fetching}
-            <CircularProgress
-              style="height: 32px; width: 32px;"
-              indeterminate
-            />
+            <CircularProgress style="height: 32px; width: 32px;" indeterminate />
           {:else}
             <Waypoint
               once={false}

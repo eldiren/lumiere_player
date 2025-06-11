@@ -29,7 +29,7 @@
         files,
         raw,
         artist: raw ? undefined : artist,
-        year: raw ? undefined : year,
+        year: raw ? undefined : year
       });
 
       database.addMedia(client, { media: nMedia });
@@ -73,9 +73,7 @@
         <TextField label="Artist" bind:value={artist} />
         <TextField label="Year" bind:value={year} />
       </div>
-      <Button variant="raised" color="primary" on:click={handleProcess}>
-        Process
-      </Button>
+      <Button variant="raised" color="primary" on:click={handleProcess}>Process</Button>
     </div>
   </Content>
 </Dialog>

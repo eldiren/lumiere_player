@@ -1,6 +1,6 @@
 export enum NavOperationType {
   Download = 0,
-  Upload,
+  Upload
 }
 
 export interface NavNotification {

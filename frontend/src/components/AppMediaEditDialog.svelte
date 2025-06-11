@@ -356,7 +356,6 @@
                 style={`text-decoration: ${
                   m[1].edit === MediaUpdateType.Delete ? "line-through" : "none"
                 }`}
-                name={m[1].name}
                 label={m[1].name}
                 bind:value={m[1].value}
                 on:input={() => handleInputChange(m[1].name)}

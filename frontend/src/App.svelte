@@ -22,10 +22,7 @@
 </script>
 
 <UrqlContext>
-  <Paper
-    variant="unelevated"
-    style="height: 100vh; overflow: hidden; padding: 0px"
-  >
+  <Paper variant="unelevated" style="height: 100vh; overflow: hidden; padding: 0px">
     <AppMediaEditDialog />
     <AppPreferencesDialog />
     <AppSyncDbDialog />

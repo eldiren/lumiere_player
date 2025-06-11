@@ -6,23 +6,16 @@
   import List, { Item } from "@smui/list";
   import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
 
-  import {
-    database,
-    navNotifications,
-    notificationDrawerOpen,
-  } from "./AppStore";
+  import { database, navNotifications, notificationDrawerOpen, storageUrl } from "./AppStore";
 
   let activeID = "";
 
   $: {
     if ($navNotifications.length > 0) {
-      if ($navNotifications.find((n) => n.id === activeID)?.completed)
-        activeID = "";
+      if ($navNotifications.find((n) => n.id === activeID)?.completed) activeID = "";
 
       if (!activeID) {
-        const newNotitifications = $navNotifications.filter(
-          (n) => !n.completed
-        );
+        const newNotitifications = $navNotifications.filter((n) => !n.completed);
         if (newNotitifications.length > 0) {
           activeID = newNotitifications[0].id;
 
@@ -35,63 +28,52 @@
                     const { loaded, total } = progressEvent;
                     navNotifications.editNotification(activeID, {
                       loaded,
-                      total,
+                      total
                     });
-                  },
+                  }
                 })
                 .then(() => {
                   navNotifications.editNotification(activeID, {
-                    completed: true,
+                    completed: true
                   });
                   activeID = "";
                 })
                 .catch(() => {
                   navNotifications.editNotification(activeID, {
-                    note: "Failed: " + newNotitifications[0].note,
+                    note: "Failed: " + newNotitifications[0].note
                   });
                   activeID = "";
                 });
             }
-          } else if (
-            newNotitifications[0].operation == NavOperationType.Download
-          ) {
+          } else if (newNotitifications[0].operation == NavOperationType.Download) {
             if (newNotitifications[0].extraInfo?.id) {
               // decoding here because cordova file transfer double encodes encoded filenames
               // breaking ability to load them later, can remove later if using different library
-              const fileName = decodeURI(
-                newNotitifications[0].url.split("/").slice(-1)[0]
-              );
+              const fileName = decodeURI(newNotitifications[0].url.split("/").slice(-1)[0]);
 
               const fileTransferObject = new FileTransferObject();
               fileTransferObject.onProgress((event) => {
                 navNotifications.editNotification(activeID, {
                   loaded: event.loaded,
-                  total: event.total,
+                  total: event.total
                 });
               });
 
-              let downloadUrl = newNotitifications[0].url.replace(
-                import.meta.env.VITE_APP_MEDIA_URL,
-                ""
-              );
+              let downloadUrl = newNotitifications[0].url.replace($storageUrl, "");
 
-              if (downloadUrl === decodeURI(downloadUrl))
-                downloadUrl = encodeURI(downloadUrl);
+              if (downloadUrl === decodeURI(downloadUrl)) downloadUrl = encodeURI(downloadUrl);
 
               fileTransferObject
                 .download(
-                  `${import.meta.env.VITE_APP_MEDIA_URL}${downloadUrl}`,
+                  `${$storageUrl}${downloadUrl}`,
                   `cdvfile://localhost/persistent/${fileName}`,
                   true
                 )
                 .then(() => {
-                  database.addStorageMedia(
-                    newNotitifications[0].extraInfo.id,
-                    fileName
-                  );
+                  database.addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
 
                   navNotifications.editNotification(activeID, {
-                    completed: true,
+                    completed: true
                   });
                   activeID = "";
                 });
@@ -114,15 +96,12 @@
               <p>Completed</p>
               <IconButton
                 class="material-icons"
-                on:click={() =>
-                  navNotifications.removeNavNotification(notification.id)}
+                on:click={() => navNotifications.removeNavNotification(notification.id)}
                 >close</IconButton
               >
             </div>
           {:else}
-            <LinearProgress
-              progress={notification.loaded / notification.total}
-            />
+            <LinearProgress progress={notification.loaded / notification.total} />
           {/if}
         </div>
       </div>
@@ -132,9 +111,8 @@
 {#if $navNotifications.length === 0}
   <div style="display:flex;">
     <p>No notifications</p>
-    <IconButton
-      class="material-icons"
-      on:click={() => notificationDrawerOpen.set(false)}>close</IconButton
+    <IconButton class="material-icons" on:click={() => notificationDrawerOpen.set(false)}
+      >close</IconButton
     >
   </div>
 {/if}

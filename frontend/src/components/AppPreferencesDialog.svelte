@@ -1,11 +1,12 @@
 <script lang="ts">
   import Dialog, { Title, Content } from "@smui/dialog";
   import TextField from "@smui/textfield";
-  import { apiUrl, openPreferences } from "./AppStore";
+  import { apiUrl, openPreferences, storageUrl } from "./AppStore";
   import IconButton from "@smui/icon-button";
 
   let localMediaDir = "";
   let localApiUrl = "";
+  let localStorageUrl = "";
 
   const pickLocalMediaFolder = async () => {
     if (typeof window.api !== "undefined") {
@@ -18,15 +19,25 @@
       openPreferences.set(true);
       localMediaDir = data.mediaDir;
       localApiUrl = data.apiUrl;
+      localStorageUrl = data.storageUrl;
     });
 
   const saveApiUrl = async () => {
     if (typeof window.api !== "undefined") {
-      await window.api.invokeSaveApiUrl(localApiUrl);
+      window.api.invokeSaveApiUrl(localApiUrl);
     }
 
     $apiUrl = localApiUrl;
     localStorage.setItem("apiUrl", localApiUrl);
+  };
+
+  const saveStorageUrl = async () => {
+    if (typeof window.api !== "undefined") {
+      window.api.invokeSaveStorageUrl(localStorageUrl);
+    }
+
+    $storageUrl = localStorageUrl;
+    localStorage.setItem("storageUrl", localStorageUrl);
   };
 </script>
 
@@ -44,6 +55,10 @@
         <div>
           <TextField label="API Url" bind:value={localApiUrl} />
           <IconButton class="material-icons" on:click={saveApiUrl}>save</IconButton>
+        </div>
+        <div>
+          <TextField label="Storage Url" bind:value={localStorageUrl} />
+          <IconButton class="material-icons" on:click={saveStorageUrl}>save</IconButton>
         </div>
       </div>
     </div>

@@ -7,7 +7,6 @@
 */out-tsc
 */app-builds
 */release
-main.js
 src/**/*.js
 !src/karma.conf.js
 *.js.map
@@ -78,6 +77,7 @@ frontend/src/config.js
 # production
 */build
 *.build
+build-electron
 .serverless
 .webpack
 

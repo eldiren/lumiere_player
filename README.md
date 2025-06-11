@@ -4,7 +4,7 @@ Lumiere Player is a web and desktop based modern audio/video player. It supports
 
 ## Supported Platforms
 
-Lumiere Player uses Svelte, Apollo via Express, Capacitor and Electron. It supports Windows, macOS, Linux, iOS, and Android.
+Lumiere Player uses Svelte, Capacitor and Electron. It supports Windows, macOS, Linux, iOS, and Android.
 
 ## Dependencies
 
@@ -12,7 +12,7 @@ The dependencies are documented in the package.json
 
 ## Building and running
 
-You need your mongodb server url, and SMTP information. The required environment variables can be seen in the docker-compose.yml. You can use this command line to get a base64 encryption key for the auth
+You need your MongoDB server url, and SMTP information. The required environment variables can be seen in the docker-compose.yml. You can use this command line to get a base64 encryption key for the auth
 
 ```bash
 openssl rand -base64 32
@@ -43,14 +43,21 @@ cd frontend
 pnpm start
 ```
 
-or to run against production api
+To test desktop
 
 ```bash
 cd frontend
-pnpm run start:prod
+pnpm run start:electron
 ```
 
-To build final app
+To build final desktop app
+
+```bash
+cd frontend
+pnpm run make:electron
+```
+
+To build final mobile app
 
 ```bash
 cd frontend
@@ -61,12 +68,11 @@ npx cap copy
 To run use any of the three commands depending on your platform
 
 ```bash
-npx cap open @capacitor-community/electron
 npx cap open ios
 npx cap open android
 ```
 
-### To deploy to AWS with SST
+### To deploy API to AWS with SST
 
 Create a ~/.aws/credentials file
 
@@ -87,11 +93,13 @@ In this case we added a profile to the stage production, but you could easily ad
 Use SST to deploy to AWS
 
 ```bash
+cd api
 npx sst deploy --stage production
 ```
 
 ### To remove AWS resources
 
 ```bash
+cd api
 sst remove --stage production
 ```

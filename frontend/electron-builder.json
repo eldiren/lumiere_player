@@ -1,0 +1,29 @@
+{
+  "appId": "com.lolumi.lumiereplayer",
+  "productName": "Lumiere Player",
+  "copyright": "Copyright © 2025 Logiciel Lumiere",
+  "directories": {
+    "buildResources": "resources"
+  },
+  "files": ["assets/**/*", "build/**/*", "build-electron/**/*"],
+  "extraResources": ["build-electron/preload.cjs"],
+  "linux": {
+    "target": "AppImage",
+    "icon": "assets/appIcon.png",
+    "category": "Utility"
+  },
+  "mac": {
+    "category": "public.app-category.entertainment",
+    "target": "dmg",
+    "icon": "assets/appIcon.png"
+  },
+  "nsis": {
+    "allowElevation": true,
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  },
+  "win": {
+    "target": ["nsis", "portable"],
+    "icon": "assets/appIcon.ico"
+  }
+}

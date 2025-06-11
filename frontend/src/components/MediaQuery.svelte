@@ -1,37 +1,37 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount } from "svelte";
 
-  export let query: string
+  export let query: string;
 
-  let mql: MediaQueryList
-  let mqlListener
-  let wasMounted = false
-  let matches = false
+  let mql: MediaQueryList;
+  let mqlListener;
+  let wasMounted = false;
+  let matches = false;
 
   onMount(() => {
-    wasMounted = true
+    wasMounted = true;
     return () => {
-      removeActiveListener()
-    }
-  })
+      removeActiveListener();
+    };
+  });
 
   $: {
     if (wasMounted) {
-      removeActiveListener()
-      addNewListener(query)
+      removeActiveListener();
+      addNewListener(query);
     }
   }
 
   function addNewListener(query: string) {
-    mql = window.matchMedia(query)
-    mqlListener = (v) => (matches = v.matches)
-    mql.addEventListener('change', mqlListener)
-    matches = mql.matches
+    mql = window.matchMedia(query);
+    mqlListener = (v) => (matches = v.matches);
+    mql.addEventListener("change", mqlListener);
+    matches = mql.matches;
   }
 
   function removeActiveListener() {
     if (mql && mqlListener) {
-      mql.removeEventListener('change', mqlListener)
+      mql.removeEventListener("change", mqlListener);
     }
   }
 </script>

@@ -18,7 +18,7 @@
     duration,
     database,
     playbackSpeed,
-    muted,
+    muted
   } from "./AppStore";
 
   export let style = "";
@@ -38,8 +38,8 @@
     videoClass = fullscreen
       ? "videoContainerFull"
       : $currentMedia.mediaType === MediaType.VideoTrack
-      ? "videoContainerVideo"
-      : "videoContainerAudio";
+        ? "videoContainerVideo"
+        : "videoContainerAudio";
   }
 
   $: {
@@ -55,7 +55,7 @@
 
               const lFile = await Filesystem.readFile({
                 path: mData,
-                directory: Directory.Documents,
+                directory: Directory.Documents
               });
 
               mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
@@ -63,7 +63,7 @@
               try {
                 const lUri = await Filesystem.getUri({
                   path: mData,
-                  directory: Directory.Documents,
+                  directory: Directory.Documents
                 });
 
                 mediaUri = Capacitor.convertFileSrc(lUri.uri);
@@ -72,9 +72,7 @@
               }
             }
           } else {
-            mediaUri = $currentMedia.metadata.find(
-              (e: any) => e.name === "location"
-            )?.value;
+            mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
           }
         })().then(() => {
           lastID = $currentMedia._id;
@@ -82,30 +80,22 @@
           addedPlay = false;
           currentTime.set(0);
 
-          const artist = $currentMedia.metadata.find(
-            (m) => m.name === "artist"
-          )?.value;
+          const artist = $currentMedia.metadata.find((m) => m.name === "artist")?.value;
 
-          const album = $currentMedia.metadata.find(
-            (m) => m.name === "album"
-          )?.value;
+          const album = $currentMedia.metadata.find((m) => m.name === "album")?.value;
 
-          const artwork = $currentMedia.metadata.find(
-            (m) => m.name === "artwork"
-          )?.value;
+          const artwork = $currentMedia.metadata.find((m) => m.name === "artwork")?.value;
 
           videoPlayer.src = mediaUri;
 
           window.navigator.mediaSession.metadata = new MediaMetadata({
             title: $currentMedia.name,
             artist: artist ? artist : "",
-            album: album ? album : "",
+            album: album ? album : ""
           });
 
           if (artwork && artwork.length)
-            window.navigator.mediaSession.metadata["artwork"] = [
-              { src: artwork[0] },
-            ];
+            window.navigator.mediaSession.metadata["artwork"] = [{ src: artwork[0] }];
 
           videoPlayer.load();
           if ($playing) videoPlayer.play();
@@ -142,9 +132,7 @@
     }
   };
 
-  const processKeyDown = (
-    e: KeyboardEvent & { currentTarget: EventTarget & Window }
-  ) => {
+  const processKeyDown = (e: KeyboardEvent & { currentTarget: EventTarget & Window }) => {
     if ((e.target as HTMLElement).tagName !== "INPUT") {
       switch (e.code) {
         case "ArrowLeft":
@@ -209,7 +197,7 @@
 />
 
 <div bind:this={videoRoot}>
-  <div class={videoClass} {style} on:mousemove={handleCtrls}>
+  <div class={videoClass} {style} on:mousemove={handleCtrls} role="presentation">
     <div class="videoPlayer">
       <video
         bind:this={videoPlayer}
@@ -226,19 +214,14 @@
               addedPlay = true;
               accumulatedTime = 0;
               database.addPlay(client, {
-                mediaID: $currentMedia._id,
+                mediaID: $currentMedia._id
               });
             }
           }
         }}
         on:ended={handleEnd}
         on:click={() => togglePlay.set(true)}
-        ><track
-          src=""
-          kind="captions"
-          srclang="en"
-          label="english_captions"
-        /></video
+        ><track src="" kind="captions" srclang="en" label="english_captions" /></video
       >
     </div>
     <div class="ctrlsContainer" style="display: {ctrlsMode}">

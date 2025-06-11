@@ -6,9 +6,9 @@ export default defineConfig({
   plugins: [svelte()],
   base: "./",
   build: {
-    outDir: "build",
+    outDir: "build"
   },
   server: {
-    port: 3000,
-  },
+    port: 3000
+  }
 });

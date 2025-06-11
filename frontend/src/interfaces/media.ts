@@ -6,24 +6,24 @@ export enum MediaType {
   Playlist,
   Album,
   Collection,
-  YouTube,
+  YouTube
 }
 
 export enum MediaUpdateType {
   Unchanged = -1,
   Add = 0,
   Edit,
-  Delete,
+  Delete
 }
 
 export enum CollectionPositionType {
   Front = 0,
-  Back,
+  Back
 }
 
 export enum MediaAddType {
   New = 0,
-  Sync,
+  Sync
 }
 
 export interface MediaArt {
@@ -295,7 +295,7 @@ export const emptyMedia: Media = {
   artwork: [],
   description: "",
   smart: false,
-  smartQuery: "",
+  smartQuery: ""
 };
 
 export const IDUnknown = "000000000000000000000000";
