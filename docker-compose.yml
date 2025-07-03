@@ -31,5 +31,7 @@ services:
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASS=${SMTP_PASS}
       - SMTP_SENDER=${SMTP_SENDER}
+      - COOKIE_LOCATION=${COOKIE_LOCATION}
+      - YT_PROXY_URL=${YT_PROXY_URL}
     container_name: lumiere_player_api
     restart: unless-stopped

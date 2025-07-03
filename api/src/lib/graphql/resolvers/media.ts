@@ -31,7 +31,7 @@ const parseVal = (val: unknown) => {
 
   if (val === "") return val;
   else if (typeof val === "string") {
-    if (!isNaN(parseInt(val))) return parseInt(val);
+    if (!isNaN(Number(val)) && !isNaN(parseFloat(val))) return parseInt(val);
     else if (moment(val as MomentInput, dateFormats, true).isValid()) return new Date(val);
   }
 
@@ -376,7 +376,12 @@ export class MediaResolvers {
     let nMedia: Media | null = null;
     if (ytID) {
       try {
-        const ytInfo = await ytdl.getInfo(`http://www.youtube.com/watch?v=${ytID}`);
+        const cookies = await axios.get(env.COOKIE_LOCATION);
+
+        const agent = ytdl.createProxyAgent({ uri: env.YT_PROXY_URL }, cookies.data);
+        const ytInfo = await ytdl.getInfo(`http://www.youtube.com/watch?v=${ytID}`, {
+          agent
+        });
 
         nMedia = await MediaModel.findByIdAndUpdate(
           mediaID,
@@ -391,6 +396,7 @@ export class MediaResolvers {
           { new: true }
         );
       } catch (err) {
+        console.error(err);
         if (err instanceof MongooseError) throw new Error(err.message);
       }
     } else

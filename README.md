@@ -12,7 +12,7 @@ The dependencies are documented in the package.json
 
 ## Building and running
 
-You need your MongoDB server url, and SMTP information. The required environment variables can be seen in the docker-compose.yml. You can use this command line to get a base64 encryption key for the auth
+You need your MongoDB server url, and SMTP information. The youtube proxy can be any valid proxy on the web or something you setup since in a VPS(Goole, Microsoft, AWS) they IP might be blocked or difficult. The cookies will allow you to get age restricted videos and videos that are private; they can be obtained via EditThisCookie in a Chromium based browser. The required environment variables can be seen in the docker-compose.yml. You can use this command line to get a base64 encryption key for the auth
 
 ```bash
 openssl rand -base64 32
@@ -62,14 +62,14 @@ To build final mobile app
 ```bash
 cd frontend
 pnpm run build
-npx cap copy
+pnpx cap copy
 ```
 
 To run use any of the three commands depending on your platform
 
 ```bash
-npx cap open ios
-npx cap open android
+pnpx cap open ios
+pnpx cap open android
 ```
 
 ### To deploy API to AWS with SST
@@ -94,7 +94,7 @@ Use SST to deploy to AWS
 
 ```bash
 cd api
-npx sst deploy --stage production
+pnpx sst deploy --stage production
 ```
 
 ### To remove AWS resources

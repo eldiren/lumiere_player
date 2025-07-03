@@ -58,6 +58,8 @@ export default $config({
         SMTP_SENDER: process.env.SMTP_SENDER!,
         BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET!,
         BETTER_AUTH_URL: process.env.BETTER_AUTH_URL!,
+        COOKIE_LOCATION: process.env.COOKIE_LOCATION!,
+        YT_PROXY_URL: process.env.YT_PROXY_URL!,
         CERT_ARN: process.env.CERT_ARN!
       }
     });

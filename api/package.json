@@ -38,7 +38,7 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.817.0",
-    "@distube/ytdl-core": "^4.16.10",
+    "@distube/ytdl-core": "^4.16.12",
     "@tokenizer/s3": "^0.4.2",
     "@typegoose/typegoose": "^12.16.0",
     "aws-sdk": "^2.1692.0",
