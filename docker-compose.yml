@@ -13,7 +13,7 @@ services:
     build:
       context: .
       target: api
-    image: registry.example.com/lolumi/lumiere_player_api:0.2.3
+    image: registry.example.com/lolumi/lumiere_player_api:0.2.4
     environment:
       - MONGODB=${PLAYER_MONGODB_URI}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
@@ -21,9 +21,10 @@ services:
       - MEILISEARCH_API_KEY=${MEILISEARCH_API_KEY}
       - MEILISEARCH_HOST=${MEILISEARCH_HOST}
       - MEILISEARCH_INDEX=${MEILISEARCH_INDEX}
-      - S3_ENDPOINT=${S3_STORAGE_URL}
+      - S3_ENDPOINT=${S3_ENDPOINT}
       - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}
       - S3_ACCESS_SECRET_KEY=${S3_ACCESS_SECRET_KEY}
+      - STORAGE_URL=${STORAGE_URL}
       - ORIGIN=${ORIGIN}
       - YOUTUBE_API=${YOUTUBE_API_KEY}
       - SMTP_HOST=${SMTP_HOST}

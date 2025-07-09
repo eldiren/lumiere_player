@@ -228,10 +228,10 @@ export class MediaResolvers {
   ) {
     const pUrls: string[] = [];
     const s3bucket = new AWS.S3({
-      endpoint: process.env.S3_ENDPOINT!,
+      endpoint: env.S3_ENDPOINT!,
       credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!
+        accessKeyId: env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: env.S3_ACCESS_SECRET_KEY!
       },
       s3ForcePathStyle: true,
       signatureVersion: "v4",
@@ -262,10 +262,10 @@ export class MediaResolvers {
   ) {
     const pUrls: string[] = [];
     const s3bucket = new AWS.S3({
-      endpoint: process.env.S3_ENDPOINT!,
+      endpoint: env.S3_ENDPOINT!,
       credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.S3_ACCESS_SECRET_KEY!
+        accessKeyId: env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: env.S3_ACCESS_SECRET_KEY!
       },
       s3ForcePathStyle: true,
       signatureVersion: "v4",
