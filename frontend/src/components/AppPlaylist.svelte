@@ -63,7 +63,8 @@
         url: signedUrls[i],
         completed: false,
         loaded: 0,
-        total: 0
+        total: 0,
+        failed: false
       });
     }
   }

@@ -257,7 +257,7 @@ app.on("ready", async () => {
       responseHeaders: {
         ...details.responseHeaders,
         "Content-Security-Policy": [
-          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: lofile:`
+          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: lofile:; connect-src * 'unsafe-inline' data: lofile:;`
         ]
       }
     });

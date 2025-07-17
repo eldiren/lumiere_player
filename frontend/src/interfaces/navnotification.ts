@@ -11,6 +11,7 @@ export interface NavNotification {
   operation: NavOperationType;
   extraInfo?: any;
   completed: boolean;
+  failed: boolean;
   total: number;
   loaded: number;
 }

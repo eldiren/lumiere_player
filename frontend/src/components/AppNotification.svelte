@@ -15,7 +15,7 @@
       if ($navNotifications.find((n) => n.id === activeID)?.completed) activeID = "";
 
       if (!activeID) {
-        const newNotitifications = $navNotifications.filter((n) => !n.completed);
+        const newNotitifications = $navNotifications.filter((n) => !n.completed && !n.failed);
         if (newNotitifications.length > 0) {
           activeID = newNotitifications[0].id;
 
@@ -40,7 +40,8 @@
                 })
                 .catch(() => {
                   navNotifications.editNotification(activeID, {
-                    note: "Failed: " + newNotitifications[0].note
+                    note: "Failed: " + newNotitifications[0].note,
+                    failed: true
                   });
                   activeID = "";
                 });
