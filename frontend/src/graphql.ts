@@ -71,6 +71,7 @@ export const getMediaQuery = gql`
       _id
       name
       mediaType
+      smart
       tags
       parents {
         parent {
@@ -103,6 +104,7 @@ export const getPlaylistMediaQuery = gql`
       _id
       name
       mediaType
+      smart
       tags
       parents {
         parent {
@@ -129,28 +131,35 @@ export const getPlaylistMediaQuery = gql`
   }
 `;
 
-export const getPlaylistsQuery = gql`
-  query getPlaylists($limit: Int, $offset: Int) {
-    getPlaylists(limit: $limit, offset: $offset) {
+export const getMediaByTypeQuery = gql`
+  query getMediaByType($mediaType: [Int!]!, $limit: Int, $offset: Int) {
+    getMediaByType(mediaType: $mediaType, limit: $limit, offset: $offset) {
       _id
       name
       mediaType
       smart
-    }
-  }
-`;
-
-export const getCollectionsQuery = gql`
-  query getCollections($limit: Int, $offset: Int) {
-    getCollections(limit: $limit, offset: $offset) {
-      _id
-      name
-      mediaType
-      smart
+      tags
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        ancestors
+        order
+      }
+      rating
       metadata {
         name
         value
       }
+      bookmarks {
+        time
+        note
+      }
+      artwork
+      description
+      local
     }
   }
 `;

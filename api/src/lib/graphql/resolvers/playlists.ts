@@ -179,8 +179,9 @@ const processSmartQuery = async (
 export class PlaylistsResolvers {
   @Authorized()
   @Query(() => [Media])
-  async getPlaylists(
+  async getMediaByType(
     @Ctx() context: Context,
+    @Arg("mediaType", () => [Int!]) mediaType: number[],
     @Arg("limit", () => Int, { nullable: true }) limit?: number,
     @Arg("offset", () => Int, { nullable: true }) offset?: number
   ) {
@@ -190,42 +191,17 @@ export class PlaylistsResolvers {
     try {
       limit = limit ? limit : 0;
       offset = offset ? offset : 0;
-
-      const playlists = await MediaModel.find({
-        acl: authCheck(context.locals.user),
-        mediaType: MediaType.PLAYLIST
-      })
-        .limit(limit)
-        .skip(offset);
-
-      return playlists;
-    } catch (err) {
-      throw new Error(String(err));
-    }
-  }
-
-  @Authorized()
-  @Query(() => [Media])
-  async getCollections(
-    @Ctx() context: Context,
-    @Arg("limit", () => Int, { nullable: true }) limit?: number,
-    @Arg("offset", () => Int, { nullable: true }) offset?: number
-  ) {
-    if (!context.locals.user && !context.locals.session)
-      throw new GraphQLError("Unauthorized, not logged in");
-
-    try {
-      limit = limit ? limit : 0;
-      offset = offset ? offset : 0;
-      const playlists = await MediaModel.find({
-        $or: [{ mediaType: MediaType.PLAYLIST }, { mediaType: MediaType.COLLECTION }],
+      const media = await MediaModel.find({
+        $or: mediaType.map((mt) => ({
+          mediaType: mt
+        })),
         acl: authCheck(context.locals.user)
       })
         .sort({ name: 1 })
         .limit(limit)
         .skip(offset);
 
-      return playlists;
+      return media;
     } catch (err) {
       throw new Error(String(err));
     }

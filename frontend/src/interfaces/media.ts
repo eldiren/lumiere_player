@@ -95,15 +95,6 @@ export interface MediaUpdateInput {
   edit: number;
 }
 
-export interface GetPlaylistsData {
-  getPlaylists: Media[];
-}
-
-export interface GetPlaylistsVars {
-  limit?: number;
-  offset?: number;
-}
-
 export interface GetPlaylistMediaData {
   getPlaylistMedia: Media[];
 }
@@ -122,11 +113,12 @@ export interface GetMediaQueryVars {
   mediaID: string;
 }
 
-export interface GetCollectionsQueryData {
-  getCollections: Media[];
+export interface GetMediaByTypeQueryData {
+  getMediaByType: Media[];
 }
 
-export interface GetCollectionsQueryVars {
+export interface GetMediaByTypeQueryVars {
+  mediaType: MediaType[];
   limit?: number;
   offset?: number;
 }

@@ -17,9 +17,8 @@ import type {
 } from "../interfaces/user";
 
 import {
-  getCollectionsQuery,
+  getMediaByTypeQuery,
   getMediaQuery,
-  getPlaylistsQuery,
   getPlaylistMediaQuery,
   reorderPlaylistMutation,
   changeRatingMutation,
@@ -38,12 +37,10 @@ import {
 } from "../graphql";
 
 import {
-  type GetCollectionsQueryData,
-  type GetCollectionsQueryVars,
+  type GetMediaByTypeQueryData,
+  type GetMediaByTypeQueryVars,
   type GetMediaQueryData,
   type GetMediaQueryVars,
-  type GetPlaylistsData,
-  type GetPlaylistsVars,
   emptyMedia,
   MediaType,
   type PlaylistClient,
@@ -380,16 +377,18 @@ const createDatabase = () => {
         );
 
         client
-          .query<GetCollectionsQueryData, GetCollectionsQueryVars>(getCollectionsQuery, {})
+          .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+            mediaType: [MediaType.Playlist, MediaType.Collection]
+          })
           .toPromise()
           .then((res) => {
             if (res.data) {
-              res.data.getCollections.forEach((c) => {
+              res.data.getMediaByType.forEach((c) => {
                 const mItem: Media = mediaColl.findOne({ _id: c._id });
                 mItem ? mediaColl.update({ ...mItem, ...c }) : mediaColl.insert(c);
                 playlistsColl.insert({ _id: c._id, name: c.name, items: [] });
               });
-              collections.set(res.data.getCollections);
+              collections.set(res.data.getMediaByType);
             }
           });
       }
@@ -404,17 +403,19 @@ const createDatabase = () => {
       }
 
       client
-        .query<GetPlaylistsData, GetPlaylistsVars>(getPlaylistsQuery, {})
+        .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+          mediaType: [MediaType.Playlist]
+        })
         .toPromise()
         .then((res) => {
           if (res.data) {
-            res.data.getPlaylists.forEach((p) => {
+            res.data.getMediaByType.forEach((p) => {
               const mItem: Media = mediaColl.findOne({ _id: p._id });
               mItem ? mediaColl.update({ ...mItem, ...p }) : mediaColl.insert(p);
               playlistsColl.insert({ _id: p._id, name: p.name, items: [] });
             });
 
-            playlists.set({ data: res.data.getPlaylists, fetching: false });
+            playlists.set({ data: res.data.getMediaByType, fetching: false });
             lokidb.saveDatabase();
           }
 
@@ -432,15 +433,15 @@ const createDatabase = () => {
       }
 
       client
-        .query<GetPlaylistsData, GetPlaylistsVars>(
-          getPlaylistsQuery,
-          {},
+        .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(
+          getMediaByTypeQuery,
+          { mediaType: MediaType.Playlist },
           { requestPolicy: "network-only" }
         )
         .toPromise()
         .then((res) => {
           if (res.data) {
-            playlists.set({ data: res.data.getPlaylists, fetching: false });
+            playlists.set({ data: res.data.getMediaByType, fetching: false });
             lokidb.saveDatabase();
           }
         });
