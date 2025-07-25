@@ -1,6 +1,6 @@
 {
   "name": "lumiere-player",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Media manager and player",
   "homepage": "",
   "author": {
@@ -10,17 +10,11 @@
   "private": true,
   "main": "build-electron/main.js",
   "dependencies": {
-    "@awesome-cordova-plugins/file-transfer": "^6.16.0",
-    "@capacitor/core": "^5.7.8",
-    "@capacitor/filesystem": "^5.2.2",
-    "@capacitor/ios": "^5.7.8",
     "@urql/core": "^5.1.1",
     "@urql/exchange-auth": "^2.2.1",
     "@urql/exchange-graphcache": "^6.5.1",
     "@urql/svelte": "^4.2.3",
     "axios": "^1.9.0",
-    "cordova-plugin-file": "^7.0.0",
-    "cordova-plugin-file-transfer": "^1.7.1",
     "electron-store": "^10.0.1",
     "graphql": "^16.11.0",
     "lokijs": "^1.5.12",
@@ -39,8 +33,7 @@
     "start:dev:prod": "env-cmd -e dev:prod vite",
     "start:prod": "env-cmd -e prod vite",
     "start:electron": "npm-run-all --parallel start dev:electron",
-    "build": "vite build && npx cap copy",
-    "build:ios": "env-cmd -e prod vite build && npx cap copy && npx cap sync ios && npx cap open ios",
+    "build": "vite build",
     "build:electron": "tsc --project electron/tsconfig.json",
     "dev:electron": "pnpm run build:electron && env-cmd -e dev electron .",
     "make:electron": "pnpm run build && pnpm run build:electron && electron-builder build -p always",
@@ -51,7 +44,6 @@
     "smui-theme-dark": "npx smui-theme compile assets/css/smui-dark.css -i src/theme/dark"
   },
   "devDependencies": {
-    "@capacitor/cli": "^5.7.8",
     "@material/typography": "^14.0.0",
     "@smui-extra/accordion": "^7.0.0",
     "@smui-extra/badge": "^7.0.0",

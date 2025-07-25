@@ -6,17 +6,13 @@
   import { NavOperationType } from "../interfaces/navnotification";
   import CircularProgress from "@smui/circular-progress";
 
-  import {
-    getContextClient,
-    mutationStore,
-    type OperationResultStore,
-  } from "@urql/svelte";
+  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
 
   import {
     MediaUpdateType,
     type CreateArtUrlsMutationData,
     type CreateArtUrlsMutationVars,
-    type MediaArt,
+    type MediaArt
   } from "../interfaces/media";
 
   export let id = "";
@@ -43,32 +39,26 @@
 
         const newArt = {
           fileName:
-            artList.length > 0
-              ? `${id}_meta${artList.length - 1}.${ext}`
-              : `${id}_cover.${ext}`,
+            artList.length > 0 ? `${id}_meta${artList.length - 1}.${ext}` : `${id}_cover.${ext}`,
           file,
           fileData: "",
           edit: MediaUpdateType.Add,
-          notificationIdx: -1,
+          notificationIdx: -1
         };
 
         uploadList.push({ fName: newArt.fileName, idx: artList.length });
         artList = [...artList, newArt];
 
-        reader.onload = () =>
-          (artList[artIdx].fileData = reader.result as string);
+        reader.onload = () => (artList[artIdx].fileData = reader.result as string);
       }
     });
 
-    createArtUrlsResult = mutationStore<
-      CreateArtUrlsMutationData,
-      CreateArtUrlsMutationVars
-    >({
+    createArtUrlsResult = mutationStore<CreateArtUrlsMutationData, CreateArtUrlsMutationVars>({
       client,
       query: createArtUrlsMutation,
       variables: {
-        fileNames: uploadList.map((u) => u.fName),
-      },
+        fileNames: uploadList.map((u) => u.fName)
+      }
     });
   };
 
@@ -92,6 +82,7 @@
         completed: false,
         loaded: 0,
         total: 0,
+        failed: false
       });
 
       artList[uploadList[i].idx].notificationIdx = $navNotifications.length - 1;
@@ -100,11 +91,7 @@
 
   $: if (inputFiles) processFiles(Array.from(inputFiles));
 
-  $: if (
-    $createArtUrlsResult &&
-    !$createArtUrlsResult.fetching &&
-    $createArtUrlsResult.data
-  ) {
+  $: if ($createArtUrlsResult && !$createArtUrlsResult.fetching && $createArtUrlsResult.data) {
     processImgs();
     uploadList = [];
     fileInput.value = "";
@@ -161,8 +148,7 @@
                 z-index: 1;
                 justify-self: flex-end;
                 align-self: flex-end;"
-                progress={$navNotifications[artList[currentIdx].notificationIdx]
-                  .loaded /
+                progress={$navNotifications[artList[currentIdx].notificationIdx].loaded /
                   $navNotifications[artList[currentIdx].notificationIdx].total}
               />
             {:else}
@@ -178,9 +164,7 @@
                   artList.splice(currentIdx, 1);
                   artList = artList;
                   currentIdx =
-                    currentIdx > artList.length - 1 && artList.length
-                      ? artList.length - 1
-                      : 0;
+                    currentIdx > artList.length - 1 && artList.length ? artList.length - 1 : 0;
                 }}>delete</IconButton
               >
             {/if}
@@ -189,9 +173,7 @@
       </div>
     </Dropzone>
     <IconButton
-      class={currentIdx < artList.length - 1
-        ? "material-icons-two-tone"
-        : "material-icons"}
+      class={currentIdx < artList.length - 1 ? "material-icons-two-tone" : "material-icons"}
       on:click={goToNext}>navigate_next</IconButton
     >
   </div>

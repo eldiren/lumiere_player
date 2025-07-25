@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import { Capacitor } from "@capacitor/core";
   import AppSlider from "./AppSlider.svelte";
   import IconButton from "@smui/icon-button";
   import Button from "@smui/button";
@@ -23,16 +22,10 @@
     appDrawerOpen,
     database,
     playbackSpeed,
-    muted,
+    muted
   } from "./AppStore";
 
-  import List, {
-    Item,
-    Text,
-    PrimaryText,
-    SecondaryText,
-    Meta,
-  } from "@smui/list";
+  import List, { Item, Text, PrimaryText, SecondaryText, Meta } from "@smui/list";
 
   export let style: any = undefined;
   export let fullscreen = false;
@@ -52,8 +45,7 @@
   };
 
   $: {
-    artist =
-      $currentMedia.metadata.find((m) => m.name === "artist")?.value || "";
+    artist = $currentMedia.metadata.find((m) => m.name === "artist")?.value || "";
     album = $currentMedia.metadata.find((m) => m.name === "album")?.value || "";
   }
 </script>
@@ -66,33 +58,26 @@
 >
   <div
     class="playerCtrlContainer"
-    style="--ctrls-bg: {fullscreen
-      ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)'
-      : '#757575'}"
+    style="--ctrls-bg: {fullscreen ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)' : '#757575'}"
   >
     <div class="timeslider">
-      {#if !["ios", "android"].includes(Capacitor.getPlatform())}
-        <div class="vol">
-          <div
-            class="material-icons"
-            on:click={() => muted.set(!$muted)}
-            on:keypress={() => muted.set(!$muted)}
-          >
-            {$muted ? "volume_mute" : "volume_up"}
-          </div>
-          <div class="volSlider" id="volSlider">
-            <AppSlider min={0} max={1} step={0.01} bind:value={$vol} />
-          </div>
+      <div class="vol">
+        <div
+          class="material-icons"
+          on:click={() => muted.set(!$muted)}
+          on:keypress={() => muted.set(!$muted)}
+        >
+          {$muted ? "volume_mute" : "volume_up"}
         </div>
-      {/if}
+        <div class="volSlider" id="volSlider">
+          <AppSlider min={0} max={1} step={0.01} bind:value={$vol} />
+        </div>
+      </div>
       <AppSlider min={0} max={$duration || 1} bind:value={$currentTime} />
     </div>
 
     <div class="playCtrls">
-      <IconButton
-        class="material-icons"
-        on:click={() => ($togglePrevMedia = true)}
-      >
+      <IconButton class="material-icons" on:click={() => ($togglePrevMedia = true)}>
         skip_previous
       </IconButton>
       <IconButton
@@ -103,10 +88,7 @@
       >
         {$playing ? "pause" : "play_circle_filled"}
       </IconButton>
-      <IconButton
-        class="material-icons"
-        on:click={() => ($toggleNextMedia = true)}
-      >
+      <IconButton class="material-icons" on:click={() => ($toggleNextMedia = true)}>
         skip_next
       </IconButton>
     </div>
@@ -139,10 +121,7 @@
     </div>
 
     <div class="secondaryCtrls">
-      <IconButton
-        class="material-icons"
-        on:click={() => bookmarkAddMenu.setOpen(true)}
-      >
+      <IconButton class="material-icons" on:click={() => bookmarkAddMenu.setOpen(true)}>
         bookmark_add
       </IconButton>
 
@@ -155,7 +134,7 @@
                 mediaID: $currentMedia._id,
                 note: noteValue,
                 time: $currentTime,
-                ytID: ytbookmark ? noteValue : undefined,
+                ytID: ytbookmark ? noteValue : undefined
               });
 
               noteValue = "";
@@ -166,8 +145,7 @@
           </Button>
           <IconButton
             class={ytbookmark ? "material-icons" : "material-icons-two-tone"}
-            on:click={() => (ytbookmark = !ytbookmark)}
-            >subscriptions</IconButton
+            on:click={() => (ytbookmark = !ytbookmark)}>subscriptions</IconButton
           >
         </div>
 
@@ -184,7 +162,7 @@
                   on:click={() => {
                     database.removeBookmark(client, {
                       mediaID: $currentMedia._id,
-                      time: bookmark.time,
+                      time: bookmark.time
                     });
                   }}
                 >
@@ -208,22 +186,15 @@
               delete speedAnchorClasses[className];
               speedAnchorClasses = speedAnchorClasses;
             }
-          },
+          }
         }}
         bind:this={speedAnchor}
       >
-        <IconButton
-          class="material-icons"
-          on:click={() => speedMenu.setOpen(true)}
-        >
+        <IconButton class="material-icons" on:click={() => speedMenu.setOpen(true)}>
           speed
         </IconButton>
       </div>
-      <Menu
-        bind:this={speedMenu}
-        anchor={false}
-        bind:anchorElement={speedAnchor}
-      >
+      <Menu bind:this={speedMenu} anchor={false} bind:anchorElement={speedAnchor}>
         <List>
           {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
             <Item on:click={() => playbackSpeed.set(time)}>
@@ -234,10 +205,7 @@
           {/each}
         </List>
       </Menu>
-      <IconButton
-        class="material-icons"
-        on:click={() => toggleFullscreen.set(true)}
-      >
+      <IconButton class="material-icons" on:click={() => toggleFullscreen.set(true)}>
         fullscreen
       </IconButton>
       <IconButton class="material-icons" on:click={() => togglePip.set(true)}>

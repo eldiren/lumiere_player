@@ -1,7 +1,5 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import { Capacitor } from "@capacitor/core";
-  import { Filesystem, Directory } from "@capacitor/filesystem";
   import AppCtrls from "./AppCtrls.svelte";
   import { isFullscreen, setFullscreen } from "../utils/fullScreen";
   import { MediaType } from "../interfaces/media";
@@ -50,27 +48,19 @@
         (async () => {
           const mData = database.getLocalFilename($currentMedia._id);
           if (mData) {
-            if (Capacitor.getPlatform() === "web") {
-              if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
+            // TODO: Local filename stuff for if file was downloaded, we need to interact with Electron
+            // to get the file data and create an object url for play, otherwise we shouldn't get here
+            // since we don't want to allow downloads for web
+            /*
+            if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
 
-              const lFile = await Filesystem.readFile({
-                path: mData,
-                directory: Directory.Documents
-              });
+            const lFile = await Filesystem.readFile({
+              path: mData,
+              directory: Directory.Documents
+            });
 
-              mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
-            } else {
-              try {
-                const lUri = await Filesystem.getUri({
-                  path: mData,
-                  directory: Directory.Documents
-                });
-
-                mediaUri = Capacitor.convertFileSrc(lUri.uri);
-              } catch (err) {
-                console.log(err);
-              }
-            }
+            mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
+            */
           } else {
             mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
           }
@@ -157,7 +147,7 @@
   };
 
   $: if ($toggleFullscreen) {
-    setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
+    setFullscreen(videoRoot);
     fullscreen = isFullscreen();
 
     toggleFullscreen.set(false);

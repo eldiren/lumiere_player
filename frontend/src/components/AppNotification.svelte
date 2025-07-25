@@ -4,8 +4,6 @@
   import { NavOperationType } from "../interfaces/navnotification";
   import IconButton from "@smui/icon-button";
   import List, { Item } from "@smui/list";
-  import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
-
   import { database, navNotifications, notificationDrawerOpen, storageUrl } from "./AppStore";
 
   let activeID = "";
@@ -52,32 +50,11 @@
               // breaking ability to load them later, can remove later if using different library
               const fileName = decodeURI(newNotitifications[0].url.split("/").slice(-1)[0]);
 
-              const fileTransferObject = new FileTransferObject();
-              fileTransferObject.onProgress((event) => {
-                navNotifications.editNotification(activeID, {
-                  loaded: event.loaded,
-                  total: event.total
-                });
-              });
-
               let downloadUrl = newNotitifications[0].url.replace($storageUrl, "");
 
               if (downloadUrl === decodeURI(downloadUrl)) downloadUrl = encodeURI(downloadUrl);
 
-              fileTransferObject
-                .download(
-                  `${$storageUrl}${downloadUrl}`,
-                  `cdvfile://localhost/persistent/${fileName}`,
-                  true
-                )
-                .then(() => {
-                  database.addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
-
-                  navNotifications.editNotification(activeID, {
-                    completed: true
-                  });
-                  activeID = "";
-                });
+              // TODO: need to interface with electron to download file otherwise disable this since we don't want to do it for web
             }
           }
         }

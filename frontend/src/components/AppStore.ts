@@ -4,7 +4,6 @@ import { writable, get } from "svelte/store";
 import type { Client } from "urql";
 import type { NavNotification } from "../interfaces/navnotification";
 import moment from "moment";
-import { Directory, Filesystem } from "@capacitor/filesystem";
 import { nanoid } from "nanoid";
 import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
 import { getUserInfoQuery } from "../graphql";
@@ -435,7 +434,7 @@ const createDatabase = () => {
       client
         .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(
           getMediaByTypeQuery,
-          { mediaType: MediaType.Playlist },
+          { mediaType: [MediaType.Playlist] },
           { requestPolicy: "network-only" }
         )
         .toPromise()
@@ -1219,6 +1218,9 @@ const createDatabase = () => {
 
           if (mediaUri) {
             const fileName = mediaUri.split("/").slice(-1)[0];
+
+            // TODO: Need to use Electron instead to stat the file system and find out if the file already exists
+            /*
             Filesystem.stat({
               path: fileName,
               directory: Directory.Documents
@@ -1229,7 +1231,7 @@ const createDatabase = () => {
                   localLocation: fileName
                 });
               })
-              .catch(() => {});
+              .catch(() => {});*/
           }
         }
       }

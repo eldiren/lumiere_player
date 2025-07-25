@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1753399159982,
+      "tag": "0000_dapper_shotgun",
+      "breakpoints": true
+    }
+  ]
+}

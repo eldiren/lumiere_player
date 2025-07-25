@@ -1,0 +1,87 @@
+import { TouchableOpacity, Image, View } from "react-native";
+import { MovingText } from "./MovingText";
+import { useAppProvider } from "./AppProvider";
+import MaterialIcons from "@react-native-vector-icons/material-icons";
+import { router } from "expo-router";
+import { useEffect, useRef } from "react";
+import { useEventListener } from "expo";
+import { useStore } from "./AppStore";
+
+const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
+  const { displayedMedia, play, isPlaying, player } = useAppProvider();
+  const { addPlay } = useStore();
+  const accumulatedTime = useRef(0);
+  const addedPlay = useRef(false);
+
+  useEffect(() => {
+    if (displayedMedia) {
+      accumulatedTime.current = 0;
+      addedPlay.current = false;
+    }
+  }, [displayedMedia]);
+
+  useEventListener(player, "playToEnd", () => {});
+  useEventListener(player, "statusChange", () => {
+    if (player.status === "readyToPlay" && isPlaying) player.play();
+  });
+  useEventListener(player, "timeUpdate", () => {
+    if (!addedPlay.current) {
+      accumulatedTime.current = accumulatedTime.current + 1;
+      if (accumulatedTime.current > 60 || accumulatedTime.current > player.duration * 0.4) {
+        addedPlay.current = true;
+        accumulatedTime.current = 0;
+        addPlay(displayedMedia?.id);
+      }
+    }
+  });
+
+  const handlePress = () => {
+    router.navigate("/player");
+  };
+
+  if (!displayedMedia) return null;
+
+  return (
+    <TouchableOpacity
+      onPress={handlePress}
+      activeOpacity={0.9}
+      className={`flex-row items-center rounded-sm bg-neutral-800 p-4 py-2 ${className}`}
+    >
+      <>
+        {displayedMedia?.artwork.length ? (
+          <Image
+            source={{
+              uri: `${displayedMedia.artwork[0]}`
+            }}
+            className="h-10 w-10 object-contain"
+          />
+        ) : (
+          <MaterialIcons name="help" size={64} color="#71717a" />
+        )}
+
+        <View className="ml-2 flex-1 overflow-hidden">
+          <MovingText
+            className="text-zinc-800 dark:text-zinc-200"
+            text={displayedMedia?.name ?? ""}
+            animationThreshold={25}
+          />
+        </View>
+
+        <View className="flex-row items-center gap-5">
+          <TouchableOpacity onPress={() => play()}>
+            {isPlaying ? (
+              <MaterialIcons name="pause" size={24} color="#71717a" />
+            ) : (
+              <MaterialIcons name="play-arrow" size={24} color="#71717a" />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => null}>
+            <MaterialIcons name="skip-next" size={24} color="#71717a" />
+          </TouchableOpacity>
+        </View>
+      </>
+    </TouchableOpacity>
+  );
+};
+
+export default FloatingPlayer;

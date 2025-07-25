@@ -4,7 +4,7 @@ Lumiere Player is a web and desktop based modern audio/video player. It supports
 
 ## Supported Platforms
 
-Lumiere Player uses Svelte, Capacitor and Electron. It supports Windows, macOS, Linux, iOS, and Android.
+Lumiere Player uses Svelte, React Native, Expo, and Electron. It supports Windows, macOS, Linux, iOS, and Android.
 
 ## Dependencies
 
@@ -57,19 +57,52 @@ cd frontend
 pnpm run make:electron
 ```
 
-To build final mobile app
+To make development build for mobile use expo doctor to check and make sure package are on the correct versions
 
 ```bash
-cd frontend
-pnpm run build
-pnpx cap copy
+pnpx expo-doctor
+pnpx expo install --check
 ```
 
-To run use any of the three commands depending on your platform
+To test mobile
 
 ```bash
-pnpx cap open ios
-pnpx cap open android
+cd expo
+pnpm start
+```
+
+Migrations
+Drizzle migrations for mobile are located in expo/drizzle. If you want to completely revamp the scheme you could delete it and run the command below, or if settled running it will add the alterations to the schema
+
+```bash
+pnpm run db:generate
+```
+
+Once the dev server is running you can hit shift+m and pick Open expo-drizzle-studio-plugin to debug and view the sqlite database.
+
+Then to build you can run iOS, Android or both on EAS with commands below
+
+```bash
+cd expo
+eas build --platform ios --profile development
+eas build --platform android --profile development
+eas build --profile development
+```
+
+To build final mobile app on EAS you can run iOS, Android or both with commands below
+
+```bash
+cd expo
+eas build --platform ios --profile production
+eas build --platform android --profile production
+eas build --profile production
+```
+
+To run/build the app app locally for Android or iOS you'll need Android Studio/XCode and you can run:
+
+```
+pnpm exec expo run:android
+pnpm exec expo run:ios
 ```
 
 ### To deploy API to AWS with SST
