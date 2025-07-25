@@ -10,10 +10,84 @@ import * as schema from "@/db/schema";
 import { artwork, bookmarks, media, mediaArtwork, mediaTags, tags } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { defineRelations } from "drizzle-orm";
+/*
+export const mediaRelations = relations(media, ({ many }) => ({
+  bookmarks: many(bookmarks),
+  tags: many(mediaTags),
+  parents: many(parents),
+  artwork: many(artwork)
+}));
+
+export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
+  media: one(media, {
+    fields: [bookmarks.mediaId],
+    references: [media.id]
+  })
+}));
+
+export const parentsRelations = relations(parents, ({ one }) => ({
+  parent: one(media, {
+    fields: [parents.parentId],
+    references: [media.id],
+    relationName: "parent"
+  }),
+  mediaItem: one(media, {
+    fields: [parents.mediaId],
+    references: [media.id],
+    relationName: "mediaItem"
+  })
+}));
+
+export const mediaTagsRelations = relations(mediaTags, ({ one }) => ({
+  media: one(media, {
+    fields: [mediaTags.mediaId],
+    references: [media.id]
+  }),
+  tag: one(tags, {
+    fields: [mediaTags.tagId],
+    references: [tags.tag]
+  })
+}));
+
+export const tagsRelations = relations(tags, ({ many }) => ({
+  media: many(mediaTags)
+}));
+
+
+*/
+
+const relations = defineRelations(schema, (r) => ({
+  media: {
+    bookmarks: r.many.bookmarks({
+      from: r.bookmarks.mediaId,
+      to: r.media.id
+    }),
+    tags: r.many.tags({
+      from: r.tags.tag,
+      to: r.media.id
+    }),
+    parents: r.many.parents({
+      from: r.parents.parentId,
+      to: r.media.id
+    }),
+    artwork: r.many.artwork({
+      from: r.artwork.artwork,
+      to: r.media.id
+    })
+  },
+  tags: {
+    media: r.many.media()
+  },
+  parents: {
+    parent: r.one.media(),
+    media: r.one.media()
+  }
+}));
 
 const databaseName = "player.db";
 const expoDB = openDatabaseSync(databaseName);
-const db = drizzle(expoDB, { schema });
+const db = drizzle(expoDB, { relations });
 
 const addMediaToDB = async (newMedia: MediaItemType[]) => {
   await db.transaction(async (tx) => {
@@ -29,7 +103,7 @@ const addMediaToDB = async (newMedia: MediaItemType[]) => {
 
       try {
         const existingItem = await db.query.media.findFirst({
-          where: (media, { eq }) => eq(media.id, mediaItem.id)
+          where: { id: mediaItem.id }
         });
 
         if (existingItem) {
@@ -48,7 +122,7 @@ const addMediaToDB = async (newMedia: MediaItemType[]) => {
             await tx.insert(media).values(nItem);
             for (const art of mediaItem.artwork) {
               const existingArt = await db.query.artwork.findFirst({
-                where: (a, { eq }) => eq(a.artwork, art)
+                where: { artwork: art }
               });
               if (!existingArt) {
                 await tx.insert(artwork).values({ artwork: art });
@@ -59,7 +133,7 @@ const addMediaToDB = async (newMedia: MediaItemType[]) => {
             }
             for (const tag of mediaItem.tags) {
               const existingTag = await db.query.tags.findFirst({
-                where: (t, { eq }) => eq(t.tag, tag)
+                where: { tag: tag }
               });
               if (!existingTag) {
                 await tx.insert(tags).values({ tag });
@@ -121,37 +195,19 @@ export const useStore = () => {
                     }
                   },
                   tags: {
-                    columns: {},
-                    with: {
-                      tag: {
-                        columns: {
-                          tag: true
-                        }
-                      }
+                    columns: {
+                      tag: true
                     }
                   },
                   artwork: {
-                    columns: {},
-                    with: {
-                      artwork: {
-                        columns: {
-                          artwork: true
-                        }
-                      }
+                    columns: {
+                      artwork: true
                     }
                   },
                   parents: {
                     columns: {
                       parentId: true,
                       order: true
-                    },
-                    with: {
-                      mediaItem: {
-                        columns: {
-                          name: true,
-                          id: true
-                        }
-                      }
                     }
                   }
                 }
@@ -168,7 +224,7 @@ export const useStore = () => {
           default:
             try {
               playlistItem = await db.query.media.findFirst({
-                where: (media, { eq }) => eq(media.id, playlist.id),
+                where: { id: playlist.id },
                 with: {
                   bookmarks: {
                     columns: {
@@ -177,82 +233,42 @@ export const useStore = () => {
                     }
                   },
                   tags: {
-                    columns: {},
-                    with: {
-                      tag: {
-                        columns: {
-                          tag: true
-                        }
-                      }
-                    }
+                    columns: { tag: true }
                   },
                   artwork: {
-                    columns: {},
-                    with: {
-                      artwork: {
-                        columns: {
-                          artwork: true
-                        }
-                      }
-                    }
+                    columns: { artwork: true }
                   },
                   parents: {
                     columns: {
                       parentId: true,
                       order: true
-                    },
-                    with: {
-                      mediaItem: {
-                        columns: {
-                          name: true,
-                          id: true
-                        }
-                      }
                     }
                   }
                 }
               });
 
               if (playlistItem) {
-                fMedia = await db.query.media.findMany({
-                  where: (media, { eq }) => eq(schema.parents.parentId, playlist.id),
+                fMedia = await db.query.parents.findMany({
+                  where: { parentId: playlist.id },
                   with: {
-                    bookmarks: {
-                      columns: {
-                        note: true,
-                        time: true
-                      }
-                    },
-                    tags: {
-                      columns: {},
+                    media: {
                       with: {
-                        tag: {
+                        bookmarks: {
                           columns: {
-                            tag: true
+                            note: true,
+                            time: true
                           }
-                        }
-                      }
-                    },
-                    artwork: {
-                      columns: {},
-                      with: {
+                        },
+                        tags: {
+                          columns: { tag: true }
+                        },
                         artwork: {
+                          columns: { artwork: true }
+                        },
+                        parents: {
                           columns: {
-                            artwork: true
-                          }
-                        }
-                      }
-                    },
-                    parents: {
-                      columns: {
-                        parentId: true,
-                        order: true
-                      },
-                      with: {
-                        mediaItem: {
-                          columns: {
-                            name: true,
-                            id: true
+                            parentId: true,
+                            order: true
                           }
                         }
                       }

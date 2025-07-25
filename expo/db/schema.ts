@@ -1,4 +1,3 @@
-import { relations } from "drizzle-orm";
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 export const bookmarks = sqliteTable("bookmarks", {
@@ -57,60 +56,3 @@ export const parents = sqliteTable("parents", {
     .references(() => media.id),
   order: text()
 });
-
-export const mediaRelations = relations(media, ({ many }) => ({
-  bookmarks: many(bookmarks),
-  tags: many(mediaTags),
-  parents: many(parents),
-  artwork: many(mediaArtwork)
-}));
-
-export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
-  media: one(media, {
-    fields: [bookmarks.mediaId],
-    references: [media.id]
-  })
-}));
-
-export const parentsRelations = relations(parents, ({ one }) => ({
-  parent: one(media, {
-    fields: [parents.parentId],
-    references: [media.id],
-    relationName: "parent"
-  }),
-  mediaItem: one(media, {
-    fields: [parents.mediaId],
-    references: [media.id],
-    relationName: "mediaItem"
-  })
-}));
-
-export const mediaTagsRelations = relations(mediaTags, ({ one }) => ({
-  media: one(media, {
-    fields: [mediaTags.mediaId],
-    references: [media.id]
-  }),
-  tag: one(tags, {
-    fields: [mediaTags.tagId],
-    references: [tags.tag]
-  })
-}));
-
-export const mediaArtworkRelations = relations(mediaArtwork, ({ one }) => ({
-  media: one(media, {
-    fields: [mediaArtwork.mediaId],
-    references: [media.id]
-  }),
-  artwork: one(artwork, {
-    fields: [mediaArtwork.artworkId],
-    references: [artwork.artwork]
-  })
-}));
-
-export const tagsRelations = relations(tags, ({ many }) => ({
-  media: many(mediaTags)
-}));
-
-export const artworkRelations = relations(artwork, ({ many }) => ({
-  artwork: many(mediaArtwork)
-}));
