@@ -86,9 +86,9 @@ export class UserResolvers {
 
     if (!isAdmin(context.locals.user)) throw new GraphQLError("Must be admin");
 
-    const users = await UserModel.find({});
+    const users = await UserModel.find({}).lean();
 
-    return users;
+    return users.map((user) => ({ ...user, _id: user._id.toString() }));
   }
 
   @Mutation(() => User)

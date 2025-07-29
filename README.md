@@ -97,6 +97,12 @@ cd api
 pnpx sst deploy --stage production
 ```
 
+Install SST providers if you get an error and the console says the Pulumi SDK has not been installed
+
+```bash
+pnpx sst install
+```
+
 ### To remove AWS resources
 
 ```bash
