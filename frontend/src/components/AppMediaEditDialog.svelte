@@ -76,7 +76,7 @@
     }
   };
 
-  $: ($editMedia, initValues());
+  $: $editMedia, initValues();
 
   $: if ($database.initialized) {
     database.getUsers(client);
@@ -303,10 +303,20 @@
             "
       >
         <p style="margin-top: 15px">Metadata</p>
-        <TextField label="New Field" bind:value={newMetadataName} />
+        <TextField
+          label="New Field"
+          bind:value={newMetadataName}
+          on:keypress={(e) => {
+            console.log(e);
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleInputAdd();
+            }
+          }}
+        />
         <IconButton class="material-icons" on:click={handleInputAdd}>add</IconButton>
       </div>
-      <div style="paddingLeft: 10px">
+      <div style="paddingLeft: 10px; display: flex; flex-direction: column; gap: 8px;">
         {#each Object.entries(formValues) as m}
           <div
             style="
@@ -345,6 +355,7 @@
                 bind:value={m[1].value}
                 on:input={() => handleInputChange(m[1].name)}
                 disabled={frozenMeta.includes(m[1].name)}
+                textarea={m[1].name === "description"}
               />
             {/if}
             {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
