@@ -42,8 +42,7 @@
         fileName: a,
         file: null,
         fileData: "",
-        edit: MediaUpdateType.Unchanged,
-        notificationIdx: -1
+        edit: MediaUpdateType.Unchanged
       }));
 
       formValues = {};
@@ -77,7 +76,7 @@
     }
   };
 
-  $: $editMedia, initValues();
+  $: ($editMedia, initValues());
 
   $: if ($database.initialized) {
     database.getUsers(client);
@@ -158,15 +157,7 @@
       .map((m) => m[1])
       .filter((m) => m.edit !== MediaUpdateType.Unchanged);
 
-    if (
-      artList.find(
-        (a) =>
-          a.edit === MediaUpdateType.Add &&
-          a.notificationIdx > -1 &&
-          $navNotifications[a.notificationIdx].completed
-      ) ||
-      artList.length !== $editMedia[0].artwork.length
-    ) {
+    if (artList.length !== $editMedia[0].artwork.length) {
       updates.push({
         name: "artwork",
         edit: MediaUpdateType.Edit,
@@ -174,12 +165,6 @@
           if (cval.edit === MediaUpdateType.Unchanged) {
             let fName = cval.fileName.split("/artwork/").slice(-1)[0];
             acc.push(`/artwork/${fName}`);
-          } else if (
-            cval.edit === MediaUpdateType.Add &&
-            cval.notificationIdx > -1 &&
-            $navNotifications[cval.notificationIdx].completed
-          ) {
-            acc.push(`/artwork/queue/${cval.fileName}`);
           }
 
           return acc;

@@ -2,21 +2,16 @@
   import IconButton from "@smui/icon-button";
   import Dropzone from "svelte-file-dropzone";
   import { createArtUrlsMutation } from "../graphql";
-  import { navNotifications } from "./AppStore";
+  import { editMedia, navNotifications } from "./AppStore";
   import { NavOperationType } from "../interfaces/navnotification";
   import CircularProgress from "@smui/circular-progress";
+  import { getContextClient } from "@urql/svelte";
+  import { on } from "../utils/eventBus.js";
 
   import {
-    getContextClient,
-    mutationStore,
-    type OperationResultStore,
-  } from "@urql/svelte";
-
-  import {
-    MediaUpdateType,
     type CreateArtUrlsMutationData,
     type CreateArtUrlsMutationVars,
-    type MediaArt,
+    type MediaArt
   } from "../interfaces/media";
 
   export let id = "";
@@ -24,52 +19,72 @@
   export let artList: MediaArt[] = [];
   let inputFiles: FileList;
   let fileInput;
+  let loadingArt = [];
 
   const client = getContextClient();
   let currentIdx = 0;
   let isDragActive: boolean = false;
-  let uploadList: { idx: number; fName: string }[] = [];
-  let createArtUrlsResult: OperationResultStore<CreateArtUrlsMutationData>;
+
+  on("uploadComplete", ({ notificationId }) => {
+    loadingArt = loadingArt.filter((id) => id !== notificationId);
+  });
 
   const processFiles = (files: File[]) => {
+    let pFiles: { fName: string; file: any }[] = [];
+
     if (!files.length) return;
 
-    files.forEach((file: File) => {
+    files.forEach((file: File, idx) => {
       if (file.type.startsWith("image/")) {
         const ext = file.type.split("/").slice(-1);
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        const artIdx = artList.length;
 
-        const newArt = {
-          fileName:
-            artList.length > 0
-              ? `${id}_meta${artList.length - 1}.${ext}`
+        pFiles.push({
+          fName:
+            artList.length + idx > 1
+              ? `${id}_meta${artList.length + idx - 1}.${ext}`
               : `${id}_cover.${ext}`,
-          file,
-          fileData: "",
-          edit: MediaUpdateType.Add,
-          notificationIdx: -1,
-        };
-
-        uploadList.push({ fName: newArt.fileName, idx: artList.length });
-        artList = [...artList, newArt];
-
-        reader.onload = () =>
-          (artList[artIdx].fileData = reader.result as string);
+          file
+        });
       }
     });
 
-    createArtUrlsResult = mutationStore<
-      CreateArtUrlsMutationData,
-      CreateArtUrlsMutationVars
-    >({
-      client,
-      query: createArtUrlsMutation,
-      variables: {
-        fileNames: uploadList.map((u) => u.fName),
-      },
-    });
+    client
+      .mutation<CreateArtUrlsMutationData, CreateArtUrlsMutationVars>(createArtUrlsMutation, {
+        fileNames: pFiles.map((f) => f.fName)
+      })
+      .toPromise()
+      .then((res) => {
+        if (res.data) {
+          res.data.createArtUrls.forEach((url, idx) => {
+            const id = crypto.randomUUID();
+
+            navNotifications.addNavNotification({
+              id,
+              operation: NavOperationType.Upload,
+              note: `Uploading artwork ${pFiles[idx].fName}`,
+              file: pFiles[idx].file,
+              url,
+              completed: false,
+              loaded: 0,
+              total: 0,
+              failed: false,
+              extraInfo: {
+                id: $editMedia.map((m) => m._id),
+                artList: [
+                  ...artList.map((a) => {
+                    let fName = a.fileName.split("/artwork/").slice(-1)[0];
+                    return `/artwork/${fName}`;
+                  }),
+                  `/artwork/queue/${pFiles[idx].fName}`
+                ],
+                update: "artwork"
+              }
+            });
+
+            loadingArt = [...loadingArt, id];
+          });
+        }
+      });
   };
 
   const handleDrop = (e) => {
@@ -79,36 +94,7 @@
     processFiles(e.detail.acceptedFiles);
   };
 
-  const processImgs = () => {
-    const signedUrls: string[] = $createArtUrlsResult.data.createArtUrls;
-
-    for (let i in uploadList) {
-      navNotifications.addNavNotification({
-        id: crypto.randomUUID(),
-        operation: NavOperationType.Upload,
-        note: `Uploading artwork ${uploadList[i].fName}`,
-        file: artList[uploadList[i].idx].file,
-        url: signedUrls[i],
-        completed: false,
-        loaded: 0,
-        total: 0,
-      });
-
-      artList[uploadList[i].idx].notificationIdx = $navNotifications.length - 1;
-    }
-  };
-
   $: if (inputFiles) processFiles(Array.from(inputFiles));
-
-  $: if (
-    $createArtUrlsResult &&
-    !$createArtUrlsResult.fetching &&
-    $createArtUrlsResult.data
-  ) {
-    processImgs();
-    uploadList = [];
-    fileInput.value = "";
-  }
 
   const goToPrevious = () => {
     if (currentIdx > 0) {
@@ -151,7 +137,7 @@
             class="carousel-image"
           />
           {#if edit}
-            {#if artList[currentIdx].notificationIdx > 0 && !$navNotifications[artList[currentIdx].notificationIdx].completed}
+            {#if loadingArt.length}
               <CircularProgress
                 style="
                 height: 32px;
@@ -161,9 +147,7 @@
                 z-index: 1;
                 justify-self: flex-end;
                 align-self: flex-end;"
-                progress={$navNotifications[artList[currentIdx].notificationIdx]
-                  .loaded /
-                  $navNotifications[artList[currentIdx].notificationIdx].total}
+                indeterminate
               />
             {:else}
               <IconButton
@@ -178,9 +162,7 @@
                   artList.splice(currentIdx, 1);
                   artList = artList;
                   currentIdx =
-                    currentIdx > artList.length - 1 && artList.length
-                      ? artList.length - 1
-                      : 0;
+                    currentIdx > artList.length - 1 && artList.length ? artList.length - 1 : 0;
                 }}>delete</IconButton
               >
             {/if}
@@ -189,9 +171,7 @@
       </div>
     </Dropzone>
     <IconButton
-      class={currentIdx < artList.length - 1
-        ? "material-icons-two-tone"
-        : "material-icons"}
+      class={currentIdx < artList.length - 1 ? "material-icons-two-tone" : "material-icons"}
       on:click={goToNext}>navigate_next</IconButton
     >
   </div>

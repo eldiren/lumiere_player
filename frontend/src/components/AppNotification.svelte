@@ -5,8 +5,12 @@
   import IconButton from "@smui/icon-button";
   import List, { Item } from "@smui/list";
   import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
-
   import { database, navNotifications, notificationDrawerOpen, storageUrl } from "./AppStore";
+  import { MediaUpdateType } from "../interfaces/media";
+  import { getContextClient } from "@urql/svelte";
+  import { emit } from "../utils/eventBus";
+
+  const client = getContextClient();
 
   let activeID = "";
 
@@ -36,6 +40,33 @@
                   navNotifications.editNotification(activeID, {
                     completed: true
                   });
+
+                  const notification = $navNotifications.find((n) => n.id === activeID);
+
+                  if (notification) {
+                    if (
+                      "update" in notification.extraInfo &&
+                      notification.extraInfo.update === "artwork"
+                    ) {
+                      {
+                        database.updateMedia(client, {
+                          mediaID: notification.extraInfo.id,
+                          updates: [
+                            {
+                              name: "artwork",
+                              edit: MediaUpdateType.Edit,
+                              value: notification.extraInfo.artList
+                            }
+                          ]
+                        });
+                      }
+                    }
+
+                    emit("uploadComplete", {
+                      notificationId: notification.id
+                    });
+                  }
+
                   activeID = "";
                 })
                 .catch(() => {

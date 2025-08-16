@@ -141,8 +141,7 @@
         fileName: a,
         file: null,
         fileData: "",
-        edit: MediaUpdateType.Unchanged,
-        notificationIdx: -1
+        edit: MediaUpdateType.Unchanged
       }))}
     />
 

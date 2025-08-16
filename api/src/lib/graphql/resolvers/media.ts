@@ -379,7 +379,7 @@ export class MediaResolvers {
         const cookies = await axios.get(env.COOKIE_LOCATION!);
 
         const agent = ytdl.createProxyAgent({ uri: env.YT_PROXY_URL! }, cookies.data);
-        const ytInfo = await ytdl.getInfo(`http://www.youtube.com/watch?v=${ytID}`, {
+        const ytInfo = await ytdl.getInfo(`https://www.youtube.com/watch?v=${ytID}`, {
           agent
         });
 

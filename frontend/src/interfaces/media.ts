@@ -31,7 +31,6 @@ export interface MediaArt {
   file: File | null;
   fileData: string;
   edit: MediaUpdateType;
-  notificationIdx: number;
 }
 
 export interface Playlist {
