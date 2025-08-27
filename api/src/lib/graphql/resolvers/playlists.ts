@@ -191,7 +191,7 @@ export class PlaylistsResolvers {
     try {
       limit = limit ? limit : 0;
       offset = offset ? offset : 0;
-      const media = await MediaModel.find({
+      let media = await MediaModel.find({
         $or: mediaType.map((mt) => ({
           mediaType: mt
         })),
@@ -200,6 +200,11 @@ export class PlaylistsResolvers {
         .sort({ name: 1 })
         .limit(limit)
         .skip(offset);
+
+      media = await MediaModel.populate(media, {
+        path: "parents.parent",
+        model: "Media"
+      });
 
       return media;
     } catch (err) {
