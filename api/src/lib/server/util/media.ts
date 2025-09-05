@@ -4,7 +4,7 @@ import { parseFromTokenizer, type IAudioMetadata } from "music-metadata";
 import https from "https";
 import { type IncomingHttpHeaders } from "http";
 import { S3Client } from "@aws-sdk/client-s3";
-import { makeTokenizer } from "@tokenizer/s3";
+import { makeTokenizer, type IS3Options } from "@tokenizer/s3";
 
 export enum MediaType {
   TRACK = 0,
@@ -182,7 +182,7 @@ export const generateOrder = (prev: string, next: string) => {
   return str + String.fromCharCode(Math.ceil((p + n) / 2)); // append middle character
 };
 
-const makeS3TestDataTokenizer = async (key, options) => {
+const makeS3TestDataTokenizer = async (key: string, options: IS3Options) => {
   const s3 = new S3Client({
     endpoint: env.S3_ENDPOINT!,
     credentials: {

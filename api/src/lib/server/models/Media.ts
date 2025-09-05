@@ -138,9 +138,6 @@ export class Media {
   @Field(() => String)
   @prop({ type: String })
   public description!: string;
-
-  @Field(() => Boolean, { nullable: true })
-  local!: boolean;
 }
 
 export const MediaModel = getModelForClass(Media);

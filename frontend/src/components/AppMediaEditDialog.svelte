@@ -4,7 +4,7 @@
   import TextField from "@smui/textfield";
   import Checkbox from "@smui/checkbox";
   import FormField from "@smui/form-field";
-  import Separator from "@smui/list";
+  import { Separator } from "@smui/list";
   import Select, { Option } from "@smui/select";
   import Button from "@smui/button";
   import IconButton from "@smui/icon-button";

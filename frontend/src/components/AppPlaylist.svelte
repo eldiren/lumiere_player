@@ -5,7 +5,9 @@
   import Dropzone from "svelte-file-dropzone";
   import IconButton from "@smui/icon-button";
   import CircularProgress from "@smui/circular-progress";
-  import Separator from "@smui/list";
+  import { Separator } from "@smui/list";
+  import { playlist, playlists, navNotifications, database } from "./AppStore";
+  import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
 
   import {
     type CreateMediaUrlsMutationData,
@@ -15,10 +17,6 @@
     IDLibrary,
     IDQuickPlay
   } from "../interfaces/media";
-
-  import { playlist, playlists, navNotifications, database } from "./AppStore";
-
-  import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
 
   const client = getContextClient();
   let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;

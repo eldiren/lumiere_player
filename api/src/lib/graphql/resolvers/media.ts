@@ -210,8 +210,7 @@ export class MediaResolvers {
               dateModified: new Date(),
               parents: [],
               artwork: [],
-              description: "",
-              local: false
+              description: ""
             });
           }
         }

@@ -7,8 +7,10 @@
   import { createEventDispatcher } from "svelte";
   import IconButton from "@smui/icon-button";
   import Tooltip, { Wrapper } from "@smui/tooltip";
-
   import { Item, Separator, Text, PrimaryText, SecondaryText, Graphic, Meta } from "@smui/list";
+  import UnknownMusic from "../assets/img/unknown_music.png";
+  import UnknownVideo from "../assets/img/unknown_video.png";
+  import UnknownCollection from "../assets/img/unknown_collection.png";
 
   export let media: Media;
   export let showSelect: boolean;
@@ -17,6 +19,13 @@
 
   const client = getContextClient();
   const dispatch = createEventDispatcher();
+
+  const getCoverArt = () => {
+    if (media.artwork.length) return media.artwork[0];
+    else if (media.mediaType === MediaType.AudioTrack) return UnknownMusic;
+    else if (media.mediaType === MediaType.VideoTrack) return UnknownVideo;
+    else return UnknownCollection;
+  };
 
   $: {
     mediaIcon = {
@@ -66,15 +75,11 @@
       on:touchend={() => dispatch("stopDrag")}
       role="presentation"
     >
-      {#if media.artwork.length}
-        <img
-          style="width: 7vh; height: 7vh; object-fit: contain;"
-          src={media.artwork[0]}
-          alt="Album Art"
-        />
-      {:else}
-        <Icon class="material-icons">help</Icon>
-      {/if}
+      <img
+        style="width: 7vh; height: 7vh; object-fit: contain;"
+        src={getCoverArt()}
+        alt="Album Art"
+      />
     </div>
   </Graphic>
   <Text>

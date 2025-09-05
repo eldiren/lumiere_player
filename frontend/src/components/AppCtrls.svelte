@@ -130,7 +130,7 @@
       </IconButton>
 
       <Menu bind:this={bookmarkAddMenu}>
-        <TextField bind:value={noteValue} />
+        <TextField style="margin: .5rem;" bind:value={noteValue} textarea />
         <div style="display: flex; align-items: center;">
           <Button
             on:click={() => {

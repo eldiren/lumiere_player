@@ -93,7 +93,6 @@ export const getMediaQuery = gql`
       }
       artwork
       description
-      local
     }
   }
 `;
@@ -126,7 +125,6 @@ export const getPlaylistMediaQuery = gql`
       }
       artwork
       description
-      local
     }
   }
 `;
@@ -159,7 +157,6 @@ export const getMediaByTypeQuery = gql`
       }
       artwork
       description
-      local
     }
   }
 `;
@@ -408,7 +405,6 @@ export const addMediaMutation = gql`
       }
       artwork
       description
-      local
     }
   }
 `;
