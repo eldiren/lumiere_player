@@ -3,14 +3,17 @@
 
   const dispatch = createEventDispatcher();
 
+  export { className as class };
   export let value: number;
   export let activeColor = "#ff9800";
   export let inactiveColor = "#000";
   export let hoverColor = "#ffCC00";
+
   let hoverValue = 0;
+  let className = "";
 </script>
 
-<section style="width: fit-content;">
+<section class={className} style=" width: fit-content;">
   {#each { length: 5 } as _, idx}
     <label
       on:mouseenter={() => (hoverValue = idx + 1)}

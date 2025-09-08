@@ -1,13 +1,11 @@
 <script lang="ts">
-  import Dialog, { Title, Content } from "@smui/dialog";
-  import TextField from "@smui/textfield";
-  import Button from "@smui/button";
+  import { Button, Progress, Label } from "bits-ui";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { FormInput } from "./lumiere-ui";
   import { database, openSync } from "./AppStore";
-  import FormField from "@smui/form-field";
-  import Checkbox from "@smui/checkbox";
   import type { MediaAddType } from "../interfaces/media";
   import { getContextClient } from "@urql/svelte";
-  import LinearProgress from "@smui/linear-progress";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   let processPath = "";
   let raw = false;
@@ -53,27 +51,32 @@
   }
 </script>
 
-<Dialog bind:open={$openSync}>
-  <Title>Sync DB</Title>
-  <Content>
-    <div style="padding: 20px">
-      {#if processing}
-        <div style="overflow: hidden; width: 18vw">
-          <p style="line-clamp: 2;">File: {fileProcessing}</p>
-          <LinearProgress {progress} />
-        </div>
-      {/if}
-      <div style="display: flex; flex-direction: column;">
-        <TextField label="Sync Directory" bind:value={processPath} />
-        <p>Number of files: {files.length}</p>
-        <FormField>
-          <Checkbox bind:checked={raw} />
-          <span slot="label">Raw Process</span>
-        </FormField>
-        <TextField label="Artist" bind:value={artist} />
-        <TextField label="Year" bind:value={year} />
+<Dialog.Root bind:open={$openSync}>
+  <Dialog.Content class="border-0 bg-zinc-300 shadow-lg dark:bg-zinc-800">
+    <Dialog.Header>
+      <Dialog.Title class="text-zinc-800 dark:text-zinc-200">Sync DB</Dialog.Title>
+    </Dialog.Header>
+    {#if processing}
+      <div class="w-[18vw] overflow-hidden">
+        <p class="line-clamp-2 text-zinc-800 dark:text-zinc-200">File: {fileProcessing}</p>
+        <Progress.Root value={progress} />
       </div>
-      <Button variant="raised" color="primary" on:click={handleProcess}>Process</Button>
+    {/if}
+    <div class="flex flex-col gap-2">
+      <FormInput name="syncDirectory" label="Sync Directory" bind:value={processPath} />
+      <p class="text-zinc-800 dark:text-zinc-200">Number of files: {files.length}</p>
+      <div class="flex items-center space-x-3">
+        <Checkbox id="raw" bind:checked={raw} />
+        <Label.Root class="text-zinc-800 dark:text-zinc-200" id="raw-label" for="raw"
+          >Raw Process</Label.Root
+        >
+      </div>
+      <FormInput name="artist" label="Artist" bind:value={artist} />
+      <FormInput name="year" label="Year" bind:value={year} />
     </div>
-  </Content>
-</Dialog>
+    <Button.Root
+      class="rounded-sm bg-zinc-500 px-4 py-1 text-black hover:bg-zinc-500/85"
+      on:click={handleProcess}>Process</Button.Root
+    >
+  </Dialog.Content>
+</Dialog.Root>

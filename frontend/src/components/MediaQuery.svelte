@@ -4,7 +4,7 @@
   export let query: string;
 
   let mql: MediaQueryList;
-  let mqlListener;
+  let mqlListener: (e: MediaQueryListEvent) => void;
   let wasMounted = false;
   let matches = false;
 

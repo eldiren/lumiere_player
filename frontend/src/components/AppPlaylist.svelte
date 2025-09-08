@@ -1,12 +1,10 @@
 <script lang="ts">
   import { createMediaUrlsMutation } from "../graphql";
   import { NavOperationType } from "../interfaces/navnotification";
-  import List, { Item, Text } from "@smui/list";
   import Dropzone from "svelte-file-dropzone";
-  import IconButton from "@smui/icon-button";
-  import CircularProgress from "@smui/circular-progress";
-  import { Separator } from "@smui/list";
-  import { playlist, playlists, navNotifications, database } from "./AppStore";
+  import { Button, Separator } from "bits-ui";
+  import { CircularProgress } from "./lumiere-ui";
+  import { playlist, playlists, navNotifications, database, isDarkMode } from "./AppStore";
   import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
 
   import {
@@ -19,6 +17,7 @@
   } from "../interfaces/media";
 
   const client = getContextClient();
+
   let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;
   let isDragActive: boolean = false;
   let filteredUploadFiles: File[] = [];
@@ -28,7 +27,7 @@
     if (navigator.onLine) database.sendOfflineMutations(client);
   }
 
-  const handleDrop = (e) => {
+  const handleDrop = (e: { detail: { acceptedFiles: File[] } }) => {
     const { acceptedFiles } = e.detail;
 
     const filteredUploadFiles = acceptedFiles.filter(
@@ -74,90 +73,99 @@
   }}
 />
 
-<div class="display:flex; flex-direction: column">
-  <List>
+<section class="flex flex-col">
+  <ul>
     <Dropzone
       containerStyles={`
       align-items: flex-start;
       border: none;
-      background-color: var(--mdc-theme-surface, #212125);
-      color: var(--mdc-theme-text-primary-on-background, white);
+      margin: 0px;
+      padding: 0px;
+      background-color: ${isDarkMode ? "#212125" : "#a1a1aa"};
+      color: white;
       ${isDragActive && "background-color: rgba(150,0,0,.2)"}`}
       on:drop={handleDrop}
       on:dragover={() => (isDragActive = true)}
       on:dragleave={() => (isDragActive = false)}
       noClick
     >
-      <h2 class="heading">Library</h2>
-      <Item
-        on:click={() =>
-          playlist.set({
-            id: IDLibrary,
-            name: "Library",
-            mediaType: MediaType.Playlist,
-            offsetID: ""
-          })}
-      >
-        Library
-      </Item>
-      <Separator />
-      <Item
-        on:click={() =>
-          playlist.set({
-            id: IDAlbums,
-            name: "Albums",
-            mediaType: MediaType.Playlist,
-            offsetID: ""
-          })}
-      >
-        Albums
-      </Item>
-      <Separator />
-      <Item
-        on:click={() =>
-          playlist.set({
-            id: IDQuickPlay,
-            name: "Quick Play",
-            mediaType: MediaType.Playlist,
-            offsetID: ""
-          })}
-      >
-        Quick Play
-      </Item>
+      <h2 class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200">Library</h2>
+      <li class="w-full">
+        <Button.Root
+          class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+          on:click={() =>
+            playlist.set({
+              id: IDLibrary,
+              name: "Library",
+              mediaType: MediaType.Playlist,
+              offsetID: ""
+            })}>Library</Button.Root
+        >
+      </li>
+      <Separator.Root class="w-full border-b-2 border-zinc-600" />
+      <li class="w-full">
+        <Button.Root
+          class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+          on:click={() =>
+            playlist.set({
+              id: IDAlbums,
+              name: "Albums",
+              mediaType: MediaType.Playlist,
+              offsetID: ""
+            })}>Albums</Button.Root
+        >
+      </li>
+      <Separator.Root class="w-full border-b-2 border-zinc-600" />
+      <li class="w-full">
+        <Button.Root
+          class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+          on:click={() =>
+            playlist.set({
+              id: IDQuickPlay,
+              name: "Quick Play",
+              mediaType: MediaType.Playlist,
+              offsetID: ""
+            })}>Quick Play</Button.Root
+        >
+      </li>
     </Dropzone>
-    <div style="display: flex; align-items: center; flex-direction: row">
-      <h5 class="heading" style="padding: 10px; margin: 0">Playlists</h5>
+    <div class="mt-4 flex flex-row items-center">
+      <h2 class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200">Playlists</h2>
       {#if $playlists.fetching}
-        <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+        <CircularProgress
+          size={32}
+          strokeWidth={5}
+          color="#e4e4e7"
+          bgColor="#00000000"
+          class="p-2"
+          indeterminate
+        />
       {/if}
-      <IconButton class="material-icons" on:click={() => database.refreshPlaylists(client)}>
-        refresh
-      </IconButton>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        on:click={() => database.refreshPlaylists(client)}
+      >
+        <i class="material-icons text-zinc-800 dark:text-zinc-200">refresh </i>
+      </Button.Root>
     </div>
     {#if $playlists.data.length}
       {#each $playlists.data as p}
-        <Item
-          on:click={() =>
-            playlist.set({
-              id: p._id,
-              name: p.name,
-              mediaType: p.mediaType,
-              offsetID: ""
-            })}
-        >
-          <Text>{p.name}</Text>
-        </Item>
-        <Separator />
+        <li class="w-full">
+          <Button.Root
+            class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+            on:click={() =>
+              playlist.set({
+                id: p._id,
+                name: p.name,
+                mediaType: p.mediaType,
+                offsetID: ""
+              })}>{p.name}</Button.Root
+          >
+        </li>
+        <Separator.Root class="border-b-2 border-zinc-600" />
       {/each}
     {:else}
-      <p>No Playlists</p>
+      <p class="text-zinc-800 dark:text-zinc-200">No Playlists</p>
     {/if}
-  </List>
-</div>
-
-<style>
-  .heading {
-    padding: 10px 0px 10px 20px;
-    margin: 0;
-  }
-</style>
+  </ul>
+</section>

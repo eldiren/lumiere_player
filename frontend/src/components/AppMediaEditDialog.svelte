@@ -1,19 +1,22 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import Dialog, { Title, Content, Actions } from "@smui/dialog";
-  import TextField from "@smui/textfield";
-  import Checkbox from "@smui/checkbox";
-  import FormField from "@smui/form-field";
-  import { Separator } from "@smui/list";
-  import Select, { Option } from "@smui/select";
-  import Button from "@smui/button";
-  import IconButton from "@smui/icon-button";
-  import Tags from "svelte-tags-input";
-  import { currentUser, usersList, navNotifications } from "./AppStore";
+  import { FormInput, Tags } from "./lumiere-ui";
+  import AppSelect from "./AppSelect.svelte";
+  import { Button, Separator, Label } from "bits-ui";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Role } from "../interfaces/user";
   import AppImgCarousel from "./AppImgCarousel.svelte";
 
-  import { editMedia, collections, openInfo, currentMedia, database } from "./AppStore";
+  import {
+    currentUser,
+    usersList,
+    editMedia,
+    collections,
+    openInfo,
+    database,
+    currentMedia
+  } from "./AppStore";
 
   import {
     type MediaUpdateInput,
@@ -95,6 +98,8 @@
           case "edit":
             return Role.EDIT;
           case "read":
+            return Role.READ;
+          default:
             return Role.READ;
         }
       })
@@ -181,220 +186,221 @@
   $: if (!$openInfo) formValues = {};
 </script>
 
-<Dialog bind:open={$openInfo}>
-  {#if $editMedia.length && $editMedia[0]._id}
-    <Title>Editing {$editMedia[0].name}</Title>
-    <Content>
-      <div class="marginContainer">
-        <h5>Collections</h5>
-        {#if $editMedia[0].parents.length > 0}
-          {#each $editMedia[0].parents as p}
-            {#if p.parent.mediaType !== MediaType.Album}
-              <div class="flexRowContainer">
-                <p>{p.parent.name}</p>
-                <IconButton
-                  class="material-icons"
-                  on:click={() => handleCollectionDelete(p.parent._id)}
-                >
-                  delete
-                </IconButton>
-              </div>
-            {/if}
-          {/each}
-        {:else}
-          <p>Not in a Collection</p>
-        {/if}
-      </div>
-      <Separator />
-      <div class="marginContainer">
-        <h5>Add to Collection</h5>
-        <div class="flexRowContainer">
-          <Select
-            style="width: 60%"
-            id="collectionSelect"
-            label="Collection"
-            variant="outlined"
-            bind:value={collectionSelect}
-          >
-            {#each $collections as c}
-              <Option value={c._id}>
-                {c.name}
-              </Option>
-            {/each}
-          </Select>
-          <Select
-            style=" padding-left: 10px"
-            id="collectionPosition"
-            bind:value={collectionPosition}
-            label="Position"
-            variant="outlined"
-          >
-            <Option value={CollectionPositionType.Front}>Front</Option>
-            <Option value={CollectionPositionType.Back}>Back</Option>
-          </Select>
-          <IconButton class="material-icons" on:click={handleCollectionAdd}>add</IconButton>
-        </div>
-      </div>
-      {#if $currentUser.isAdmin}
-        <Separator />
+<Dialog.Root bind:open={$openInfo}>
+  <Dialog.Content
+    class="h-11/12 grid grid-cols-1 border-0 bg-zinc-300 shadow-lg dark:bg-zinc-800"
+    style="grid-template-rows: auto 4fr auto"
+  >
+    {#if $editMedia.length && $editMedia[0]._id}
+      <Dialog.Header>
+        <Dialog.Title class="py-2.5 text-xl font-bold text-zinc-800 dark:text-zinc-200"
+          >Editing {$editMedia[0].name}</Dialog.Title
+        >
+      </Dialog.Header>
+      <section class="flex flex-1 flex-col overflow-y-scroll">
         <div class="marginContainer">
-          <h5>Add User Permissions</h5>
-          <div class="flexColumnContainer">
-            <div class="flexRowContainer">
-              <Select
-                style=" width: 60%"
-                id="userSelect"
-                label="User"
-                bind:value={userSelect}
-                variant="outlined"
-              >
-                {#if $usersList.data}
-                  {#each $usersList.data as u}
-                    <Option value={u._id}>
-                      {u.username}
-                    </Option>
-                  {/each}
-                {/if}
-              </Select>
+          <h5 class="text-xs text-zinc-400">Collections</h5>
+          {#if $editMedia[0].parents.length > 0}
+            {#each $editMedia[0].parents as p}
+              {#if p.parent.mediaType !== MediaType.Album}
+                <div class="flex flex-row items-center">
+                  <p class="text-zinc-800 dark:text-zinc-200">{p.parent.name}</p>
+                  <Button.Root
+                    class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                    on:click={() => handleCollectionDelete(p.parent._id)}
+                  >
+                    <i class="material-icons text-zinc-800 dark:text-zinc-200"> delete </i>
+                  </Button.Root>
+                </div>
+              {/if}
+            {/each}
+          {:else}
+            <p class="text-zinc-800 dark:text-zinc-200">Not in a Collection</p>
+          {/if}
+        </div>
+        <Separator.Root class="my-4 border-b-2 border-zinc-600" />
+        <div class="marginContainer">
+          <h5 class="py-2 text-xs text-zinc-400">Add to Collection</h5>
+          <div class="flex flex-row items-center gap-2">
+            <AppSelect
+              class="w-4/6"
+              label="Collection"
+              items={$collections.map((c) => ({ value: c._id, label: c.name }))}
+              bind:value={collectionSelect}
+            />
+            <AppSelect
+              class="w-2/6"
+              on:change={(e) => (collectionPosition = Number(e.detail))}
+              label="Position"
+              items={[
+                { value: CollectionPositionType.Front.toString(), label: "Front" },
+                { value: CollectionPositionType.Back.toString(), label: "Back" }
+              ]}
+            />
+            <Button.Root
+              class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+              on:click={handleCollectionAdd}
+            >
+              <i class="material-icons text-zinc-800 dark:text-zinc-200"> add </i>
+            </Button.Root>
+          </div>
+        </div>
+        {#if $currentUser.isAdmin}
+          <Separator.Root class="my-4 border-b-2 border-zinc-600" />
+          <div class="marginContainer">
+            <h5 class="py-2 text-xs text-zinc-400">Add User Permissions</h5>
+            <div class="flex flex-col">
+              <div class="flex flex-row items-center">
+                <AppSelect
+                  label="User"
+                  items={$usersList.data.map((u) => ({ value: u._id, label: u.username }))}
+                  bind:value={userSelect}
+                />
+              </div>
+              <div class="flex flex-row items-center">
+                <div class="flex w-1/2 flex-col">
+                  <p class="text-xs text-zinc-400">Permissions</p>
+                  <Tags
+                    on:tags={(e) => {
+                      newPermissions = e.detail;
+                    }}
+                    addKeys={[9, 13]}
+                    maxTags={5}
+                    splitWith={","}
+                    onlyUnique={true}
+                    removeKeys={[8, 46]}
+                    placeholder={"Add permissions"}
+                    name="permissions"
+                    id="permissions"
+                    allowBlur={true}
+                    minChars={3}
+                    onlyAutocomplete
+                    autoComplete={["read", "write", "admin"]}
+                  />
+                </div>
+                <div>
+                  <div class="flex items-center space-x-3">
+                    <Checkbox id="recursive" bind:checked={recursive} />
+                    <Label.Root
+                      class="text-zinc-800 dark:text-zinc-200"
+                      id="recursive-label"
+                      for="recursive">Recursive</Label.Root
+                    >
+                  </div>
+                  <Button.Root
+                    class="m-2.5 rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+                    on:click={handleSetPermissions}
+                  >
+                    Set Permissions
+                  </Button.Root>
+                </div>
+              </div>
             </div>
-            <FormField>
-              <Checkbox bind:checked={recursive} />
-              <span slot="label">Recursive</span>
-            </FormField>
-            <div class="flexRowContainer">
-              <div class="flexColumnContainer">
-                <p>Permissions</p>
+          </div>
+        {/if}
+        <Separator.Root class="my-4 border-b-2 border-zinc-600" />
+        <div class="m-2 flex flex-row items-center gap-4">
+          <h5 class="text-xs text-zinc-400">Artwork</h5>
+          <AppImgCarousel bind:artList id={$editMedia[0]._id} edit />
+        </div>
+        <Separator.Root class="my-4 border-b-2 border-zinc-600" />
+        <div class="flex flex-row items-center gap-1.5">
+          <h5 class="text-xs text-zinc-400">Metadata</h5>
+          <FormInput
+            name="newField"
+            label="New Field"
+            bind:value={newMetadataName}
+            on:confirm={handleInputAdd}
+          />
+          <Button.Root
+            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+            on:click={handleInputAdd}
+          >
+            <i class="material-icons text-zinc-800 dark:text-zinc-200">add</i>
+          </Button.Root>
+        </div>
+        <div class="flex flex-col gap-4 p-2.5">
+          {#each Object.entries(formValues) as m}
+            <div class="flex flex-row items-center gap-1.5">
+              {#if Array.isArray(m[1].value)}
+                <p class="metaName">
+                  {m[1].name}
+                </p>
                 <Tags
-                  on:tags={(event) => {
-                    newPermissions = event.detail.tags;
+                  bind:tags={m[1].value}
+                  on:tags={(e) => {
+                    formValues[m[1].name].value = e.detail;
+                    handleInputChange(m[1].name);
                   }}
                   addKeys={[9, 13]}
-                  maxTags={5}
                   splitWith={","}
                   onlyUnique={true}
                   removeKeys={[8, 46]}
-                  placeholder={"permissions"}
-                  name="permissions"
-                  id="permissions"
+                  placeholder="Add {m[1].name}"
+                  name={m[1].name}
+                  id={m[1].name}
                   allowBlur={true}
                   minChars={3}
-                  onlyAutocomplete
-                  autoComplete={["read", "write", "admin"]}
+                  allowPaste={true}
                 />
-              </div>
-              <Button style="margin: 10px" variant="raised" on:click={handleSetPermissions}>
-                Set Permissions
-              </Button>
+              {:else if m[1].name === "description"}
+                <FormInput
+                  type="textarea"
+                  class="w-full {m[1].edit === MediaUpdateType.Delete
+                    ? 'line-through'
+                    : 'no-underline'}"
+                  name={m[1].name}
+                  label={m[1].name}
+                  bind:value={m[1].value}
+                  on:input={() => handleInputChange(m[1].name)}
+                  disabled={frozenMeta.includes(m[1].name)}
+                />
+              {:else}
+                <FormInput
+                  class="w-full {m[1].edit === MediaUpdateType.Delete
+                    ? 'line-through'
+                    : 'no-underline'}"
+                  name={m[1].name}
+                  label={m[1].name}
+                  bind:value={m[1].value}
+                  on:input={() => handleInputChange(m[1].name)}
+                  disabled={frozenMeta.includes(m[1].name)}
+                />
+              {/if}
+              {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
+                <Button.Root
+                  class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                  on:click={(e) => {
+                    handleInputDelete(m[1].name);
+                    e.stopPropagation();
+                  }}
+                >
+                  <i class="material-icons text-zinc-800 dark:text-zinc-200">
+                    {m[1].edit === MediaUpdateType.Delete ? "restore_from_trash" : "delete"}
+                  </i>
+                </Button.Root>
+              {/if}
             </div>
-          </div>
+          {/each}
         </div>
-      {/if}
-      <div class="flexRowContainer" style="margin: 8px;">
-        <p class="metaName">Artwork</p>
-        <AppImgCarousel bind:artList id={$editMedia[0]._id} edit />
-      </div>
-      <Separator />
-      <div
-        style="
-              display: flex;
-              flex-direction: row;
-              align-items: center;
-              gap: 5px;
-            "
-      >
-        <p style="margin-top: 15px">Metadata</p>
-        <TextField
-          label="New Field"
-          bind:value={newMetadataName}
-          on:keypress={(e) => {
-            console.log(e);
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleInputAdd();
-            }
-          }}
-        />
-        <IconButton class="material-icons" on:click={handleInputAdd}>add</IconButton>
-      </div>
-      <div style="paddingLeft: 10px; display: flex; flex-direction: column; gap: 8px;">
-        {#each Object.entries(formValues) as m}
-          <div
-            style="
-                    display: flex;
-                    flex-direction: row;
-                    align-items: center;
-                    gap: 5px;"
-          >
-            {#if Array.isArray(m[1].value)}
-              <p class="metaName">
-                {m[1].name}
-              </p>
-              <Tags
-                bind:tags={m[1].value}
-                on:tags={(event) => {
-                  formValues[m[1].name].value = event.detail.tags;
-                  handleInputChange(m[1].name);
-                }}
-                addKeys={[9, 13]}
-                splitWith={","}
-                onlyUnique={true}
-                removeKeys={[8, 46]}
-                placeholder={m[1].name}
-                name={m[1].name}
-                id={m[1].name}
-                allowBlur={true}
-                minChars={3}
-                allowPaste={true}
-              />
-            {:else}
-              <TextField
-                style={`text-decoration: ${
-                  m[1].edit === MediaUpdateType.Delete ? "line-through" : "none"
-                }`}
-                label={m[1].name}
-                bind:value={m[1].value}
-                on:input={() => handleInputChange(m[1].name)}
-                disabled={frozenMeta.includes(m[1].name)}
-                textarea={m[1].name === "description"}
-              />
-            {/if}
-            {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
-              <IconButton
-                class="material-icons"
-                on:click={(e) => {
-                  handleInputDelete(m[1].name);
-                  e.stopPropagation();
-                }}
-              >
-                {m[1].edit === MediaUpdateType.Delete ? "restore_from_trash" : "delete"}
-              </IconButton>
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </Content>
-    <Actions>
-      <Button variant="raised" color="primary" on:click={editSubmit}>Update</Button>
-    </Actions>
-  {:else}
-    <Content>No media selected</Content>
-  {/if}
-</Dialog>
+      </section>
+      <Dialog.Footer class="w-full">
+        <Button.Root
+          class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+          on:click={editSubmit}
+        >
+          Update
+        </Button.Root>
+      </Dialog.Footer>
+    {:else}
+      <p class="text-zinc-800 dark:text-zinc-200">No media selected</p>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
 
 <style>
   .marginContainer {
     margin: 10px 0px;
-  }
-
-  .flexRowContainer {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .flexColumnContainer {
-    display: flex;
-    flex-direction: column;
   }
 
   .metaName {

@@ -1,13 +1,11 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
-  import Waypoint from "svelte-waypoint";
   import AppMediaListItem from "./AppMediaListItem.svelte";
-  import CircularProgress from "@smui/circular-progress";
-  import IconButton from "@smui/icon-button";
-  import Button from "@smui/button";
-  import List, { Subheader } from "@smui/list";
+  import { CircularProgress } from "./lumiere-ui";
+  import { Button } from "bits-ui";
   import { flip } from "svelte/animate";
   import { MediaType, type Media, IDQuickPlay } from "../interfaces/media";
+  import { viewport } from "../utils/useViewportAction";
 
   import {
     dndzone,
@@ -30,12 +28,14 @@
   } from "./AppStore";
 
   export let style: any = undefined;
-  const client = getContextClient();
+
   let infoMedia: Media[] = [];
   let showSelect = false;
   let dragDisabled = true;
   let listItems: Media[];
   let diskHeads: { head: string; idx: number }[];
+
+  const client = getContextClient();
   const flipDurationMs = 200;
 
   overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
@@ -179,62 +179,80 @@
   };
 </script>
 
-<div style={`${style} display: flex; flex-direction: column`}>
-  <List twoLine avatarList>
-    <Subheader
-      style="display: flex; justify-content: space-between; position:sticky; top: 0; z-index: 1; background-color:black; margin:0; align-items: center;"
-    >
-      <div class="buttonContainer">
-        <div>{$playlist.name}</div>
-        <IconButton
-          class="material-icons"
-          on:click={() => {
-            database.refreshPlaylistMedia(client, {
-              playlist: {
-                id: $playlist.id,
-                name: $playlist.name,
-                mediaType: $playlist.mediaType
-              },
-              limit: 10,
-              mediaID: ""
-            });
-          }}
+<section class="flex flex-col" style={`${style}`}>
+  <div
+    id="Subheader"
+    class="sticky top-0 flex items-center justify-between bg-zinc-700 p-2 dark:bg-black"
+    style="z-index: 1;"
+  >
+    <div class="flex flex-row items-center">
+      <p class="text-zinc-800 dark:text-zinc-200">{$playlist.name}</p>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        on:click={() => {
+          database.refreshPlaylistMedia(client, {
+            playlist: {
+              id: $playlist.id,
+              name: $playlist.name,
+              mediaType: $playlist.mediaType
+            },
+            limit: 10,
+            mediaID: ""
+          });
+        }}
+      >
+        <i class="material-icons text-zinc-800 dark:text-zinc-200"> refresh </i>
+      </Button.Root>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        on:click={() => {
+          editMedia.set($mediaListHead ? [$mediaListHead] : []);
+          appDrawerOpen.set(true);
+        }}
+      >
+        <i class="material-icons text-zinc-800 dark:text-zinc-200"> menu </i>
+      </Button.Root>
+      {#if $mediaList.fetching}
+        <CircularProgress
+          size={32}
+          strokeWidth={4}
+          color="#e4e4e7"
+          bgColor="#00000000"
+          indeterminate
+        />
+      {/if}
+      {#if showSelect}
+        <Button.Root
+          class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
+          on:click={() => handleSelectAll()}
         >
-          refresh
-        </IconButton>
-        <IconButton
-          class="material-icons"
-          on:click={() => {
-            editMedia.set($mediaListHead ? [$mediaListHead] : []);
-            appDrawerOpen.set(true);
-          }}
+          <p class="text-zinc-800 dark:text-zinc-200">Select All</p>
+        </Button.Root>
+      {/if}
+    </div>
+    <div class="buttonContainer">
+      <Button.Root
+        class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
+        on:click={() => (showSelect = !showSelect)}
+      >
+        {#if showSelect}
+          <p class="text-zinc-800 dark:text-zinc-200">Cancel</p>
+        {:else}
+          <p class="text-zinc-800 dark:text-zinc-200">Select</p>
+        {/if}
+      </Button.Root>
+      {#if showSelect}
+        <Button.Root on:click={handleOpenInfo}
+          ><i class="material-icons text-zinc-800 dark:text-zinc-200"> more_vert </i></Button.Root
         >
-          menu
-        </IconButton>
-        {#if $mediaList.fetching}
-          <CircularProgress style="height: 32px; width: 32px;" indeterminate />
-        {/if}
-        {#if showSelect}
-          <Button variant="raised" on:click={() => handleSelectAll()}>
-            <p>Select All</p>
-          </Button>
-        {/if}
-      </div>
-      <div class="buttonContainer">
-        <Button variant="raised" on:click={() => (showSelect = !showSelect)}>
-          {#if showSelect}
-            <p>Cancel</p>
-          {:else}
-            <p>Select</p>
-          {/if}
-        </Button>
-        {#if showSelect}
-          <IconButton class="material-icons" on:click={handleOpenInfo}>more_vert</IconButton>
-        {/if}
-      </div>
-    </Subheader>
+      {/if}
+    </div>
+  </div>
+  <ul>
     {#if $mediaList.data.length}
       <div
+        id="mediaList"
+        data-id="mediaList"
         use:dndzone={{
           items: listItems,
           dragDisabled,
@@ -246,7 +264,7 @@
         {#each listItems as media, idx (media._id)}
           <div animate:flip={{ duration: flipDurationMs }}>
             {#if diskHead(idx)}
-              <p>{diskHead(idx)}</p>
+              <p class="text-zinc-800 dark:text-zinc-200">{diskHead(idx)}</p>
             {/if}
             <AppMediaListItem
               {media}
@@ -260,8 +278,8 @@
         {/each}
       </div>
       {#if $mediaList.data.length && !$mediaList.fetching && !$isPlaylistEnd}
-        <Waypoint
-          once={false}
+        <div
+          use:viewport
           on:enter={() => {
             playlist.set({
               id: $playlist.id,
@@ -270,18 +288,10 @@
               offsetID: $mediaList.data.slice(-1)[0]._id
             });
           }}
-        />
+        ></div>
       {/if}
     {:else}
-      <p>No Media</p>
+      <p class="p-4 text-zinc-800 dark:text-zinc-200">No Media</p>
     {/if}
-  </List>
-</div>
-
-<style>
-  .buttonContainer {
-    display: flex;
-    align-items: center;
-    flex-direction: row;
-  }
-</style>
+  </ul>
+</section>

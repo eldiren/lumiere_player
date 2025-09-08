@@ -1,30 +1,39 @@
 import type { TypedDocumentNode } from "urql";
 
-export enum MediaType {
-  AudioTrack = 0,
-  VideoTrack,
-  Playlist,
-  Album,
-  Collection,
-  YouTube
-}
+export const MediaType = {
+  AudioTrack: 0,
+  VideoTrack: 1,
+  Playlist: 2,
+  Album: 3,
+  Collection: 4,
+  YouTube: 5
+} as const;
 
-export enum MediaUpdateType {
-  Unchanged = -1,
-  Add = 0,
-  Edit,
-  Delete
-}
+export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 
-export enum CollectionPositionType {
-  Front = 0,
-  Back
-}
+export const MediaUpdateType = {
+  Unchanged: -1,
+  Add: 0,
+  Edit: 1,
+  Delete: 2
+};
 
-export enum MediaAddType {
-  New = 0,
-  Sync
-}
+export type MediaUpdateType = (typeof MediaUpdateType)[keyof typeof MediaUpdateType];
+
+export const CollectionPositionType = {
+  Front: 0,
+  Back: 1
+};
+
+export type CollectionPositionType =
+  (typeof CollectionPositionType)[keyof typeof CollectionPositionType];
+
+export const MediaAddType = {
+  New: 0,
+  Sync: 1
+};
+
+export type MediaAddType = (typeof MediaAddType)[keyof typeof MediaAddType];
 
 export interface MediaArt {
   fileName: string;

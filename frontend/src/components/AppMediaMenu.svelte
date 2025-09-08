@@ -2,10 +2,7 @@
   import { getContextClient } from "@urql/svelte";
   import { NavOperationType } from "../interfaces/navnotification";
   import { StarRating } from "./lumiere-ui";
-  import { Icon } from "@smui/button";
-  import Accordion, { Panel, Header, Content } from "@smui-extra/accordion";
-  import IconButton from "@smui/icon-button";
-  import List, { Item, Text } from "@smui/list";
+  import { Accordion, Button } from "bits-ui";
   import { MediaType, MediaUpdateType } from "../interfaces/media";
   import AppImgCarousel from "./AppImgCarousel.svelte";
 
@@ -56,101 +53,112 @@
 </script>
 
 {#if $editMedia.length && $editMedia[0]._id}
-  <List>
-    <div style="display: flex; justify-content: center; width: 100%;">
-      <StarRating bind:value={rating} on:change={handleRatingChange} />
+  <section class="h-11/12 grid" style="grid-template-rows: h-fit h-fit h-fit auto;">
+    <ul class="shadow-[0_5px_8px] shadow-black/50">
+      <StarRating class="px-4 py-2" bind:value={rating} on:change={handleRatingChange} />
+      <li>
+        <Button.Root
+          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+          on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
+          >Add To Quick Play</Button.Root
+        >
+      </li>
+      <li>
+        <Button.Root
+          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+          on:click={() => {
+            openInfo.set(true);
+            appDrawerOpen.set(false);
+          }}>Info</Button.Root
+        >
+      </li>
+      <li>
+        <Button.Root
+          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+          on:click={handleDownloadMedia}>Download</Button.Root
+        >
+      </li>
+      <li>
+        <Button.Root
+          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+          disabled={$editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.Album)
+            .length < 1}
+          on:click={() => {
+            const albumData = $editMedia[0].parents.find(
+              (p) => p.parent.mediaType === MediaType.Album
+            );
+            if (albumData) {
+              playlist.set({
+                id: albumData.parent._id,
+                name: albumData.parent.name,
+                mediaType: MediaType.Album,
+                offsetID: ""
+              });
+            }
+            appDrawerOpen.set(false);
+          }}>Go to Album</Button.Root
+        >
+      </li>
+      <li>
+        <Accordion.Root type="single">
+          <Accordion.Item>
+            <Accordion.Header>
+              <Accordion.Trigger class="flex w-full flex-row items-center p-4 hover:bg-zinc-600">
+                <p class="text-zinc-800 dark:text-zinc-200">Show in Collection</p>
+                <Button.Root on:click={() => (collectionPanelOpen = !collectionPanelOpen)}>
+                  <i class="material-icons text-zinc-800 dark:text-zinc-200"
+                    >{collectionPanelOpen ? "expand_less" : "expand_more"}</i
+                  >
+                </Button.Root>
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Content>
+              <ul>
+                {#each $editMedia[0].parents as p}
+                  <li>
+                    <Button.Root
+                      on:click={() => {
+                        playlist.set({
+                          id: p.parent._id,
+                          name: p.parent.name,
+                          mediaType: MediaType.Playlist,
+                          offsetID: $editMedia[0]._id
+                        });
+                      }}>{p.parent.name}</Button.Root
+                    >
+                  </li>
+                {/each}
+              </ul>
+            </Accordion.Content>
+          </Accordion.Item>
+        </Accordion.Root>
+      </li>
+      <li>
+        <Button.Root
+          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+          on:click={() => {
+            database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
+            appDrawerOpen.set(false);
+          }}>Delete</Button.Root
+        >
+      </li>
+    </ul>
+    <div class="p-4">
+      <p class="py-2 font-semibold text-zinc-800 dark:text-zinc-200">Artwork</p>
+      <AppImgCarousel
+        artList={$editMedia[0].artwork.map((a) => ({
+          fileName: a,
+          file: null,
+          fileData: "",
+          edit: MediaUpdateType.Unchanged
+        }))}
+      />
     </div>
-    <Item on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}>
-      <Text>Add To Quick Play</Text>
-    </Item>
-    <Item
-      on:click={() => {
-        openInfo.set(true);
-        appDrawerOpen.set(false);
-      }}
-    >
-      <Text>Info</Text>
-    </Item>
-    <Item on:click={handleDownloadMedia}>
-      <Text>Download</Text>
-    </Item>
-    <Item
-      disabled={$editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.Album).length <
-        1}
-      on:click={() => {
-        const albumData = $editMedia[0].parents.find((p) => p.parent.mediaType === MediaType.Album);
-        if (albumData) {
-          playlist.set({
-            id: albumData.parent._id,
-            name: albumData.parent.name,
-            mediaType: MediaType.Album,
-            offsetID: ""
-          });
-        }
-        appDrawerOpen.set(false);
-      }}
-    >
-      <Text>Go to Album</Text>
-    </Item>
-    <Accordion>
-      <Panel>
-        <div style="padding: 0 8px; margin: 8px; font-size: 14px">
-          <Header>
-            <div style="display: flex; flex-direction: row; align-items: center;">
-              Show in Collection
-              <IconButton slot="icon" toggle pressed={collectionPanelOpen}>
-                <Icon class="material-icons" on>expand_less</Icon>
-                <Icon class="material-icons">expand_more</Icon>
-              </IconButton>
-            </div>
-          </Header>
-        </div>
-        <Content>
-          <List>
-            {#each $editMedia[0].parents as p}
-              <Item
-                on:click={() => {
-                  playlist.set({
-                    id: p.parent._id,
-                    name: p.parent.name,
-                    mediaType: MediaType.Playlist,
-                    offsetID: $editMedia[0]._id
-                  });
-                }}
-              >
-                <Text>{p.parent.name}</Text>
-              </Item>
-            {/each}
-          </List>
-        </Content>
-      </Panel>
-    </Accordion>
-    <Item
-      on:click={() => {
-        database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
-        appDrawerOpen.set(false);
-      }}
-    >
-      <Text>Delete</Text>
-    </Item>
-  </List>
-  <div style="margin: 16px">
-    <p class="metaName">Artwork</p>
-    <AppImgCarousel
-      artList={$editMedia[0].artwork.map((a) => ({
-        fileName: a,
-        file: null,
-        fileData: "",
-        edit: MediaUpdateType.Unchanged
-      }))}
-    />
-
-    <p class="metaName">Description</p>
-    <p>{$editMedia[0].description}</p>
-  </div>
+    <h2 class="p-4 font-semibold text-zinc-800 dark:text-zinc-200">Description</h2>
+    <p class="overflow-y-scroll whitespace-pre-wrap p-4 text-zinc-800 dark:text-zinc-200">
+      {$editMedia[0].description}
+    </p>
+  </section>
 {:else}
-  <div style="display: flex;">
-    <p>No media selected</p>
-    <IconButton class="material-icons" on:click={() => appDrawerOpen.set(false)}>close</IconButton>
-  </div>
+  <p class="text-zinc-800 dark:text-zinc-200">No media selected</p>
 {/if}

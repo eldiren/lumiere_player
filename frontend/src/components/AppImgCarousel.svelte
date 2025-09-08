@@ -1,12 +1,12 @@
 <script lang="ts">
-  import IconButton from "@smui/icon-button";
-  import Dropzone from "svelte-file-dropzone";
+  import { Button } from "bits-ui";
   import { createArtUrlsMutation } from "../graphql";
   import { editMedia, navNotifications } from "./AppStore";
   import { NavOperationType } from "../interfaces/navnotification";
-  import CircularProgress from "@smui/circular-progress";
+  import { CircularProgress } from "./lumiere-ui";
   import { getContextClient } from "@urql/svelte";
   import { on } from "../utils/eventBus.js";
+  import { onDestroy } from "svelte";
 
   import {
     type CreateArtUrlsMutationData,
@@ -14,25 +14,24 @@
     type MediaArt
   } from "../interfaces/media";
 
+  const client = getContextClient();
+
   export let id = "";
   export let edit = false;
   export let artList: MediaArt[] = [];
-  let inputFiles: FileList;
-  let fileInput;
-  let loadingArt = [];
 
-  const client = getContextClient();
+  let loadingArt: string[] = [];
   let currentIdx = 0;
   let isDragActive: boolean = false;
 
-  on("uploadComplete", ({ notificationId }) => {
+  const unsubscribe = on("uploadComplete", ({ notificationId }: { notificationId: string }) => {
     loadingArt = loadingArt.filter((id) => id !== notificationId);
   });
 
   const processFiles = (files: File[]) => {
-    let pFiles: { fName: string; file: any }[] = [];
-
     if (!files.length) return;
+
+    let pFiles: { fName: string; file: any }[] = [];
 
     files.forEach((file: File, idx) => {
       if (file.type.startsWith("image/")) {
@@ -87,14 +86,14 @@
       });
   };
 
-  const handleDrop = (e) => {
-    if (!edit) return;
+  const handleDrop = (e: DragEvent) => {
+    e.preventDefault();
+    if (!edit || !e.dataTransfer) return;
 
     isDragActive = false;
-    processFiles(e.detail.acceptedFiles);
-  };
 
-  $: if (inputFiles) processFiles(Array.from(inputFiles));
+    processFiles(Array.from(e.dataTransfer.files));
+  };
 
   const goToPrevious = () => {
     if (currentIdx > 0) {
@@ -107,27 +106,36 @@
       currentIdx++;
     }
   };
+
+  onDestroy(unsubscribe);
 </script>
 
-<div style="display: flex;">
-  <div class="drop">
-    <IconButton
-      class={currentIdx - 1 < 0 ? "material-icons" : "material-icons-two-tone"}
-      on:click={goToPrevious}>navigate_before</IconButton
-    >
-    <Dropzone
-      containerStyles={`
-  align-items: flex-start;
-  border: none;
-  background-color: var(--mdc-theme-surface, #212125);
-  color: var(--mdc-theme-text-primary-on-background, white);
-  ${isDragActive && "background-color: rgba(150,0,0,.2)"}`}
+<section class="flex">
+  <div class="flex items-center">
+    {#if artList.length > 1}
+      <Button.Root on:click={goToPrevious}>
+        <i
+          class="text-zinc-800 hover:text-gray-50 hover:shadow-2xl hover:shadow-amber-200 dark:text-zinc-200 {currentIdx -
+            1 <
+          0
+            ? 'material-icons'
+            : 'material-icons-two-tone'}">navigate_before</i
+        >
+      </Button.Root>
+    {/if}
+    <div
+      role="presentation"
+      class="color-white items-start bg-[#212125] {isDragActive && 'bg-[rgba(150,0,0,.2)]'}"
       on:drop={handleDrop}
-      on:dragover={() => (isDragActive = true)}
+      on:dragover={(e) => {
+        e.preventDefault();
+        isDragActive = true;
+      }}
       on:dragleave={() => (isDragActive = false)}
-      noClick
     >
-      <div class="carousel">
+      <div
+        class="grid h-[10vw] w-[10vw] items-center justify-center overflow-hidden border-[1px] border-zinc-400"
+      >
         {#if artList[currentIdx]}
           <img
             src={artList[currentIdx].file
@@ -139,65 +147,63 @@
           {#if edit}
             {#if loadingArt.length}
               <CircularProgress
-                style="
-                height: 32px;
-                width: 32px;
-                grid-row: 1;
-                grid-column: 1;
-                z-index: 1;
-                justify-self: flex-end;
-                align-self: flex-end;"
+                size={32}
+                strokeWidth={4}
+                color="#e4e4e7"
+                bgColor="#00000000"
+                class="z-10"
                 indeterminate
               />
             {:else}
-              <IconButton
-                class="material-icons"
-                style="
-                grid-row: 1;
-                grid-column: 1;
-                z-index: 1;
-                justify-self: flex-end;
-                align-self: flex-end;"
+              <Button.Root
                 on:click={() => {
                   artList.splice(currentIdx, 1);
                   artList = artList;
                   currentIdx =
                     currentIdx > artList.length - 1 && artList.length ? artList.length - 1 : 0;
-                }}>delete</IconButton
+                }}
+                ><i
+                  class="material-icons z-10 self-end justify-self-end text-zinc-800 hover:text-zinc-400 dark:text-zinc-200"
+                  style="grid-row: 1; grid-column: 1;">delete</i
+                ></Button.Root
               >
             {/if}
           {/if}
         {/if}
       </div>
-    </Dropzone>
-    <IconButton
-      class={currentIdx < artList.length - 1 ? "material-icons-two-tone" : "material-icons"}
-      on:click={goToNext}>navigate_next</IconButton
-    >
+    </div>
+    {#if artList.length > 1}
+      <Button.Root on:click={goToNext}
+        ><i
+          class="text-zinc-800 hover:text-gray-50 hover:shadow-2xl hover:shadow-amber-200 dark:text-zinc-200 {currentIdx <
+          artList.length - 1
+            ? 'material-icons-two-tone'
+            : 'material-icons'}">navigate_next</i
+        ></Button.Root
+      >
+    {/if}
   </div>
   {#if edit}
-    <label class="material-icons" style="align-self: flex-end;">
+    <label
+      class="material-icons self-end rounded-full p-2 text-zinc-800 hover:bg-zinc-400 dark:text-zinc-200"
+    >
       add_photo_alternate
-      <input type="file" bind:this={fileInput} bind:files={inputFiles} />
+      <input
+        type="file"
+        multiple
+        on:change={(e) => {
+          if (e.currentTarget.files instanceof FileList) {
+            const newFiles = Array.from(e.currentTarget.files);
+
+            processFiles(newFiles);
+          }
+        }}
+      />
     </label>
   {/if}
-</div>
+</section>
 
 <style>
-  .drop {
-    display: flex;
-    align-items: center;
-  }
-  .carousel {
-    display: grid;
-    justify-content: center;
-    align-items: center;
-    width: 10vw;
-    height: 10vw;
-    overflow: hidden;
-    border: 1px solid #bbb;
-  }
-
   .carousel-image {
     grid-row: 1;
     grid-column: 1;

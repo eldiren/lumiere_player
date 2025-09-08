@@ -111,6 +111,10 @@ export const playbackSpeed = writable(1);
 export const apiUrl = writable(localStorage.getItem("apiUrl") || "");
 export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
 
+export const isDarkMode = writable(true);
+const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+isDarkMode.set(mediaQuery.matches);
+
 export const playlists = writable<{ data: Media[]; fetching: boolean }>({
   data: [],
   fetching: false

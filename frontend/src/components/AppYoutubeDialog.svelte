@@ -1,16 +1,12 @@
 <script lang="ts">
-  import Dialog, { Title, Content } from "@smui/dialog";
-  import TextField from "@smui/textfield";
-  import Button from "@smui/button";
+  import { Button, Label } from "bits-ui";
+  import { FormInput, CircularProgress } from "./lumiere-ui";
   import { database, openYoutube } from "./AppStore";
-  import FormField from "@smui/form-field";
-  import Checkbox from "@smui/checkbox";
   import { getContextClient } from "@urql/svelte";
   import type { MediaInput } from "../interfaces/media";
-  import IconButton from "@smui/icon-button";
-  import CircularProgress from "@smui/circular-progress";
-
-  import List, { Item, Text, PrimaryText, SecondaryText, Meta } from "@smui/list";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import DialogHeader from "$lib/components/ui/dialog/dialog-header.svelte";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface YtMediaProcess {
     id: string;
@@ -73,54 +69,75 @@
   }
 </script>
 
-<Dialog bind:open={$openYoutube}>
-  <Title>Sync DB</Title>
-  <Content>
-    <div style="padding: 20px">
-      <div style="display: flex; flex-direction: column;">
-        <TextField label="Download Directory" bind:value={processPath} />
-        <div style="display: flex; align-items: center; gap: 10px">
-          <TextField label="Video or Playlist ID" bind:value={yID} />
-          <FormField>
-            <Checkbox bind:checked={isPlaylist} />
-            <span slot="label">Playlist</span>
-          </FormField>
-          <div style="display: flex; gap: 10px">
-            <Button variant="raised" color="primary" on:click={handleYoutubeFetch}>Fetch</Button>
-            <Button variant="raised" color="primary" on:click={handleProcess}>Process</Button>
-          </div>
+<Dialog.Root bind:open={$openYoutube}>
+  <Dialog.Content class="border-0 bg-zinc-300 shadow-lg dark:bg-zinc-800">
+    <DialogHeader>
+      <Dialog.Title class="text-zinc-800 dark:text-zinc-200">Download Youtube</Dialog.Title>
+    </DialogHeader>
+    <div class="flex flex-col">
+      <FormInput name="downloadDir" label="Download Directory" bind:value={processPath} />
+      <div class="flex items-center gap-2.5">
+        <FormInput name="videoPlaylistID" label="Video or Playlist ID" bind:value={yID} />
+        <div class="flex items-center space-x-3">
+          <Checkbox id="isPlaylist" aria-labelledby="isPlaylist-label" bind:checked={isPlaylist} />
+          <Label.Root
+            class="text-zinc-800 dark:text-zinc-200"
+            id="isPlaylist-label"
+            for="isPlaylist">Playlist</Label.Root
+          >
+        </div>
+        <div class="flex gap-2.5">
+          <Button.Root
+            class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+            on:click={handleYoutubeFetch}>Fetch</Button.Root
+          >
+          <Button.Root
+            class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+            on:click={handleProcess}>Process</Button.Root
+          >
         </div>
         {#if processingFetch}
-          <CircularProgress style="height: 32px; width: 32px;" indeterminate />
+          <CircularProgress
+            size={32}
+            strokeWidth={4}
+            color="#e4e4e7"
+            bgColor="#00000000"
+            indeterminate
+          />
         {:else}
-          <List>
+          <ul>
             {#each nMedia as media}
-              <Item>
-                <Text>
-                  <PrimaryText>{media.item.name}</PrimaryText>
-                  <SecondaryText
-                    >{media.item.metadata.find((e) => e.name === "artist")?.value ||
-                      ""}</SecondaryText
-                  >
-                </Text>
-                <Meta>
-                  <div style="display: flex; align-items: center">
+              <li>
+                <div class="flex flex-col">
+                  <p class="text-zinc-800 dark:text-zinc-200">{media.item.name}</p>
+                  <p class="text-xs text-zinc-400">
+                    {media.item.metadata.find((e) => e.name === "artist")?.value || ""}
+                  </p>
+                </div>
+                <div id="Meta">
+                  <div class="flex items-center">
                     {#if media.progress === 1}
                       <div class="material-icons">check</div>
                     {:else if media.progress}
                       <CircularProgress
-                        style="height: 32px; width: 32px;"
+                        size={32}
+                        strokeWidth={4}
+                        color="#e4e4e7"
+                        bgColor="#00000000"
                         progress={media.progress}
                       />
                     {/if}
-                    <IconButton class="material-icons">info</IconButton>
+                    <Button.Root
+                      ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i
+                      ></Button.Root
+                    >
                   </div>
-                </Meta>
-              </Item>
+                </div>
+              </li>
             {/each}
-          </List>
+          </ul>
         {/if}
       </div>
     </div>
-  </Content>
-</Dialog>
+  </Dialog.Content>
+</Dialog.Root>

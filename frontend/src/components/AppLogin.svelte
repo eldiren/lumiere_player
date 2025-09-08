@@ -1,22 +1,11 @@
 <script lang="ts">
   import { loginMutation } from "../graphql";
-  import TextField from "@smui/textfield";
-  import HelperText from "@smui/textfield/helper-text";
-  import Button from "@smui/button";
+  import { FormInput } from "./lumiere-ui";
+  import { Button } from "bits-ui";
   import LumiereLogo from "../assets/icon/icon.png";
   import { currentUser, signup, forgot } from "./AppStore";
-
-  import {
-    mutationStore,
-    getContextClient,
-    type OperationResultStore,
-  } from "@urql/svelte";
-
-  import type {
-    AuthInput,
-    AuthMutationData,
-    AuthMutationVars,
-  } from "../interfaces/user";
+  import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
+  import type { AuthInput, AuthMutationData, AuthMutationVars } from "../interfaces/user";
 
   let client = getContextClient();
   let username = "";
@@ -31,8 +20,7 @@
     console.log($authResult.error);
     $authResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
       (e: { property: string; constraints: any }) => {
-        errs[e.property as keyof AuthInput] =
-          e.constraints[Object.keys(e.constraints)[0]];
+        errs[e.property as keyof AuthInput] = e.constraints[Object.keys(e.constraints)[0]];
       }
     );
     validationErrors = errs;
@@ -56,89 +44,60 @@
     authResult = mutationStore<AuthMutationData, AuthMutationVars>({
       client,
       query: loginMutation,
-      variables: { authInput: inputValues },
+      variables: { authInput: inputValues }
     });
   };
 </script>
 
-<div class="main">
+<section class="flex h-full flex-col items-center justify-center overflow-hidden">
   <div>
-    <img
-      src={LumiereLogo}
-      style="width: 170px; height: 100%"
-      alt="Lumiere Player Logo"
-    />
+    <img src={LumiereLogo} class="h-full w-[170px]" alt="Lumiere Player Logo" />
   </div>
   <div>
-    <TextField
-      invalid={validationErrors.username ? true : false}
+    <FormInput
+      error={validationErrors.username ? true : false}
+      errorMsg={validationErrors.username}
       label="Username, or Email"
       name="username"
       bind:value={username}
-    >
-      <HelperText>{validationErrors.username || ""}</HelperText>
-    </TextField>
+    />
   </div>
   <div>
-    <TextField
-      invalid={validationErrors.password ? true : false}
+    <FormInput
+      error={validationErrors.password ? true : false}
+      errorMsg={validationErrors.password}
       label="Password"
       name="password"
       type="password"
       bind:value={password}
-    >
-      <HelperText>{validationErrors.password || ""}</HelperText>
-    </TextField>
+    />
   </div>
-  <div class="btnContainer">
-    <Button variant="raised" color="primary" on:click={handleLoginUser}>
-      Log In
-    </Button>
+  <div class="grid items-center justify-center pt-5">
+    <Button.Root
+      class="rounded-sm bg-zinc-500 px-4 py-1 text-black hover:bg-zinc-500/85"
+      on:click={handleLoginUser}>Log In</Button.Root
+    >
   </div>
 
-  <div style="margin-top: 10px">
-    <Button
-      color="secondary"
+  <div class="mt-2">
+    <Button.Root
+      class="rounded-sm px-4 py-1 hover:bg-orange-500/15"
       on:click={() => {
         forgot.set(true);
       }}
     >
-      Forgot your email or password?
-    </Button>
+      <p class="text-amber-500">Forgot your email or password?</p></Button.Root
+    >
   </div>
-  <div class="noAccountContainer">
-    <p>Don't have an account?</p>
-    <Button
-      color="primary"
+  <div class="flex flex-row items-center">
+    <p class="text-zinc-800 dark:text-zinc-200">Don't have an account?</p>
+    <Button.Root
+      class="rounded-sm px-4 py-1 hover:bg-zinc-500/15 dark:text-gray-400"
       on:click={() => {
         signup.set(true);
       }}
     >
-      Sign up
-    </Button>
+      <p class="text-zinc-400">Sign up</p>
+    </Button.Root>
   </div>
-</div>
-
-<style>
-  .main {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    align-items: center;
-    overflow: hidden;
-    justify-content: center;
-  }
-
-  .btnContainer {
-    display: grid;
-    justify-content: center;
-    align-items: center;
-    padding-top: 20px;
-  }
-
-  .noAccountContainer {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-  }
-</style>
+</section>

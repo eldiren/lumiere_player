@@ -133,26 +133,31 @@
   };
 
   const processKeyDown = (e: KeyboardEvent & { currentTarget: EventTarget & Window }) => {
-    if ((e.target as HTMLElement).tagName !== "INPUT") {
-      switch (e.code) {
-        case "ArrowLeft":
-          e.preventDefault();
+    if (
+      (e.target as HTMLElement).tagName === "INPUT" ||
+      (e.target as HTMLElement).tagName === "TEXTAREA" ||
+      (e.target as HTMLElement).isContentEditable
+    )
+      return;
 
-          currentTime.update((val) => val - 5);
+    switch (e.code) {
+      case "ArrowLeft":
+        e.preventDefault();
 
-          break;
-        case "ArrowRight":
-          e.preventDefault();
+        currentTime.update((val) => val - 5);
 
-          currentTime.update((val) => val + 5);
+        break;
+      case "ArrowRight":
+        e.preventDefault();
 
-          break;
-        case "Space":
-          e.preventDefault();
-          togglePlay.set(true);
+        currentTime.update((val) => val + 5);
 
-          break;
-      }
+        break;
+      case "Space":
+        e.preventDefault();
+        togglePlay.set(true);
+
+        break;
     }
   };
 

@@ -1,18 +1,13 @@
 <script lang="ts">
   import DefaultProfile from "../assets/img/default.png";
-  import Waypoint from "svelte-waypoint";
-  import Tooltip, { Wrapper } from "@smui/tooltip";
-  import CircularProgress from "@smui/circular-progress";
-  import TextField from "@smui/textfield";
-  import IconButton from "@smui/icon-button";
-  import Select, { Option } from "@smui/select";
-  import Menu from "@smui/menu";
-  import Button from "@smui/button";
-  import Badge from "@smui-extra/badge";
+  import AppSelect from "./AppSelect.svelte";
+  import { Tooltip, Popover, Button } from "bits-ui";
+  import { FormInput, CircularProgress } from "./lumiere-ui";
   import AppMediaListItem from "./AppMediaListItem.svelte";
-  import List from "@smui/list";
   import { emptyUser, type LogoutMutationData } from "../interfaces/user";
   import { logoutMutation } from "../graphql";
+  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
+  import { viewport } from "../utils/useViewportAction";
 
   import {
     currentUser,
@@ -22,10 +17,6 @@
     searchList
   } from "./AppStore";
 
-  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
-
-  let searchMenu: Menu;
-  let playlistAddMenu: Menu;
   let playlistType = 2;
   let playlistName = "";
   let searchInput = "";
@@ -70,8 +61,6 @@
   };
 
   const handleAddPlaylist = () => {
-    playlistAddMenu.setOpen(false);
-
     database.addPlaylist(client, {
       name: playlistName,
       type: playlistType
@@ -81,103 +70,144 @@
   };
 </script>
 
-<nav class="mainContainer">
+<nav class="flex items-center justify-between bg-zinc-500 p-2.5">
   <div class="logoContainer">
-    <div style="display: flex; gap: 5px; flex-direction: row;">
-      <div style="display: flex; gap: 5px; flex-direction: row;">
+    <div class="flex flex-row gap-1.5">
+      <div class="flex flex-row items-center gap-1.5">
         <img
-          style="width: 30px; height: 30px"
+          class="h-8 w-8"
           src={$currentUser.profileimg ? $currentUser.profileimg : DefaultProfile}
           alt="profile"
         />
-        <p>{$currentUser.username}</p>
+        <p class="text-zinc-800 dark:text-zinc-200">{$currentUser.username}</p>
       </div>
       <div>
-        <Wrapper>
-          <IconButton class="material-icons" on:click={logoutUser}>logout</IconButton>
-          <Tooltip>Logout</Tooltip>
-        </Wrapper>
+        <Tooltip.Root openDelay={200} group="nav">
+          <Tooltip.Trigger
+            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+          >
+            <Button.Root class="flex items-center" on:click={logoutUser}>
+              <i class="material-icons text-zinc-800 dark:text-zinc-200">logout</i>
+            </Button.Root>
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
+            >Logout</Tooltip.Content
+          >
+        </Tooltip.Root>
       </div>
     </div>
-    <div>|</div>
-    <Wrapper>
-      <IconButton class="material-icons" on:click={() => playlistAddMenu.setOpen(true)}>
-        playlist_add
-      </IconButton>
-      <Tooltip>Add Playlist or Collection</Tooltip>
-    </Wrapper>
-    <Menu bind:this={playlistAddMenu}>
-      <div style="padding: 10px">
-        <Select id="playlistTypeSelect" label="Type" bind:value={playlistType}>
-          <Option value={2}>Playlist</Option>
-          <Option value={4}>Collection</Option>
-        </Select>
-        <TextField label="Name" bind:value={playlistName} />
-        <Button variant="raised" style="margin-top: 5px" on:click={handleAddPlaylist}>Add</Button>
-      </div>
-    </Menu>
-    <Wrapper>
-      <IconButton class="material-icons" on:click={() => database.resetStore(client)}>
-        layers_clear
-      </IconButton>
-      <Tooltip>Clear store</Tooltip>
-    </Wrapper>
+    <p class="text-zinc-800 dark:text-zinc-200">|</p>
+    <Popover.Root>
+      <Popover.Trigger>
+        <Tooltip.Root group="nav" openDelay={200}>
+          <Tooltip.Trigger
+            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+          >
+            <i class="material-icons text-zinc-800 dark:text-zinc-200"> playlist_add </i>
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
+            >Add Playlist or Collection</Tooltip.Content
+          >
+        </Tooltip.Root>
+      </Popover.Trigger>
+      <Popover.Content class="z-10 m-4 flex flex-col gap-2 rounded-sm bg-zinc-900 p-2.5 shadow-md">
+        <AppSelect
+          class="w-full"
+          label="Type"
+          on:change={(e) => (playlistType = Number(e.detail))}
+          items={[
+            { label: "Playlist", value: 2 },
+            { label: "Collection", value: 4 }
+          ]}
+        />
+        <FormInput name="playlistName" label="Name" bind:value={playlistName} />
+        <Button.Root
+          class="mt-1.5 w-fit rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+          on:click={handleAddPlaylist}>Add</Button.Root
+        >
+      </Popover.Content>
+    </Popover.Root>
+    <Tooltip.Root group="nav">
+      <Tooltip.Trigger
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+      >
+        <Button.Root class="flex items-center" on:click={() => database.resetStore(client)}
+          ><i class="material-icons text-zinc-800 dark:text-zinc-200">
+            layers_clear
+          </i></Button.Root
+        >
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
+        >Clear store</Tooltip.Content
+      >
+    </Tooltip.Root>
   </div>
   <div class="searchContainer">
-    <div class="material-icons">search</div>
-    <TextField
-      on:click={() => searchMenu.setOpen(true)}
-      on:keyup={searchMedia}
-      bind:value={searchInput}
-      style="height:auto;"
-    />
-    <div>
-      <IconButton style="position: relative;">
-        <IconButton class="material-icons" on:click={() => notificationDrawerOpen.set(true)}
-          >info</IconButton
+    <Popover.Root>
+      <Popover.Trigger
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+      >
+        <i class="material-icons text-zinc-800 dark:text-zinc-200">search</i>
+      </Popover.Trigger>
+      <Popover.Content
+        class="z-20 grid h-[30vh] w-[55vw] bg-zinc-700 shadow-md"
+        style="grid-template-cols: h-fit 1fr"
+      >
+        <FormInput
+          class="z-20 w-full bg-zinc-700 p-2"
+          on:keyup={searchMedia}
+          name="search"
+          bind:value={searchInput}
+        />
+        <div class="min-h-0 w-full overflow-y-scroll">
+          <ul>
+            {#if $searchList.data && $searchList.data.length > 0}
+              {#each $searchList.data as res (res._id)}
+                <AppMediaListItem media={res} selected={false} showSelect={false} />
+              {/each}
+            {:else}
+              <p class="p-4 text-zinc-800 dark:text-zinc-200">No results</p>
+            {/if}
+            {#if $searchList.fetching}
+              <CircularProgress
+                size={32}
+                strokeWidth={4}
+                color="#e4e4e7"
+                bgColor="#00000000"
+                indeterminate
+              />
+            {:else}
+              <div
+                class="h-2"
+                use:viewport
+                on:enter={() => {
+                  searchOffset = $searchList.data.length || 0;
+                }}
+              ></div>
+            {/if}
+          </ul>
+        </div>
+      </Popover.Content>
+    </Popover.Root>
+    <div class="relative">
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        on:click={() => notificationDrawerOpen.set(true)}
+        ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i></Button.Root
+      >
+      {#if $navNotifications.length > 0}
+        <div
+          aria-label="unread notification count"
+          class="absolute -end-2 -top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 text-xs font-bold text-white dark:border-gray-900"
         >
-        {#if $navNotifications.length > 0}
-          <Badge aria-label="unread notification count">{$navNotifications.length}</Badge>
-        {/if}
-      </IconButton>
+          {$navNotifications.length}
+        </div>
+      {/if}
     </div>
   </div>
-  <Menu bind:this={searchMenu} style="z-index: 2">
-    <div style=" background-color: #333; height: 30vh; overflow-y: scroll; ">
-      <div class="searchListContainer">
-        <List twoLine avatarList>
-          {#if $searchList.data && $searchList.data.length > 0}
-            {#each $searchList.data as res (res._id)}
-              <AppMediaListItem media={res} selected={false} showSelect={false} />
-            {/each}
-          {:else}
-            <p>No results</p>
-          {/if}
-          {#if $searchList.fetching}
-            <CircularProgress style="height: 32px; width: 32px;" indeterminate />
-          {:else}
-            <Waypoint
-              once={false}
-              on:enter={() => {
-                searchOffset = $searchList.data.length || 0;
-              }}
-            />
-          {/if}
-        </List>
-      </div>
-    </div>
-  </Menu>
 </nav>
 
 <style>
-  .mainContainer {
-    display: flex;
-    padding: 10px;
-    align-items: center;
-    justify-content: space-between;
-    background-color: var(--mdc-theme-primary);
-  }
-
   .logoContainer {
     display: flex;
     flex-direction: row;
@@ -189,10 +219,5 @@
     align-self: flex-end;
     align-items: center;
     justify-content: flex-end;
-  }
-
-  .searchListContainer {
-    width: 55vw;
-    height: 45vh;
   }
 </style>

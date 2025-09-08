@@ -2,17 +2,15 @@
   import { registerMutation } from "../graphql";
   import LumiereLogo from "../assets/icon/icon.png";
   import { currentUser, signup } from "./AppStore";
-  import TextField from "@smui/textfield";
-  import HelperText from "@smui/textfield/helper-text";
-  import Button from "@smui/button";
+  import { FormInput } from "./lumiere-ui";
+  import { Button } from "bits-ui";
+  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
 
   import type {
     RegisterInput,
     RegisterMutationData,
     RegisterMutationVars
   } from "../interfaces/user";
-
-  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
 
   const client = getContextClient();
   let formValues: RegisterInput = {
@@ -51,81 +49,58 @@
   }
 </script>
 
-<div class="main">
-  <div class="signupContent">
+<div class="h-screen overflow-y-scroll">
+  <div class="mt-24 flex flex-col items-center justify-center p-5">
     <div>
-      <img src={LumiereLogo} style="width: 170px; height: 100%" alt="Lumiere Player Logo" />
+      <img src={LumiereLogo} class="h-full w-[170px]" alt="Lumiere Player Logo" />
     </div>
-    <TextField
-      invalid={validationErrors.username ? true : false}
+    <FormInput
+      error={validationErrors.username ? true : false}
+      errorMsg={validationErrors.username}
+      name="username"
       label="Username"
       bind:value={formValues.username}
-    >
-      <HelperText>{validationErrors.username || ""}</HelperText>
-    </TextField>
-    <TextField
-      invalid={validationErrors.email ? true : false}
+    />
+
+    <FormInput
+      error={validationErrors.email ? true : false}
+      errorMsg={validationErrors.email}
+      name="email"
       label="Email"
       bind:value={formValues.email}
-    >
-      <HelperText>
-        {validationErrors.email || ""}
-      </HelperText>
-    </TextField>
-    <TextField
-      invalid={validationErrors.password ? true : false}
+    />
+
+    <FormInput
+      error={validationErrors.password ? true : false}
+      errorMsg={validationErrors.password}
+      name="password"
       label="Password"
       bind:value={formValues.password}
       type="password"
-    >
-      <HelperText>={validationErrors.password || ""}</HelperText>
-    </TextField>
-    <TextField
-      invalid={validationErrors.confirmPassword ? true : false}
+    />
+    <FormInput
+      error={validationErrors.confirmPassword ? true : false}
+      errorMsg={validationErrors.confirmPassword}
+      name="confirmPassword"
       label="Confirm Password"
       bind:value={formValues.confirmPassword}
       type="password"
-    >
-      <HelperText>{validationErrors.confirmPassword || ""}</HelperText>
-    </TextField>
-    <div class="createAccount">
-      <Button variant="raised" color="primary" on:click={signupUserSubmit}>Create Account</Button>
+    />
+
+    <div class="items-center justify-center pt-5">
+      <Button.Root
+        class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+        on:click={signupUserSubmit}>Create Account</Button.Root
+      >
     </div>
-    <div class="account">
-      <p>Already got an account?</p>
-      <Button color="primary" on:click={() => signup.set(false)}>
-        <p>Login here</p>
-      </Button>
+    <div class="mt-2.5 flex flex-row items-center justify-center">
+      <p class="text-zinc-800 dark:text-zinc-200">Already got an account?</p>
+      <Button.Root
+        class="rounded-sm px-4 py-1 hover:bg-zinc-500/15"
+        on:click={() => signup.set(false)}
+      >
+        <p class="text-zinc-400">Login here</p>
+      </Button.Root>
     </div>
   </div>
 </div>
-
-<style>
-  .main {
-    height: 100vh;
-    overflow-y: scroll;
-  }
-
-  .signupContent {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    margin-top: 100px;
-    padding: 20px;
-  }
-
-  .account {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    margin-top: 10px;
-  }
-
-  .createAccount {
-    padding-top: 20px;
-    align-items: center;
-    justify-content: center;
-  }
-</style>
