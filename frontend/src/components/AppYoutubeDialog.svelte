@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Label } from "bits-ui";
   import { FormInput, CircularProgress } from "./lumiere-ui";
-  import { database, openYoutube } from "./AppStore";
+  import { database, openYoutube } from "./AppStore.svelte";
   import { getContextClient } from "@urql/svelte";
   import type { MediaInput } from "../interfaces/media";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -14,12 +14,13 @@
     progress: number;
   }
 
-  let processPath = "";
-  let yID = "";
   const client = getContextClient();
-  let processingFetch = false;
-  let isPlaylist = false;
-  let nMedia: YtMediaProcess[] = [];
+
+  let processPath = $state("");
+  let yID = $state("");
+  let processingFetch = $state(false);
+  let isPlaylist = $state(false);
+  let nMedia: YtMediaProcess[] = $state([]);
 
   const handleYoutubeFetch = async () => {
     if (typeof window.api !== "undefined") {
@@ -89,11 +90,11 @@
         <div class="flex gap-2.5">
           <Button.Root
             class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-            on:click={handleYoutubeFetch}>Fetch</Button.Root
+            onclick={handleYoutubeFetch}>Fetch</Button.Root
           >
           <Button.Root
             class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-            on:click={handleProcess}>Process</Button.Root
+            onclick={handleProcess}>Process</Button.Root
           >
         </div>
         {#if processingFetch}

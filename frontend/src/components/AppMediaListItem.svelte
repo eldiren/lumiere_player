@@ -1,22 +1,43 @@
 <script lang="ts">
   import { getContextClient } from "@urql/svelte";
   import { type Media, MediaType, IDQuickPlay } from "../interfaces/media";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import { playlist, database, editMedia, appDrawerOpen } from "./AppStore";
+  import { playlist, database, editMedia, appDrawerOpen } from "./AppStore.svelte";
   import { Button, Separator, Tooltip } from "bits-ui";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import UnknownMusic from "../assets/img/unknown_music.png";
   import UnknownVideo from "../assets/img/unknown_video.png";
   import UnknownCollection from "../assets/img/unknown_collection.png";
-  import { createEventDispatcher } from "svelte";
 
-  export let media: Media;
-  export let showSelect: boolean;
-  export let selected: boolean;
+  interface Props {
+    media: Media;
+    selected: boolean;
+    showSelect: boolean;
+    onselect?: (event: any) => void;
+    onstartdrag?: (event: any) => void;
+    onstopdrag?: (event: any) => void;
+  }
 
-  let mediaIcon: string;
+  let {
+    media,
+    selected,
+    showSelect,
+    onselect = (event: any) => {},
+    onstartdrag = (event: any) => {},
+    onstopdrag = (event: any) => {}
+  }: Props = $props();
+
+  let mediaIcon: string = $derived(
+    {
+      [MediaType.AudioTrack]: "audiotrack",
+      [MediaType.VideoTrack]: "movie",
+      [MediaType.Playlist]: "perm_media",
+      [MediaType.Collection]: "perm_media",
+      [MediaType.Album]: "album",
+      [MediaType.YouTube]: "movie"
+    }[media.mediaType]
+  );
 
   const client = getContextClient();
-  const dispatch = createEventDispatcher();
 
   const getCoverArt = () => {
     if (media.artwork.length) return media.artwork[0];
@@ -25,29 +46,22 @@
     else return UnknownCollection;
   };
 
-  $: {
-    mediaIcon = {
-      [MediaType.AudioTrack]: "audiotrack",
-      [MediaType.VideoTrack]: "movie",
-      [MediaType.Playlist]: "perm_media",
-      [MediaType.Collection]: "perm_media",
-      [MediaType.Album]: "album",
-      [MediaType.YouTube]: "movie"
-    }[media.mediaType];
-  }
+  $effect(() => {
+    !showSelect && (selected = false);
+  });
 </script>
 
 <li
-  on:mousedown={() => dispatch("startDrag")}
-  on:touchstart={() => dispatch("startDrag")}
-  on:mouseup={() => dispatch("stopDrag")}
-  on:touchend={() => dispatch("stopDrag")}
+  onmousedown={onstartdrag}
+  ontouchstart={onstartdrag}
+  onmouseup={onstopdrag}
+  ontouchend={onstopdrag}
   role="presentation"
   class="relative w-full"
 >
   <Button.Root
     class="flex w-full flex-row items-center px-1 py-2 hover:bg-zinc-200 dark:hover:bg-zinc-600"
-    on:click={() => {
+    onclick={() => {
       switch (media.mediaType) {
         case MediaType.AudioTrack:
         case MediaType.VideoTrack:
@@ -72,8 +86,8 @@
           <Checkbox
             id="select"
             bind:checked={selected}
-            on:click={(e) => {
-              dispatch("select");
+            onclick={(e: MouseEvent) => {
+              onselect(e);
               e.stopPropagation();
             }}
           />
@@ -97,11 +111,11 @@
         >{database.isLocal(media._id) ? "storage" : ""}</i
       >
       {#if $playlist.id !== IDQuickPlay}
-        <Tooltip.Root openDelay={200}>
+        <Tooltip.Root>
           <Tooltip.Trigger
-            on:click={(e) => {
-              e.stopPropagation();
+            onclick={(e: MouseEvent) => {
               database.addQuickPlay({ mediaID: [media._id] });
+              e.stopPropagation();
             }}
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-600 dark:hover:bg-zinc-400"
           >
@@ -112,15 +126,16 @@
           >
         </Tooltip.Root>
       {:else}
-        <Tooltip.Root openDelay={200}>
+        <Tooltip.Root>
           <Tooltip.Trigger>
             <Button.Root
               class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-              on:click={() =>
+              onclick={(e: MouseEvent) => {
                 database.deleteCollection(client, {
                   mediaID: [media._id],
                   collectionID: IDQuickPlay
-                })}
+                });
+              }}
             >
               <i class="material-icons ml-auto text-zinc-800 dark:text-zinc-200">
                 remove_from_queue
@@ -134,7 +149,7 @@
       {/if}
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={(e) => {
+        onclick={(e: MouseEvent) => {
           editMedia.set([media]);
           appDrawerOpen.set(true);
           e.stopPropagation();

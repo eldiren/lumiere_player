@@ -1,21 +1,29 @@
 <script lang="ts">
-  export let indeterminate = false;
-  export let style = "";
-  export { className as class };
-  export let size = 100;
-  export let progress = 0;
-  export let color = "#4caf50";
-  export let bgColor = "#e0e0e0";
-  export let strokeWidth = 10;
+  interface Props {
+    indeterminate?: boolean;
+    class?: string;
+    style?: string;
+    progress?: number;
+    size?: number;
+    color?: string;
+    bgColor?: string;
+    strokeWidth?: number;
+  }
 
-  let className = "";
-  let radius = 0;
-  let circumference = 0;
-  let offset = 0;
+  let {
+    indeterminate = false,
+    style,
+    class: className,
+    size = 100,
+    progress = 0,
+    color = "#4caf50",
+    bgColor = "#e0e0e0",
+    strokeWidth = 10
+  }: Props = $props();
 
-  $: radius = (size - strokeWidth) / 2;
-  $: circumference = 2 * Math.PI * radius;
-  $: offset = indeterminate ? 0 : ((100 - progress) / 100) * circumference;
+  let radius = $derived((size - strokeWidth) / 2);
+  let circumference = $derived(2 * Math.PI * radius);
+  let offset = $derived(indeterminate ? 0 : ((100 - progress) / 100) * circumference);
 </script>
 
 <svg

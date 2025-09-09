@@ -3,33 +3,37 @@
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
   import LumiereLogo from "../assets/icon/icon.png";
-  import { currentUser, signup, forgot } from "./AppStore";
+  import { currentUser, signup, forgot } from "./AppStore.svelte";
   import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
   import type { AuthInput, AuthMutationData, AuthMutationVars } from "../interfaces/user";
 
   let client = getContextClient();
-  let username = "";
-  let password = "";
-  let authResult: OperationResultStore<AuthMutationData, AuthMutationVars>;
+  let username = $state("");
+  let password = $state("");
+  let authResult = $state<OperationResultStore<AuthMutationData, AuthMutationVars>>();
 
-  let validationErrors = {} as AuthInput;
+  let validationErrors = $state({} as AuthInput);
 
-  $: if ($authResult && !$authResult.fetching && $authResult.error) {
-    let errs: AuthInput = {} as AuthInput;
+  $effect(() => {
+    if ($authResult && !$authResult.fetching && $authResult.error) {
+      let errs: AuthInput = {} as AuthInput;
 
-    console.log($authResult.error);
-    $authResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
-      (e: { property: string; constraints: any }) => {
-        errs[e.property as keyof AuthInput] = e.constraints[Object.keys(e.constraints)[0]];
-      }
-    );
-    validationErrors = errs;
-  }
+      console.log($authResult.error);
+      $authResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
+        (e: { property: string; constraints: any }) => {
+          errs[e.property as keyof AuthInput] = e.constraints[Object.keys(e.constraints)[0]];
+        }
+      );
+      validationErrors = errs;
+    }
+  });
 
-  $: if ($authResult && !$authResult.fetching && $authResult.data) {
-    currentUser.set($authResult.data.auth);
-    localStorage.setItem("user", JSON.stringify({ ...$authResult.data.auth }));
-  }
+  $effect(() => {
+    if ($authResult && !$authResult.fetching && $authResult.data) {
+      currentUser.set($authResult.data.auth);
+      localStorage.setItem("user", JSON.stringify({ ...$authResult.data.auth }));
+    }
+  });
 
   const emailregx: RegExp = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
 
@@ -75,14 +79,14 @@
   <div class="grid items-center justify-center pt-5">
     <Button.Root
       class="rounded-sm bg-zinc-500 px-4 py-1 text-black hover:bg-zinc-500/85"
-      on:click={handleLoginUser}>Log In</Button.Root
+      onclick={handleLoginUser}>Log In</Button.Root
     >
   </div>
 
   <div class="mt-2">
     <Button.Root
       class="rounded-sm px-4 py-1 hover:bg-orange-500/15"
-      on:click={() => {
+      onclick={() => {
         forgot.set(true);
       }}
     >
@@ -93,7 +97,7 @@
     <p class="text-zinc-800 dark:text-zinc-200">Don't have an account?</p>
     <Button.Root
       class="rounded-sm px-4 py-1 hover:bg-zinc-500/15 dark:text-gray-400"
-      on:click={() => {
+      onclick={() => {
         signup.set(true);
       }}
     >

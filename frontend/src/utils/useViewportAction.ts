@@ -1,8 +1,8 @@
 import type { ActionReturn } from "svelte/action";
 
 interface Attributes {
-  "on:enter"?: (e: CustomEvent<boolean>) => void;
-  "on:exit"?: (e: CustomEvent<boolean>) => void;
+  onenter?: (e: CustomEvent<boolean>) => void;
+  onexit?: (e: CustomEvent<boolean>) => void;
 }
 
 const intersectionObserver = new IntersectionObserver((entries) => {

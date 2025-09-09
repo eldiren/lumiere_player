@@ -6,12 +6,8 @@
   import { flip } from "svelte/animate";
   import { MediaType, type Media, IDQuickPlay } from "../interfaces/media";
   import { viewport } from "../utils/useViewportAction";
-
-  import {
-    dndzone,
-    overrideItemIdKeyNameBeforeInitialisingDndZones,
-    type DndEvent
-  } from "svelte-dnd-action";
+  import { untrack } from "svelte";
+  import { dndzone, type DndEvent } from "svelte-dnd-action";
 
   import {
     playlist,
@@ -25,36 +21,26 @@
     mediaListHead,
     mediaList,
     isPlaylistEnd
-  } from "./AppStore";
+  } from "./AppStore.svelte";
 
-  export let style: any = undefined;
-
-  let infoMedia: Media[] = [];
-  let showSelect = false;
-  let dragDisabled = true;
-  let listItems: Media[];
-  let diskHeads: { head: string; idx: number }[];
+  interface Props {
+    style?: any;
+  }
 
   const client = getContextClient();
   const flipDurationMs = 200;
 
-  overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
-
-  $: if ($database.initialized) {
-    database.getPlaylistMedia(client, {
-      playlist: {
-        id: $playlist.id,
-        name: $playlist.name,
-        mediaType: $playlist.mediaType
-      },
-      limit: 10,
-      mediaID: $playlist.offsetID
-    });
-  }
-
-  $: $mediaList, updateList();
+  let { style = undefined }: Props = $props();
+  let infoMedia: Media[] = $state([]);
+  let showSelect = $state(false);
+  let dragDisabled = $derived(
+    ![MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
+  );
+  let listItems: Media[] = $state([]);
+  let diskHeads: { head: string; idx: number }[];
 
   const updateList = () => {
+    infoMedia = [];
     listItems = $mediaList.data.slice();
 
     diskHeads = [];
@@ -78,26 +64,6 @@
       });
     }
   };
-
-  $: if ($togglePrevMedia || $toggleNextMedia) {
-    if ($togglePrevMedia) {
-      const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
-      if (mIdx > 0) {
-        const prevMedia: Media = $mediaList.data[mIdx - 1];
-        if (prevMedia) database.getMedia(client, prevMedia._id, true);
-      }
-      togglePrevMedia.set(false);
-    }
-
-    if ($toggleNextMedia) {
-      const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
-      if (mIdx < $mediaList.data.length) {
-        const nextMedia: Media = $mediaList.data[mIdx + 1];
-        if (nextMedia) database.getMedia(client, nextMedia._id, true);
-      }
-      toggleNextMedia.set(false);
-    }
-  }
 
   const handleOpenInfo = () => {
     editMedia.set(infoMedia);
@@ -139,18 +105,13 @@
         }
       }
     }
-
-    dragDisabled = true;
   };
 
   const handleSelect = (media: Media) => {
-    let mSelected = infoMedia.slice();
-    const mIdx = mSelected.findIndex((m) => m._id === media._id);
+    const mIdx = infoMedia.findIndex((m) => m._id === media._id);
 
-    if (mIdx > -1) mSelected = mSelected.filter((m) => m._id !== media._id);
-    else mSelected.push(media);
-
-    infoMedia = mSelected;
+    if (mIdx > -1) infoMedia.splice(mIdx, 1);
+    else infoMedia.push(media);
   };
 
   const handleSelectAll = () => {
@@ -163,33 +124,71 @@
     infoMedia = mSelected;
   };
 
-  $: if (!showSelect) infoMedia = [];
-
-  const startDrag = () => {
-    dragDisabled = false;
-  };
-  const stopDrag = () => {
-    dragDisabled = true;
-  };
-
   const diskHead = (idx: number): string => {
     const hIdx = diskHeads.findIndex((h) => h.idx === idx);
 
     return hIdx > -1 ? diskHeads[hIdx].head : "";
   };
+
+  $effect(() => {
+    if ($database.initialized) {
+      database.getPlaylistMedia(client, {
+        playlist: {
+          id: $playlist.id,
+          name: $playlist.name,
+          mediaType: $playlist.mediaType
+        },
+        limit: 10,
+        mediaID: $playlist.offsetID
+      });
+    }
+  });
+
+  $effect(() => {
+    if ($mediaList)
+      untrack(() => {
+        updateList();
+      });
+  });
+
+  $effect(() => {
+    if ($togglePrevMedia || $toggleNextMedia) {
+      if ($togglePrevMedia) {
+        const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
+        if (mIdx > 0) {
+          const prevMedia: Media = $mediaList.data[mIdx - 1];
+          if (prevMedia) database.getMedia(client, prevMedia._id, true);
+        }
+        togglePrevMedia.set(false);
+      }
+
+      if ($toggleNextMedia) {
+        const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
+        if (mIdx < $mediaList.data.length) {
+          const nextMedia: Media = $mediaList.data[mIdx + 1];
+          if (nextMedia) database.getMedia(client, nextMedia._id, true);
+        }
+        toggleNextMedia.set(false);
+      }
+    }
+  });
+
+  $effect(() => {
+    if (!showSelect) infoMedia = [];
+  });
 </script>
 
 <section class="flex flex-col" style={`${style}`}>
   <div
     id="Subheader"
-    class="sticky top-0 flex items-center justify-between bg-zinc-700 p-2 dark:bg-black"
+    class="sticky top-0 flex items-center justify-between bg-zinc-100 p-2 dark:bg-black"
     style="z-index: 1;"
   >
     <div class="flex flex-row items-center">
       <p class="text-zinc-800 dark:text-zinc-200">{$playlist.name}</p>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => {
+        onclick={() => {
           database.refreshPlaylistMedia(client, {
             playlist: {
               id: $playlist.id,
@@ -205,7 +204,7 @@
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => {
+        onclick={() => {
           editMedia.set($mediaListHead ? [$mediaListHead] : []);
           appDrawerOpen.set(true);
         }}
@@ -224,7 +223,7 @@
       {#if showSelect}
         <Button.Root
           class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
-          on:click={() => handleSelectAll()}
+          onclick={() => handleSelectAll()}
         >
           <p class="text-zinc-800 dark:text-zinc-200">Select All</p>
         </Button.Root>
@@ -233,7 +232,7 @@
     <div class="buttonContainer">
       <Button.Root
         class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
-        on:click={() => (showSelect = !showSelect)}
+        onclick={() => (showSelect = !showSelect)}
       >
         {#if showSelect}
           <p class="text-zinc-800 dark:text-zinc-200">Cancel</p>
@@ -242,7 +241,7 @@
         {/if}
       </Button.Root>
       {#if showSelect}
-        <Button.Root on:click={handleOpenInfo}
+        <Button.Root onclick={handleOpenInfo}
           ><i class="material-icons text-zinc-800 dark:text-zinc-200"> more_vert </i></Button.Root
         >
       {/if}
@@ -258,29 +257,22 @@
           dragDisabled,
           flipDurationMs
         }}
-        on:consider={handleConsider}
-        on:finalize={handleOnDragEnd}
+        onconsider={handleConsider}
+        onfinalize={handleOnDragEnd}
       >
         {#each listItems as media, idx (media._id)}
           <div animate:flip={{ duration: flipDurationMs }}>
             {#if diskHead(idx)}
               <p class="text-zinc-800 dark:text-zinc-200">{diskHead(idx)}</p>
             {/if}
-            <AppMediaListItem
-              {media}
-              selected={infoMedia.findIndex((m) => m._id === media._id) > -1}
-              on:select={() => handleSelect(media)}
-              on:startDrag={startDrag}
-              on:stopDrag={stopDrag}
-              {showSelect}
-            />
+            <AppMediaListItem {media} onselect={() => handleSelect(media)} {showSelect} />
           </div>
         {/each}
       </div>
       {#if $mediaList.data.length && !$mediaList.fetching && !$isPlaylistEnd}
         <div
           use:viewport
-          on:enter={() => {
+          onenter={() => {
             playlist.set({
               id: $playlist.id,
               name: $playlist.name,

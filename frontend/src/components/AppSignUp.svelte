@@ -1,7 +1,7 @@
 <script lang="ts">
   import { registerMutation } from "../graphql";
   import LumiereLogo from "../assets/icon/icon.png";
-  import { currentUser, signup } from "./AppStore";
+  import { currentUser, signup } from "./AppStore.svelte";
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
   import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
@@ -13,14 +13,14 @@
   } from "../interfaces/user";
 
   const client = getContextClient();
-  let formValues: RegisterInput = {
+  let formValues: RegisterInput = $state({
     username: "",
     email: "",
     password: "",
     confirmPassword: ""
-  };
-  let validationErrors = {} as RegisterInput;
-  let registerResult: OperationResultStore<RegisterMutationData>;
+  });
+  let validationErrors = $state({} as RegisterInput);
+  let registerResult = $state<OperationResultStore<RegisterMutationData, RegisterMutationVars>>();
 
   const signupUserSubmit = () => {
     registerResult = mutationStore<RegisterMutationData, RegisterMutationVars>({
@@ -30,23 +30,27 @@
     });
   };
 
-  $: if ($registerResult && !$registerResult.fetching && $registerResult.data) {
-    currentUser.set($registerResult.data.register);
-    localStorage.setItem("user", JSON.stringify({ ...$registerResult.data.register }));
-    signup.set(false);
-  }
+  $effect(() => {
+    if ($registerResult && !$registerResult.fetching && $registerResult.data) {
+      currentUser.set($registerResult.data.register);
+      localStorage.setItem("user", JSON.stringify({ ...$registerResult.data.register }));
+      signup.set(false);
+    }
+  });
 
-  $: if ($registerResult && !$registerResult.fetching && $registerResult.error) {
-    let errs: RegisterInput = {} as RegisterInput;
+  $effect(() => {
+    if ($registerResult && !$registerResult.fetching && $registerResult.error) {
+      let errs: RegisterInput = {} as RegisterInput;
 
-    $registerResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
-      (e: { property: string; constraints: any }) => {
-        errs[e.property as keyof RegisterInput] = e.constraints[Object.keys(e.constraints)[0]];
-      }
-    );
+      $registerResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
+        (e: { property: string; constraints: any }) => {
+          errs[e.property as keyof RegisterInput] = e.constraints[Object.keys(e.constraints)[0]];
+        }
+      );
 
-    validationErrors = errs;
-  }
+      validationErrors = errs;
+    }
+  });
 </script>
 
 <div class="h-screen overflow-y-scroll">
@@ -90,14 +94,14 @@
     <div class="items-center justify-center pt-5">
       <Button.Root
         class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-        on:click={signupUserSubmit}>Create Account</Button.Root
+        onclick={signupUserSubmit}>Create Account</Button.Root
       >
     </div>
     <div class="mt-2.5 flex flex-row items-center justify-center">
       <p class="text-zinc-800 dark:text-zinc-200">Already got an account?</p>
       <Button.Root
         class="rounded-sm px-4 py-1 hover:bg-zinc-500/15"
-        on:click={() => signup.set(false)}
+        onclick={() => signup.set(false)}
       >
         <p class="text-zinc-400">Login here</p>
       </Button.Root>

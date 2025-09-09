@@ -4,7 +4,6 @@
   import { Slider } from "./lumiere-ui";
   import { Popover, Button } from "bits-ui";
   import { FormInput } from "./lumiere-ui";
-  import { flyAndScale } from "$lib/utils";
 
   import {
     currentMedia,
@@ -22,32 +21,35 @@
     database,
     playbackSpeed,
     muted
-  } from "./AppStore";
+  } from "./AppStore.svelte";
 
-  export let style: any = undefined;
-  export let fullscreen = false;
+  interface Props {
+    style?: any;
+    fullscreen?: boolean;
+  }
 
-  let artist = "";
-  let album = "";
-  let noteValue = "";
+  let { style = undefined, fullscreen = false }: Props = $props();
+  let artist = $state("");
+  let album = $state("");
+  let noteValue = $state("");
   let client = getContextClient();
-  let ytbookmark: boolean = false;
+  let ytbookmark: boolean = $state(false);
 
   const millisecondsToTime = (time: number) => {
     return new Date(1000 * time).toISOString().substr(11, 8);
   };
 
-  $: {
+  $effect(() => {
     artist = $currentMedia.metadata.find((m) => m.name === "artist")?.value || "";
     album = $currentMedia.metadata.find((m) => m.name === "album")?.value || "";
-  }
+  });
 </script>
 
 <div
   class="w-screen md:h-full md:w-full"
   {style}
-  on:click={(e) => e.stopPropagation()}
-  on:keypress={(e) => e.stopPropagation()}
+  onclick={(e) => e.stopPropagation()}
+  onkeypress={(e) => e.stopPropagation()}
   role="button"
   tabindex="0"
 >
@@ -60,8 +62,8 @@
         <div id="vol" class="group hidden items-center gap-2 md:flex">
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            on:click={() => muted.set(!$muted)}
-            on:keypress={() => muted.set(!$muted)}
+            onclick={() => muted.set(!$muted)}
+            onkeypress={() => muted.set(!$muted)}
           >
             <i class="material-icons text-zinc-800 dark:text-zinc-200"
               >{$muted ? "volume_mute" : "volume_up"}</i
@@ -78,13 +80,13 @@
     <div class="playCtrls">
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => ($togglePrevMedia = true)}
+        onclick={() => ($togglePrevMedia = true)}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_previous</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => {
+        onclick={() => {
           togglePlay.set(true);
         }}
       >
@@ -94,7 +96,7 @@
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => ($toggleNextMedia = true)}
+        onclick={() => ($toggleNextMedia = true)}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_next</i>
       </Button.Root>
@@ -120,7 +122,7 @@
     <div class="metaMenu">
       <Button.Root
         class="ml-auto flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={(e) => {
+        onclick={(e) => {
           editMedia.set([$currentMedia]);
           appDrawerOpen.set(true);
           e.stopPropagation();
@@ -153,71 +155,71 @@
     <div class="secondaryCtrls">
       <Popover.Root>
         <Popover.Trigger
-          class="inline-flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
           ><i class="material-icons text-zinc-800 dark:text-zinc-200">bookmark_add</i
           ></Popover.Trigger
         >
-        <Popover.Content
-          class="z-10 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md"
-          sideOffset={8}
-          transition={flyAndScale}
-        >
-          <div class="h-fit">
-            <FormInput type="textarea" name="note" rows={4} bind:value={noteValue} />
-            <div class="flex items-center gap-2 p-2">
-              <Button.Root
-                class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-                on:click={() => {
-                  database.addBookmark(client, {
-                    mediaID: $currentMedia._id,
-                    note: noteValue,
-                    time: $currentTime,
-                    ytID: ytbookmark ? noteValue : undefined
-                  });
-                  noteValue = "";
-                }}
-              >
-                Add
-              </Button.Root>
-              <Button.Root
-                class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                on:click={() => (ytbookmark = !ytbookmark)}
-                ><i
-                  class="text-zinc-800 dark:text-zinc-200 {ytbookmark
-                    ? 'material-icons'
-                    : 'material-icons-two-tone'}">subscriptions</i
-                ></Button.Root
-              >
-            </div>
-          </div>
-          <ul class="flex min-h-0 flex-1 flex-col overflow-y-scroll">
-            {#each $currentMedia.bookmarks as bookmark}
-              <li class="flex h-fit w-full items-center gap-2 p-2 hover:bg-zinc-600">
-                <Button.Root on:click={() => currentTime.set(bookmark.time)}>
-                  <div>
-                    <p class="text-left text-zinc-800 dark:text-zinc-200">
-                      {millisecondsToTime(bookmark.time)}
-                    </p>
-                    <p class="text-left text-sm text-zinc-300">{bookmark.note}</p>
-                  </div>
+        <Popover.Portal>
+          <Popover.Content
+            class="m-4 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md"
+          >
+            <div class="h-fit">
+              <FormInput name="note" bind:value={noteValue} />
+              <div class="flex items-center gap-2 p-2">
+                <Button.Root
+                  class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
+                  onclick={() => {
+                    database.addBookmark(client, {
+                      mediaID: $currentMedia._id,
+                      note: noteValue,
+                      time: $currentTime,
+                      ytID: ytbookmark ? noteValue : undefined
+                    });
+                    noteValue = "";
+                  }}
+                >
+                  Add
                 </Button.Root>
-                <div class="ml-auto">
-                  <Button.Root
-                    class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                    on:click={() => {
-                      database.removeBookmark(client, {
-                        mediaID: $currentMedia._id,
-                        time: bookmark.time
-                      });
-                    }}
-                  >
-                    <i class="material-icons text-zinc-800 dark:text-zinc-200">delete</i>
+                <Button.Root
+                  class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                  onclick={() => (ytbookmark = !ytbookmark)}
+                  ><i
+                    class="text-zinc-800 dark:text-zinc-200 {ytbookmark
+                      ? 'material-icons'
+                      : 'material-icons-two-tone'}">subscriptions</i
+                  ></Button.Root
+                >
+              </div>
+            </div>
+            <ul class="flex min-h-0 flex-1 flex-col overflow-y-scroll">
+              {#each $currentMedia.bookmarks as bookmark}
+                <li class="flex h-fit w-full items-center gap-2 p-2 hover:bg-zinc-600">
+                  <Button.Root onclick={() => currentTime.set(bookmark.time)}>
+                    <div>
+                      <p class="text-left text-zinc-800 dark:text-zinc-200">
+                        {millisecondsToTime(bookmark.time)}
+                      </p>
+                      <p class="text-left text-sm text-zinc-300">{bookmark.note}</p>
+                    </div>
                   </Button.Root>
-                </div>
-              </li>
-            {/each}
-          </ul>
-        </Popover.Content>
+                  <div class="ml-auto">
+                    <Button.Root
+                      class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                      onclick={() => {
+                        database.removeBookmark(client, {
+                          mediaID: $currentMedia._id,
+                          time: bookmark.time
+                        });
+                      }}
+                    >
+                      <i class="material-icons text-zinc-800 dark:text-zinc-200">delete</i>
+                    </Button.Root>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
       </Popover.Root>
 
       <Popover.Root>
@@ -225,29 +227,31 @@
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
           ><i class="material-icons text-zinc-800 dark:text-zinc-200">speed</i></Popover.Trigger
         >
-        <Popover.Content
-          class="flex h-fit w-fit flex-1 flex-col rounded-sm bg-zinc-900 py-4 shadow-md"
-        >
-          <ul>
-            {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
-              <li class="px-4 py-2 hover:bg-zinc-600">
-                <Button.Root on:click={() => playbackSpeed.set(time)}>
-                  <p class=" text-zinc-800 dark:text-zinc-200">{time}</p>
-                </Button.Root>
-              </li>
-            {/each}
-          </ul>
-        </Popover.Content>
+        <Popover.Portal>
+          <Popover.Content
+            class="flex h-fit w-fit flex-1 flex-col rounded-sm bg-zinc-900 py-4 shadow-md"
+          >
+            <ul>
+              {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
+                <li class="px-4 py-2 hover:bg-zinc-600">
+                  <Button.Root onclick={() => playbackSpeed.set(time)}>
+                    <p class=" text-zinc-800 dark:text-zinc-200">{time}</p>
+                  </Button.Root>
+                </li>
+              {/each}
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
       </Popover.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => toggleFullscreen.set(true)}
+        onclick={() => toggleFullscreen.set(true)}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">fullscreen</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => togglePip.set(true)}
+        onclick={() => togglePip.set(true)}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">picture_in_picture</i>
       </Button.Root>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from "bits-ui";
   import { createArtUrlsMutation } from "../graphql";
-  import { editMedia, navNotifications } from "./AppStore";
+  import { editMedia, navNotifications } from "./AppStore.svelte";
   import { NavOperationType } from "../interfaces/navnotification";
   import { CircularProgress } from "./lumiere-ui";
   import { getContextClient } from "@urql/svelte";
@@ -14,17 +14,20 @@
     type MediaArt
   } from "../interfaces/media";
 
+  interface Props {
+    id?: string;
+    edit?: boolean;
+    artList?: MediaArt[];
+  }
+
   const client = getContextClient();
 
-  export let id = "";
-  export let edit = false;
-  export let artList: MediaArt[] = [];
+  let loadingArt: string[] = $state([]);
+  let { id = "", edit = false, artList = $bindable([]) }: Props = $props();
+  let currentIdx = $state(0);
+  let isDragActive: boolean = $state(false);
 
-  let loadingArt: string[] = [];
-  let currentIdx = 0;
-  let isDragActive: boolean = false;
-
-  const unsubscribe = on("uploadComplete", ({ notificationId }: { notificationId: string }) => {
+  const unsubscribe = on("uploadComplete", ({ notificationId }) => {
     loadingArt = loadingArt.filter((id) => id !== notificationId);
   });
 
@@ -113,7 +116,7 @@
 <section class="flex">
   <div class="flex items-center">
     {#if artList.length > 1}
-      <Button.Root on:click={goToPrevious}>
+      <Button.Root onclick={goToPrevious}>
         <i
           class="text-zinc-800 hover:text-gray-50 hover:shadow-2xl hover:shadow-amber-200 dark:text-zinc-200 {currentIdx -
             1 <
@@ -126,12 +129,12 @@
     <div
       role="presentation"
       class="color-white items-start bg-[#212125] {isDragActive && 'bg-[rgba(150,0,0,.2)]'}"
-      on:drop={handleDrop}
-      on:dragover={(e) => {
+      ondrop={handleDrop}
+      ondragover={(e) => {
         e.preventDefault();
         isDragActive = true;
       }}
-      on:dragleave={() => (isDragActive = false)}
+      ondragleave={() => (isDragActive = false)}
     >
       <div
         class="grid h-[10vw] w-[10vw] items-center justify-center overflow-hidden border-[1px] border-zinc-400"
@@ -151,21 +154,20 @@
                 strokeWidth={4}
                 color="#e4e4e7"
                 bgColor="#00000000"
-                class="z-10"
+                class="z-10 self-end justify-self-end p-2"
+                style="grid-row: 1; grid-column: 1;"
                 indeterminate
               />
             {:else}
               <Button.Root
-                on:click={() => {
+                class="z-10 flex h-8 w-8 items-center justify-center self-end justify-self-end rounded-full p-2 hover:text-zinc-400"
+                style="grid-row: 1; grid-column: 1;"
+                onclick={() => {
                   artList.splice(currentIdx, 1);
                   artList = artList;
                   currentIdx =
                     currentIdx > artList.length - 1 && artList.length ? artList.length - 1 : 0;
-                }}
-                ><i
-                  class="material-icons z-10 self-end justify-self-end text-zinc-800 hover:text-zinc-400 dark:text-zinc-200"
-                  style="grid-row: 1; grid-column: 1;">delete</i
-                ></Button.Root
+                }}><i class="material-icons text-zinc-200">delete</i></Button.Root
               >
             {/if}
           {/if}
@@ -173,7 +175,7 @@
       </div>
     </div>
     {#if artList.length > 1}
-      <Button.Root on:click={goToNext}
+      <Button.Root onclick={goToNext}
         ><i
           class="text-zinc-800 hover:text-gray-50 hover:shadow-2xl hover:shadow-amber-200 dark:text-zinc-200 {currentIdx <
           artList.length - 1
@@ -191,7 +193,7 @@
       <input
         type="file"
         multiple
-        on:change={(e) => {
+        onchange={(e) => {
           if (e.currentTarget.files instanceof FileList) {
             const newFiles = Array.from(e.currentTarget.files);
 

@@ -1,22 +1,42 @@
 <script lang="ts">
   import { nanoid } from "nanoid";
-  import { createEventDispatcher } from "svelte";
+  import type { FullAutoFill } from "svelte/elements";
 
-  const dispatch = createEventDispatcher();
+  interface Props {
+    name?: string;
+    label?: string;
+    error?: boolean;
+    errorMsg?: string | string[];
+    type?: string;
+    rows?: number;
+    options?: { label: string; value: string }[];
+    value?: string;
+    onchange?: (event: any) => void;
+    onkeyup?: (event: any) => void;
+    oninput?: () => void;
+    onconfirm?: () => void;
+    class?: string;
+    autocomplete?: FullAutoFill;
+    disabled?: boolean;
+  }
 
-  export let name = `fi-${nanoid(10)}`;
-  export let label = "";
-  export let error = false;
-  export let errorMsg: string | string[] = "";
-  export let type = "text";
-  export let rows = 6;
-  export let options: { label: string; value: string }[] = [];
-  export let value = "";
-  export let disabled = false;
-  export let autocomplete: AutoFill = "";
-  export { className as class };
-
-  let className = "";
+  let {
+    name = `fi-${nanoid(10)}`,
+    label = "",
+    error = false,
+    errorMsg = "",
+    type = "text",
+    rows = 6,
+    options = [],
+    value = $bindable(""),
+    disabled = false,
+    autocomplete = "",
+    onchange,
+    onkeyup,
+    oninput,
+    onconfirm,
+    class: className
+  }: Props = $props();
 
   const typeAction = (node: HTMLInputElement) => {
     node.type = type;
@@ -41,7 +61,7 @@
       style="box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075); transition: border-color ease-in-out .15s, box-shadow ease-in-out .15s;"
       aria-invalid={error ? "true" : undefined}
       {name}
-      on:input={() => dispatch("input")}
+      {oninput}
       bind:value
     ></textarea>
   {:else if type === "dropdown"}
@@ -50,7 +70,7 @@
       aria-invalid={error ? "true" : undefined}
       {name}
       bind:value
-      on:change={() => dispatch("change")}
+      {onchange}
     >
       {#each options as option}
         <option value={option.value}>{option.label}</option>
@@ -65,13 +85,13 @@
       use:typeAction
       {name}
       {autocomplete}
-      on:keyup={() => dispatch("keyup")}
-      on:input={() => dispatch("input")}
+      {onkeyup}
+      {oninput}
       {disabled}
-      on:keypress={(e) => {
+      onkeypress={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          dispatch("confirm");
+          onconfirm && onconfirm();
         }
       }}
     />

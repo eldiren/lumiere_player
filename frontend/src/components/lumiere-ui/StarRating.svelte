@@ -1,23 +1,29 @@
 <script lang="ts">
-  import { createEventDispatcher } from "svelte";
+  interface Props {
+    class?: string;
+    value: number;
+    activeColor?: string;
+    inactiveColor?: string;
+    hoverColor?: string;
+    onchange?: () => void;
+  }
 
-  const dispatch = createEventDispatcher();
-
-  export { className as class };
-  export let value: number;
-  export let activeColor = "#ff9800";
-  export let inactiveColor = "#000";
-  export let hoverColor = "#ffCC00";
-
-  let hoverValue = 0;
-  let className = "";
+  let {
+    class: className,
+    value = $bindable(0),
+    onchange,
+    activeColor = "#ff9800",
+    inactiveColor = "#000",
+    hoverColor = "#ffCC00"
+  }: Props = $props();
+  let hoverValue = $state(0);
 </script>
 
-<section class={className} style=" width: fit-content;">
+<section class="{className} w-fit">
   {#each { length: 5 } as _, idx}
     <label
-      on:mouseenter={() => (hoverValue = idx + 1)}
-      on:mouseleave={() => (hoverValue = 0)}
+      onmouseenter={() => (hoverValue = idx + 1)}
+      onmouseleave={() => (hoverValue = 0)}
       role="complementary"
     >
       <input
@@ -25,14 +31,14 @@
         type="radio"
         name="rating"
         value={idx + 1}
-        on:click={() => {
+        onclick={() => {
           value = idx + 1;
-          dispatch("change");
+          onchange && onchange();
         }}
       />
       <i
-        class="material-icons"
-        style="cursor: pointer; transition: color 200ms; font-size: 2rem; color: {idx < hoverValue
+        class="material-icons cursor-pointer text-4xl"
+        style="transition: color 200ms; color: {idx < hoverValue
           ? `${hoverColor}`
           : idx < value
             ? `${activeColor}`

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from "svelte/legacy";
+
   import { getContextClient } from "@urql/svelte";
   import { Capacitor } from "@capacitor/core";
   import { Filesystem, Directory } from "@capacitor/filesystem";
@@ -19,30 +21,35 @@
     database,
     playbackSpeed,
     muted
-  } from "./AppStore";
+  } from "./AppStore.svelte";
 
-  export let style = "";
+  interface Props {
+    style?: string;
+  }
+
+  let { style = "" }: Props = $props();
   const client = getContextClient();
-  let lastID = "";
-  let videoPlayer = null;
-  let videoRoot = null;
-  let videoClass = "videoContainerAudio";
+  let lastID = $state("");
+  let videoPlayer: HTMLVideoElement | null = $state(null);
+  let videoRoot: HTMLDivElement | null = $state(null);
+  let videoTrack: HTMLTrackElement | null = $state(null);
+  let videoClass = $state("videoContainerAudio");
 
-  let accumulatedTime = 0;
-  let addedPlay = false;
-  let ctrlsMode = "none";
-  let fullscreen = false;
+  let accumulatedTime = $state(0);
+  let addedPlay = $state(false);
+  let ctrlsMode = $state("none");
+  let fullscreen = $state(false);
   let ctrlsTimer: NodeJS.Timeout;
 
-  $: {
+  $effect(() => {
     videoClass = fullscreen
       ? "videoContainerFull"
       : $currentMedia.mediaType === MediaType.VideoTrack
         ? "videoContainerVideo"
         : "videoContainerAudio";
-  }
+  });
 
-  $: {
+  run(() => {
     let mediaUri = "";
 
     if (videoPlayer) {
@@ -75,18 +82,22 @@
             mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
           }
         })().then(() => {
+          if (!videoPlayer || !videoTrack) return;
+
           lastID = $currentMedia._id;
           accumulatedTime = 0;
           addedPlay = false;
           currentTime.set(0);
 
           const artist = $currentMedia.metadata.find((m) => m.name === "artist")?.value;
-
           const album = $currentMedia.metadata.find((m) => m.name === "album")?.value;
-
           const artwork = $currentMedia.metadata.find((m) => m.name === "artwork")?.value;
+          const subtitleUri = $currentMedia.metadata.find((e: any) => e.name === "subtitle")?.value;
 
           videoPlayer.src = mediaUri;
+          videoTrack.src = subtitleUri || "";
+
+          if (subtitleUri) videoPlayer.textTracks[0].mode = "showing";
 
           window.navigator.mediaSession.metadata = new MediaMetadata({
             title: $currentMedia.name,
@@ -102,17 +113,21 @@
         });
       }
     }
-  }
+  });
 
-  $: if ($togglePlay) {
-    playing.set(!$playing);
+  $effect(() => {
+    if ($togglePlay) {
+      playing.set(!$playing);
 
-    if (videoPlayer.src) $playing ? videoPlayer.play() : videoPlayer.pause();
+      if (videoPlayer && videoPlayer.src) $playing ? videoPlayer.play() : videoPlayer.pause();
 
-    togglePlay.set(false);
-  }
+      togglePlay.set(false);
+    }
+  });
 
-  $: if (videoPlayer) videoPlayer.playbackRate = $playbackSpeed;
+  $effect(() => {
+    if (videoPlayer) videoPlayer.playbackRate = $playbackSpeed;
+  });
 
   const handleEnd = () => {
     currentTime.set(0);
@@ -161,58 +176,67 @@
     }
   };
 
-  $: if ($toggleFullscreen) {
-    setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
-    fullscreen = isFullscreen();
+  $effect(() => {
+    if ($toggleFullscreen) {
+      setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
+      fullscreen = isFullscreen();
 
-    toggleFullscreen.set(false);
-  }
+      toggleFullscreen.set(false);
+    }
+  });
 
-  $: if (!fullscreen) ctrlsMode = "none";
+  $effect(() => {
+    if (!fullscreen) ctrlsMode = "none";
+  });
 
-  $: if ($togglePip) {
-    (async () => {
-      try {
-        if (videoPlayer) {
-          // If there is no element in Picture-in-Picture yet, request for it
-          if (videoPlayer !== document.pictureInPictureElement) {
-            await videoPlayer.requestPictureInPicture();
+  $effect(() => {
+    if ($togglePip) {
+      (async () => {
+        try {
+          if (videoPlayer) {
+            // If there is no element in Picture-in-Picture yet, request for it
+            if (videoPlayer !== document.pictureInPictureElement) {
+              await videoPlayer.requestPictureInPicture();
+            }
+            // If Picture-in-Picture already exists, exit the mode
+            else {
+              await document.exitPictureInPicture();
+            }
           }
-          // If Picture-in-Picture already exists, exit the mode
-          else {
-            await document.exitPictureInPicture();
-          }
+        } catch (error) {
+          console.log(error);
         }
-      } catch (error) {
-        console.log(error);
-      }
-    })();
+      })();
 
-    togglePip.set(false);
-  }
+      togglePip.set(false);
+    }
+  });
 
-  $: if (videoPlayer) videoPlayer.muted = $muted;
+  $effect(() => {
+    if (videoPlayer) videoPlayer.muted = $muted;
+  });
 </script>
 
 <svelte:window
-  on:fullscreenchange={() => {
+  onfullscreenchange={() => {
     fullscreen = isFullscreen();
   }}
-  on:keydown={(e) => processKeyDown(e)}
+  onkeydown={(e) => processKeyDown(e)}
 />
 
 <div bind:this={videoRoot}>
-  <div class={videoClass} {style} on:mousemove={handleCtrls} role="presentation">
+  <div class={videoClass} {style} onmousemove={handleCtrls} role="presentation">
     <div class="videoPlayer">
       <video
         bind:this={videoPlayer}
+        crossorigin="anonymous"
         playsInline
-        on:loadeddata={(e) => {
+        onloadeddata={(e) => {
           duration.set(e.currentTarget.duration);
         }}
         bind:volume={$vol}
         bind:currentTime={$currentTime}
-        on:timeupdate={() => {
+        ontimeupdate={() => {
           accumulatedTime = accumulatedTime + 0.2;
           if (!addedPlay && $duration) {
             if (accumulatedTime > 60 || accumulatedTime > $duration * 0.4) {
@@ -224,9 +248,15 @@
             }
           }
         }}
-        on:ended={handleEnd}
-        on:click={() => togglePlay.set(true)}
-        ><track src="" kind="captions" srclang="en" label="english_captions" /></video
+        onended={handleEnd}
+        onclick={() => togglePlay.set(true)}
+        ><track
+          bind:this={videoTrack}
+          kind="captions"
+          srclang="en"
+          label="english_captions"
+          default
+        /></video
       >
     </div>
     <div class="ctrlsContainer" style="display: {ctrlsMode}">

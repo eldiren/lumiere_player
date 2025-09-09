@@ -1,8 +1,8 @@
 <script lang="ts">
   import DefaultProfile from "../assets/img/default.png";
-  import AppSelect from "./AppSelect.svelte";
   import { Tooltip, Popover, Button } from "bits-ui";
   import { FormInput, CircularProgress } from "./lumiere-ui";
+  import AppSelect from "./AppSelect.svelte";
   import AppMediaListItem from "./AppMediaListItem.svelte";
   import { emptyUser, type LogoutMutationData } from "../interfaces/user";
   import { logoutMutation } from "../graphql";
@@ -15,14 +15,14 @@
     notificationDrawerOpen,
     database,
     searchList
-  } from "./AppStore";
+  } from "./AppStore.svelte";
 
-  let playlistType = 2;
-  let playlistName = "";
-  let searchInput = "";
-  let searchQuery = "";
-  let searchOffset = 0;
-  let logoutResult: OperationResultStore<LogoutMutationData>;
+  let playlistType = $state(2);
+  let playlistName = $state("");
+  let searchInput = $state("");
+  let searchQuery = $state("");
+  let searchOffset = $state(0);
+  let logoutResult = $state<OperationResultStore<LogoutMutationData>>();
 
   let timer: NodeJS.Timeout;
 
@@ -35,21 +35,26 @@
     });
   };
 
-  $: if (
-    $logoutResult &&
-    !$logoutResult.fetching &&
-    $logoutResult.data &&
-    $logoutResult.data.logout
-  ) {
-    currentUser.set(emptyUser);
-    localStorage.removeItem("user");
-    database.resetStore(client);
-  }
+  $effect(() => {
+    if (
+      $logoutResult &&
+      !$logoutResult.fetching &&
+      $logoutResult.data &&
+      $logoutResult.data.logout
+    ) {
+      currentUser.set(emptyUser);
+      localStorage.removeItem("user");
+      database.resetStore(client);
+    }
+  });
 
-  $: database.searchMedia(client, {
-    query: searchQuery,
-    limit: 10,
-    offset: searchOffset
+  $effect(() => {
+    if (searchQuery)
+      database.searchMedia(client, {
+        query: searchQuery,
+        limit: 10,
+        offset: searchOffset
+      });
   });
 
   const searchMedia = () => {
@@ -82,13 +87,12 @@
         <p class="text-zinc-800 dark:text-zinc-200">{$currentUser.username}</p>
       </div>
       <div>
-        <Tooltip.Root openDelay={200} group="nav">
+        <Tooltip.Root>
           <Tooltip.Trigger
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+            onclick={logoutUser}
           >
-            <Button.Root class="flex items-center" on:click={logoutUser}>
-              <i class="material-icons text-zinc-800 dark:text-zinc-200">logout</i>
-            </Button.Root>
+            <i class="material-icons text-zinc-800 dark:text-zinc-200">logout</i>
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
             >Logout</Tooltip.Content
@@ -99,7 +103,7 @@
     <p class="text-zinc-800 dark:text-zinc-200">|</p>
     <Popover.Root>
       <Popover.Trigger>
-        <Tooltip.Root group="nav" openDelay={200}>
+        <Tooltip.Root>
           <Tooltip.Trigger
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
           >
@@ -113,8 +117,9 @@
       <Popover.Content class="z-10 m-4 flex flex-col gap-2 rounded-sm bg-zinc-900 p-2.5 shadow-md">
         <AppSelect
           class="w-full"
+          id="playlistTypeSelect"
           label="Type"
-          on:change={(e) => (playlistType = Number(e.detail))}
+          bind:value={playlistType}
           items={[
             { label: "Playlist", value: 2 },
             { label: "Collection", value: 4 }
@@ -123,19 +128,16 @@
         <FormInput name="playlistName" label="Name" bind:value={playlistName} />
         <Button.Root
           class="mt-1.5 w-fit rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-          on:click={handleAddPlaylist}>Add</Button.Root
+          onclick={handleAddPlaylist}>Add</Button.Root
         >
       </Popover.Content>
     </Popover.Root>
-    <Tooltip.Root group="nav">
+    <Tooltip.Root>
       <Tooltip.Trigger
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        onclick={() => database.resetStore(client)}
       >
-        <Button.Root class="flex items-center" on:click={() => database.resetStore(client)}
-          ><i class="material-icons text-zinc-800 dark:text-zinc-200">
-            layers_clear
-          </i></Button.Root
-        >
+        <i class="material-icons text-zinc-800 dark:text-zinc-200"> layers_clear </i>
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
         >Clear store</Tooltip.Content
@@ -155,7 +157,7 @@
       >
         <FormInput
           class="z-20 w-full bg-zinc-700 p-2"
-          on:keyup={searchMedia}
+          onkeyup={searchMedia}
           name="search"
           bind:value={searchInput}
         />
@@ -180,7 +182,7 @@
               <div
                 class="h-2"
                 use:viewport
-                on:enter={() => {
+                onenter={() => {
                   searchOffset = $searchList.data.length || 0;
                 }}
               ></div>
@@ -192,7 +194,7 @@
     <div class="relative">
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => notificationDrawerOpen.set(true)}
+        onclick={() => notificationDrawerOpen.set(true)}
         ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i></Button.Root
       >
       {#if $navNotifications.length > 0}

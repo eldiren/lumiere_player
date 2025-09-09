@@ -4,7 +4,7 @@
   import Dropzone from "svelte-file-dropzone";
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
-  import { playlist, playlists, navNotifications, database, isDarkMode } from "./AppStore";
+  import { playlist, playlists, navNotifications, database, isDarkMode } from "./AppStore.svelte";
   import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
 
   import {
@@ -17,17 +17,18 @@
   } from "../interfaces/media";
 
   const client = getContextClient();
-
-  let createMediaUrlsResult: OperationResultStore<CreateMediaUrlsMutationData>;
-  let isDragActive: boolean = false;
+  let createMediaUrlsResult = $state<OperationResultStore<CreateMediaUrlsMutationData>>();
+  let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
 
-  $: if ($database.initialized) {
-    database.getPlaylists(client);
-    if (navigator.onLine) database.sendOfflineMutations(client);
-  }
+  $effect(() => {
+    if ($database.initialized) {
+      database.getPlaylists(client);
+      if (navigator.onLine) database.sendOfflineMutations(client);
+    }
+  });
 
-  const handleDrop = (e: { detail: { acceptedFiles: File[] } }) => {
+  const handleDrop = (e) => {
     const { acceptedFiles } = e.detail;
 
     const filteredUploadFiles = acceptedFiles.filter(
@@ -44,31 +45,29 @@
     );
   };
 
-  $: if (
-    $createMediaUrlsResult &&
-    !$createMediaUrlsResult.fetching &&
-    $createMediaUrlsResult.data
-  ) {
-    const signedUrls: string[] = $createMediaUrlsResult.data.createMediaUrls;
+  $effect(() => {
+    if ($createMediaUrlsResult && !$createMediaUrlsResult.fetching && $createMediaUrlsResult.data) {
+      const signedUrls: string[] = $createMediaUrlsResult.data.createMediaUrls;
 
-    for (let i in filteredUploadFiles) {
-      navNotifications.addNavNotification({
-        id: crypto.randomUUID(),
-        operation: NavOperationType.Upload,
-        note: `Uploading ${filteredUploadFiles[i].name}`,
-        file: filteredUploadFiles[i],
-        url: signedUrls[i],
-        completed: false,
-        loaded: 0,
-        total: 0,
-        failed: false
-      });
+      for (let i in filteredUploadFiles) {
+        navNotifications.addNavNotification({
+          id: crypto.randomUUID(),
+          operation: NavOperationType.Upload,
+          note: `Uploading ${filteredUploadFiles[i].name}`,
+          file: filteredUploadFiles[i],
+          url: signedUrls[i],
+          completed: false,
+          loaded: 0,
+          total: 0,
+          failed: false
+        });
+      }
     }
-  }
+  });
 </script>
 
 <svelte:window
-  on:online={() => {
+  ononline={() => {
     if ($database.initialized && navigator.onLine) database.sendOfflineMutations(client);
   }}
 />
@@ -81,7 +80,7 @@
       border: none;
       margin: 0px;
       padding: 0px;
-      background-color: ${isDarkMode ? "#212125" : "#a1a1aa"};
+      background-color: ${$isDarkMode ? "#212125" : "#a1a1aa"};
       color: white;
       ${isDragActive && "background-color: rgba(150,0,0,.2)"}`}
       on:drop={handleDrop}
@@ -93,7 +92,7 @@
       <li class="w-full">
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
-          on:click={() =>
+          onclick={() =>
             playlist.set({
               id: IDLibrary,
               name: "Library",
@@ -106,7 +105,7 @@
       <li class="w-full">
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
-          on:click={() =>
+          onclick={() =>
             playlist.set({
               id: IDAlbums,
               name: "Albums",
@@ -119,7 +118,7 @@
       <li class="w-full">
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
-          on:click={() =>
+          onclick={() =>
             playlist.set({
               id: IDQuickPlay,
               name: "Quick Play",
@@ -143,7 +142,7 @@
       {/if}
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        on:click={() => database.refreshPlaylists(client)}
+        onclick={() => database.refreshPlaylists(client)}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">refresh </i>
       </Button.Root>
@@ -153,7 +152,7 @@
         <li class="w-full">
           <Button.Root
             class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
-            on:click={() =>
+            onclick={() =>
               playlist.set({
                 id: p._id,
                 name: p.name,

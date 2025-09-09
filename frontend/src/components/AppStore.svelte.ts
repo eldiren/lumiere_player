@@ -3,7 +3,7 @@ import LokiIndexedAdapter from "lokijs/src/loki-indexed-adapter";
 import { writable, get } from "svelte/store";
 import type { Client } from "urql";
 import type { NavNotification } from "../interfaces/navnotification";
-import moment from "moment";
+import moment, { type MomentInput } from "moment";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { nanoid } from "nanoid";
 import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
@@ -114,6 +114,10 @@ export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
 export const isDarkMode = writable(true);
 const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 isDarkMode.set(mediaQuery.matches);
+
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+  isDarkMode.set(event.matches);
+});
 
 export const playlists = writable<{ data: Media[]; fetching: boolean }>({
   data: [],
@@ -914,12 +918,20 @@ const createDatabase = () => {
       const mediaColl = lokidb?.getCollection("media");
       const mutationsColl = lokidb?.getCollection("mutations");
 
-      const parseVal = (val: any) => {
-        var dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
+      const parseVal = (val: unknown) => {
+        const dateFormats = [
+          moment.ISO_8601,
+          "MM/DD/YYYY",
+          "DD/MM/YYYY",
+          "YYYY-MM-DD",
+          "YYYY.MM.DD"
+        ];
 
-        if (val === "") val = val;
-        else if (!isNaN(val)) val = parseInt(val);
-        else if (moment(val, dateFormats, true).isValid()) val = new Date(val);
+        if (val === "") return val;
+        else if (typeof val === "string") {
+          if (!isNaN(Number(val)) && !isNaN(parseFloat(val))) return parseInt(val);
+          else if (moment(val as MomentInput, dateFormats, true).isValid()) return new Date(val);
+        }
 
         return val;
       };

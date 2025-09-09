@@ -2,21 +2,21 @@
   import { Button, Progress, Label } from "bits-ui";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { FormInput } from "./lumiere-ui";
-  import { database, openSync } from "./AppStore";
+  import { database, openSync } from "./AppStore.svelte";
   import type { MediaAddType } from "../interfaces/media";
   import { getContextClient } from "@urql/svelte";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
-  let processPath = "";
-  let raw = false;
-  let artist = "";
-  let year = 0;
+  let processPath = $state("");
+  let raw = $state(false);
+  let artist = $state("");
+  let year = $state(0);
   let addType: MediaAddType;
-  let files: string[] = [];
+  let files: string[] = $state([]);
   const client = getContextClient();
-  let progress = 0;
-  let processing = false;
-  let fileProcessing = "";
+  let progress = $state(0);
+  let processing = $state(false);
+  let fileProcessing = $state("");
 
   const handleProcess = async () => {
     if (typeof window.api !== "undefined") {
@@ -24,7 +24,7 @@
       const nMedia = await window.api.invokeAddMedia({
         addType,
         processPath,
-        files,
+        files: $state.snapshot(files),
         raw,
         artist: raw ? undefined : artist,
         year: raw ? undefined : year
@@ -76,7 +76,7 @@
     </div>
     <Button.Root
       class="rounded-sm bg-zinc-500 px-4 py-1 text-black hover:bg-zinc-500/85"
-      on:click={handleProcess}>Process</Button.Root
+      onclick={handleProcess}>Process</Button.Root
     >
   </Dialog.Content>
 </Dialog.Root>

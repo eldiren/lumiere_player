@@ -1,12 +1,17 @@
 <script lang="ts">
-  import { fetchingUser, currentUser } from "./AppStore";
+  import { fetchingUser, currentUser } from "./AppStore.svelte";
   import { setContextClient } from "@urql/svelte";
   import { emptyUser } from "../interfaces/user";
   import { cacheExchange } from "@urql/exchange-graphcache";
-  import { apiUrl } from "./AppStore";
-
+  import { apiUrl } from "./AppStore.svelte";
   import { createClient, mapExchange, fetchExchange } from "@urql/core";
 
+  interface Props {
+    children?: import("svelte").Snippet;
+  }
+
+  let { children }: Props = $props();
+  console.log($apiUrl);
   const client = createClient({
     url: `${$apiUrl}/api/v1/graphql`,
     exchanges: [
@@ -48,4 +53,4 @@
   setContextClient(client);
 </script>
 
-<slot />
+{@render children?.()}

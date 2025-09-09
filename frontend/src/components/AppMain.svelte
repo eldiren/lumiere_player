@@ -8,16 +8,8 @@
   import MediaQuery from "./MediaQuery.svelte";
   import AppMediaMenu from "./AppMediaMenu.svelte";
   import AppNotification from "./AppNotification.svelte";
-  import { getContextClient } from "@urql/svelte";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
-
-  import {
-    appDrawerOpen,
-    currentMedia,
-    database,
-    notificationDrawerOpen,
-    getUserInfo
-  } from "./AppStore";
+  import { appDrawerOpen, currentMedia, database, notificationDrawerOpen } from "./AppStore.svelte";
 
   let tabs = [
     { label: "Media", icon: "music_note" },
@@ -25,11 +17,9 @@
     { label: "Player", icon: "play_arrow" }
   ];
 
-  let selectedTab = tabs[0];
   const navHeight = 60;
 
-  const client = getContextClient();
-  getUserInfo(client);
+  let selectedTab = $state(tabs[0]);
 
   if (typeof window.api !== "undefined") {
     const { onOpenFile } = window.api;
@@ -53,7 +43,7 @@
 </Sheet.Root>
 
 <Sheet.Root bind:open={$notificationDrawerOpen}>
-  <Sheet.Content side="left" class="bg-zinc-800">
+  <Sheet.Content side="left" class="bg-zinc-300 dark:bg-zinc-800">
     <Sheet.Header>
       <Sheet.Title class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200"
         >Notifications</Sheet.Title
@@ -67,66 +57,68 @@
   <div style="height: {navHeight}px;">
     <Nav />
   </div>
-  <MediaQuery query="(max-width: 600px)" let:matches>
-    {#if matches}
-      <div
-        id="mobileMain"
-        class="grid h-full overflow-hidden"
-        style="grid-auto-rows: calc(100vh - var(--nav-height) px - 72px) 72px; --nav-height: {navHeight}px"
-      >
+  <MediaQuery query="(max-width: 600px)">
+    {#snippet children({ matches })}
+      {#if matches}
         <div
-          style={`display: ${selectedTab.label === "Media" ? "grid" : "none"}`}
-          class="mobileMedia"
+          id="mobileMain"
+          class="grid h-full overflow-hidden"
+          style="grid-auto-rows: calc(100vh - var(--nav-height) px - 72px) 72px; --nav-height: {navHeight}px"
         >
-          <div class="mobileMediaList">
-            <AppMediaList />
+          <div
+            style={`display: ${selectedTab.label === "Media" ? "grid" : "none"}`}
+            class="mobileMedia"
+          >
+            <div class="mobileMediaList">
+              <AppMediaList />
+            </div>
+            <div><AppCtrls /></div>
           </div>
-          <div><AppCtrls /></div>
-        </div>
-        <div
-          style={`display: ${selectedTab.label === "Playlist" ? "block" : "none"}`}
-          class="mobilePlaylist"
-        >
-          <AppPlaylist />
-        </div>
-        <div
-          style={`display: ${selectedTab.label === "Player" ? "block" : "none"}`}
-          class="mobilePlayer"
-        >
-          <AppPlayer />
-        </div>
-        <div>
-          <Tabs.Root bind:value={selectedTab.label}>
-            <Tabs.List class="flex items-center justify-around gap-4">
-              {#each tabs as tab}
-                <Tabs.Trigger
-                  class="w-full p-2 data-[state=active]:text-zinc-800 dark:text-zinc-500 data-[state=active]:dark:text-zinc-200"
-                  value={tab.label}
-                >
-                  <i class="material-icons">{tab.icon}</i>
-                  <p>{tab.label}</p>
-                </Tabs.Trigger>
-              {/each}
-            </Tabs.List>
-          </Tabs.Root>
-        </div>
-      </div>
-    {:else}
-      <div class="webMain">
-        <section style="--nav-height: {navHeight}px" class="leftSection">
-          <div class="webPlaylist">
+          <div
+            style={`display: ${selectedTab.label === "Playlist" ? "block" : "none"}`}
+            class="mobilePlaylist"
+          >
             <AppPlaylist />
           </div>
-          <AppPlayer />
-        </section>
-        <section style="--nav-height: {navHeight}px" class="rightSection">
-          <div class="webMedia">
-            <AppMediaList />
+          <div
+            style={`display: ${selectedTab.label === "Player" ? "block" : "none"}`}
+            class="mobilePlayer"
+          >
+            <AppPlayer />
           </div>
-          <div><AppCtrls /></div>
-        </section>
-      </div>
-    {/if}
+          <div>
+            <Tabs.Root bind:value={selectedTab.label}>
+              <Tabs.List class="flex items-center justify-around gap-4">
+                {#each tabs as tab}
+                  <Tabs.Trigger
+                    class="w-full p-2 data-[state=active]:text-zinc-800 dark:text-zinc-500 data-[state=active]:dark:text-zinc-200"
+                    value={tab.label}
+                  >
+                    <i class="material-icons">{tab.icon}</i>
+                    <p>{tab.label}</p>
+                  </Tabs.Trigger>
+                {/each}
+              </Tabs.List>
+            </Tabs.Root>
+          </div>
+        </div>
+      {:else}
+        <div class="webMain">
+          <section style="--nav-height: {navHeight}px" class="leftSection">
+            <div class="webPlaylist">
+              <AppPlaylist />
+            </div>
+            <AppPlayer />
+          </section>
+          <section style="--nav-height: {navHeight}px" class="rightSection">
+            <div class="webMedia">
+              <AppMediaList />
+            </div>
+            <div><AppCtrls /></div>
+          </section>
+        </div>
+      {/if}
+    {/snippet}
   </MediaQuery>
 </div>
 

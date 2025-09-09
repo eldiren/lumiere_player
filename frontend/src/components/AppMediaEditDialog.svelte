@@ -7,6 +7,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Role } from "../interfaces/user";
   import AppImgCarousel from "./AppImgCarousel.svelte";
+  import { untrack } from "svelte";
 
   import {
     currentUser,
@@ -14,9 +15,8 @@
     editMedia,
     collections,
     openInfo,
-    database,
-    currentMedia
-  } from "./AppStore";
+    database
+  } from "./AppStore.svelte";
 
   import {
     type MediaUpdateInput,
@@ -28,63 +28,64 @@
 
   const frozenMeta = ["location", "playDate", "playCount", "size", "totalTime", "kind"];
   const client = getContextClient();
-  let formValues: { [index: string]: MediaUpdateInput } = {};
-  let artList: MediaArt[] = [];
-  let collectionSelect = "";
-  let collectionPosition = 0;
-  let newMetadataName = "";
-  let userSelect;
-  let recursive = false;
-  let newPermissions: string[] = [];
 
-  const initValues = () => {
-    if ($editMedia.length) {
-      if ($editMedia[0]._id === $currentMedia._id) currentMedia.set($editMedia[0]);
+  let formValues: { [index: string]: MediaUpdateInput } = $state({});
+  let artList: MediaArt[] = $state([]);
+  let collectionSelect = $state("");
+  let collectionPosition = $state("0");
+  let newMetadataName = $state("");
+  let userSelect = $state("");
+  let recursive = $state(false);
+  let newPermissions: string[] = $state([]);
 
-      artList = $editMedia[0].artwork.map((a) => ({
-        fileName: a,
-        file: null,
-        fileData: "",
-        edit: MediaUpdateType.Unchanged
-      }));
+  $effect(() => {
+    if ($editMedia.length && $editMedia[0]._id) {
+      untrack(() => {
+        artList = $editMedia[0].artwork.map((a) => ({
+          fileName: a,
+          file: null,
+          fileData: "",
+          edit: MediaUpdateType.Unchanged
+        }));
 
-      formValues = {};
+        formValues = {};
 
-      formValues["tags"] = {
-        name: "tags",
-        value: $editMedia[0].tags,
-        edit: MediaUpdateType.Unchanged
-      };
-
-      formValues["name"] = {
-        name: "name",
-        value: $editMedia[0].name,
-        edit: MediaUpdateType.Unchanged
-      };
-
-      formValues["description"] = {
-        name: "description",
-        value: $editMedia[0].description,
-        edit: MediaUpdateType.Unchanged
-      };
-
-      for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
-        const m = $editMedia[0].metadata[idx];
-        formValues[m.name] = {
-          name: m.name,
-          value: m.value,
+        formValues["tags"] = {
+          name: "tags",
+          value: $editMedia[0].tags,
           edit: MediaUpdateType.Unchanged
         };
-      }
+
+        formValues["name"] = {
+          name: "name",
+          value: $editMedia[0].name,
+          edit: MediaUpdateType.Unchanged
+        };
+
+        formValues["description"] = {
+          name: "description",
+          value: $editMedia[0].description,
+          edit: MediaUpdateType.Unchanged
+        };
+
+        for (let idx = 0; idx < $editMedia[0].metadata.length; idx++) {
+          const m = $editMedia[0].metadata[idx];
+          formValues[m.name] = {
+            name: m.name,
+            value: m.value,
+            edit: MediaUpdateType.Unchanged
+          };
+        }
+      });
     }
-  };
+  });
 
-  $: $editMedia, initValues();
-
-  $: if ($database.initialized) {
-    database.getUsers(client);
-    database.getCollections(client);
-  }
+  $effect(() => {
+    if ($database.initialized) {
+      database.getUsers(client);
+      database.getCollections(client);
+    }
+  });
 
   const handleSetPermissions = () => {
     database.setPermissions(client, {
@@ -145,7 +146,7 @@
     database.addCollection(client, {
       collectionID: collectionSelect,
       mediaID: $editMedia.map((m) => m._id),
-      position: collectionPosition
+      position: Number(collectionPosition)
     });
   };
 
@@ -156,7 +157,7 @@
     });
   };
 
-  const editSubmit = (e) => {
+  const editSubmit = (e: MouseEvent) => {
     e.stopPropagation();
     const updates = Object.entries(formValues)
       .map((m) => m[1])
@@ -183,7 +184,9 @@
     });
   };
 
-  $: if (!$openInfo) formValues = {};
+  $effect(() => {
+    if (!$openInfo) formValues = {};
+  });
 </script>
 
 <Dialog.Root bind:open={$openInfo}>
@@ -207,7 +210,7 @@
                   <p class="text-zinc-800 dark:text-zinc-200">{p.parent.name}</p>
                   <Button.Root
                     class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                    on:click={() => handleCollectionDelete(p.parent._id)}
+                    onclick={() => handleCollectionDelete(p.parent._id)}
                   >
                     <i class="material-icons text-zinc-800 dark:text-zinc-200"> delete </i>
                   </Button.Root>
@@ -230,7 +233,7 @@
             />
             <AppSelect
               class="w-2/6"
-              on:change={(e) => (collectionPosition = Number(e.detail))}
+              bind:value={collectionPosition}
               label="Position"
               items={[
                 { value: CollectionPositionType.Front.toString(), label: "Front" },
@@ -239,7 +242,7 @@
             />
             <Button.Root
               class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-              on:click={handleCollectionAdd}
+              onclick={handleCollectionAdd}
             >
               <i class="material-icons text-zinc-800 dark:text-zinc-200"> add </i>
             </Button.Root>
@@ -261,8 +264,8 @@
                 <div class="flex w-1/2 flex-col">
                   <p class="text-xs text-zinc-400">Permissions</p>
                   <Tags
-                    on:tags={(e) => {
-                      newPermissions = e.detail;
+                    onTags={(tags) => {
+                      newPermissions = tags;
                     }}
                     addKeys={[9, 13]}
                     maxTags={5}
@@ -289,7 +292,7 @@
                   </div>
                   <Button.Root
                     class="m-2.5 rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-                    on:click={handleSetPermissions}
+                    onclick={handleSetPermissions}
                   >
                     Set Permissions
                   </Button.Root>
@@ -310,11 +313,11 @@
             name="newField"
             label="New Field"
             bind:value={newMetadataName}
-            on:confirm={handleInputAdd}
+            onconfirm={handleInputAdd}
           />
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            on:click={handleInputAdd}
+            onclick={handleInputAdd}
           >
             <i class="material-icons text-zinc-800 dark:text-zinc-200">add</i>
           </Button.Root>
@@ -328,8 +331,8 @@
                 </p>
                 <Tags
                   bind:tags={m[1].value}
-                  on:tags={(e) => {
-                    formValues[m[1].name].value = e.detail;
+                  onTags={(tags) => {
+                    formValues[m[1].name].value = tags;
                     handleInputChange(m[1].name);
                   }}
                   addKeys={[9, 13]}
@@ -352,7 +355,7 @@
                   name={m[1].name}
                   label={m[1].name}
                   bind:value={m[1].value}
-                  on:input={() => handleInputChange(m[1].name)}
+                  oninput={() => handleInputChange(m[1].name)}
                   disabled={frozenMeta.includes(m[1].name)}
                 />
               {:else}
@@ -363,14 +366,14 @@
                   name={m[1].name}
                   label={m[1].name}
                   bind:value={m[1].value}
-                  on:input={() => handleInputChange(m[1].name)}
+                  oninput={() => handleInputChange(m[1].name)}
                   disabled={frozenMeta.includes(m[1].name)}
                 />
               {/if}
               {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
                 <Button.Root
                   class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                  on:click={(e) => {
+                  onclick={(e: MouseEvent) => {
                     handleInputDelete(m[1].name);
                     e.stopPropagation();
                   }}
@@ -387,7 +390,7 @@
       <Dialog.Footer class="w-full">
         <Button.Root
           class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-          on:click={editSubmit}
+          onclick={editSubmit}
         >
           Update
         </Button.Root>

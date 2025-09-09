@@ -13,11 +13,11 @@
     playlist,
     appDrawerOpen,
     database
-  } from "./AppStore";
+  } from "./AppStore.svelte";
 
   const client = getContextClient();
-  let collectionPanelOpen = false;
-  let rating: number;
+  let collectionPanelOpen = $state(false);
+  let rating: number = $state(0);
 
   const handleRatingChange = () => {
     database.changeRating(client, {
@@ -49,24 +49,26 @@
     appDrawerOpen.set(false);
   };
 
-  $: $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5);
+  $effect(() => {
+    $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5);
+  });
 </script>
 
 {#if $editMedia.length && $editMedia[0]._id}
-  <section class="h-11/12 grid" style="grid-template-rows: h-fit h-fit h-fit auto;">
+  <section class="flex min-h-0 flex-1 flex-col">
     <ul class="shadow-[0_5px_8px] shadow-black/50">
-      <StarRating class="px-4 py-2" bind:value={rating} on:change={handleRatingChange} />
+      <StarRating class="px-4 py-2" bind:value={rating} onchange={handleRatingChange} />
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          on:click={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
+          onclick={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
           >Add To Quick Play</Button.Root
         >
       </li>
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          on:click={() => {
+          onclick={() => {
             openInfo.set(true);
             appDrawerOpen.set(false);
           }}>Info</Button.Root
@@ -75,7 +77,7 @@
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          on:click={handleDownloadMedia}>Download</Button.Root
+          onclick={handleDownloadMedia}>Download</Button.Root
         >
       </li>
       <li>
@@ -83,7 +85,7 @@
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
           disabled={$editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.Album)
             .length < 1}
-          on:click={() => {
+          onclick={() => {
             const albumData = $editMedia[0].parents.find(
               (p) => p.parent.mediaType === MediaType.Album
             );
@@ -105,7 +107,7 @@
             <Accordion.Header>
               <Accordion.Trigger class="flex w-full flex-row items-center p-4 hover:bg-zinc-600">
                 <p class="text-zinc-800 dark:text-zinc-200">Show in Collection</p>
-                <Button.Root on:click={() => (collectionPanelOpen = !collectionPanelOpen)}>
+                <Button.Root onclick={() => (collectionPanelOpen = !collectionPanelOpen)}>
                   <i class="material-icons text-zinc-800 dark:text-zinc-200"
                     >{collectionPanelOpen ? "expand_less" : "expand_more"}</i
                   >
@@ -117,7 +119,7 @@
                 {#each $editMedia[0].parents as p}
                   <li>
                     <Button.Root
-                      on:click={() => {
+                      onclick={() => {
                         playlist.set({
                           id: p.parent._id,
                           name: p.parent.name,
@@ -136,28 +138,32 @@
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          on:click={() => {
+          onclick={() => {
             database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
             appDrawerOpen.set(false);
           }}>Delete</Button.Root
         >
       </li>
     </ul>
-    <div class="p-4">
-      <p class="py-2 font-semibold text-zinc-800 dark:text-zinc-200">Artwork</p>
-      <AppImgCarousel
-        artList={$editMedia[0].artwork.map((a) => ({
-          fileName: a,
-          file: null,
-          fileData: "",
-          edit: MediaUpdateType.Unchanged
-        }))}
-      />
+    <div class="m-4 flex min-h-0 flex-1 flex-col gap-2">
+      <div>
+        <p class="py-2 font-semibold text-zinc-800 dark:text-zinc-200">Artwork</p>
+        <AppImgCarousel
+          artList={$editMedia[0].artwork.map((a) => ({
+            fileName: a,
+            file: null,
+            fileData: "",
+            edit: MediaUpdateType.Unchanged
+          }))}
+        />
+      </div>
+      <div class="flex min-h-0 flex-1 flex-col">
+        <p class="py-2 font-semibold text-zinc-800 dark:text-zinc-200">Description</p>
+        <p class="flex min-h-0 flex-1 overflow-y-scroll text-zinc-800 dark:text-zinc-200">
+          {$editMedia[0].description}
+        </p>
+      </div>
     </div>
-    <h2 class="p-4 font-semibold text-zinc-800 dark:text-zinc-200">Description</h2>
-    <p class="overflow-y-scroll whitespace-pre-wrap p-4 text-zinc-800 dark:text-zinc-200">
-      {$editMedia[0].description}
-    </p>
   </section>
 {:else}
   <p class="text-zinc-800 dark:text-zinc-200">No media selected</p>

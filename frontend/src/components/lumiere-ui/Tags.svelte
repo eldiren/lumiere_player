@@ -1,54 +1,87 @@
 <script lang="ts">
   import { nanoid } from "nanoid";
-  import { isDarkMode } from "../AppStore";
-  import { createEventDispatcher } from "svelte";
+  import { isDarkMode } from "../AppStore.svelte";
 
-  const dispatch = createEventDispatcher();
-
-  let tag = "";
-  let arrelementsmatch: { label: string }[] = [];
+  let tag = $state("");
+  let arrelementsmatch: { label: string }[] = $state([]);
 
   let regExpEscape = (s) => {
     return s.replace(/[-\\^$*+?.()|[\]{}]/g, "\\$&");
   };
 
-  export let tags: any[] = [];
-  export let addKeys = [13];
-  export let maxTags = 0;
-  export let onlyUnique = false;
-  export let removeKeys = [8];
-  export let placeholder = "";
-  export let allowPaste = false;
-  export let allowDrop = false;
-  export let splitWith = ",";
-  export let autoComplete = false;
-  export let autoCompleteFilter = false;
-  export let autoCompleteKey = false;
-  export let autoCompleteMarkupKey = false;
-  export let autoCompleteStartFocused;
-  export let name = "lumiere-tags-input";
-  export let id = `lti_${nanoid(10)}`;
-  export let allowBlur = false;
-  export let disable = false;
-  export let minChars = 1;
-  export let onlyAutocomplete = false;
-  export let labelText = name;
-  export let labelShow = false;
-  export let readonly = false;
-  export let autoCompleteShowKey = autoCompleteKey;
-  export let cleanOnBlur = false;
-  export let customValidation;
+  interface Props {
+    tags?: string[];
+    addKeys?: number[];
+    maxTags?: number;
+    onlyUnique?: boolean;
+    removeKeys?: number[];
+    placeholder?: string;
+    allowPaste?: boolean;
+    allowDrop?: boolean;
+    splitWith?: string;
+    autoComplete?: string[] | boolean;
+    autoCompleteFilter?: boolean;
+    autoCompleteKey?: string | boolean;
+    autoCompleteMarkupKey?: string | boolean;
+    autoCompleteStartFocused?: boolean;
+    name?: string;
+    id?: string;
+    allowBlur?: boolean;
+    disable?: boolean;
+    minChars?: number;
+    onlyAutocomplete?: boolean;
+    labelText?: string;
+    labelShow?: boolean;
+    readonly?: boolean;
+    onTagClick?: (tag: string) => void;
+    autoCompleteShowKey?: string;
+    onTagAdded?: (newTag: string, tags: string[]) => void;
+    onTagRemoved?: (deletedTag: string, tags: string[]) => void;
+    cleanOnBlur?: boolean;
+    customValidation?: (tag: string) => boolean;
+    onTags?: (tags: string[]) => void;
+  }
+
+  let {
+    tags = $bindable([]),
+    addKeys = [13],
+    maxTags = 0,
+    onlyUnique = false,
+    removeKeys = [8],
+    placeholder = "",
+    allowPaste = false,
+    allowDrop = false,
+    splitWith = ",",
+    autoComplete = false,
+    autoCompleteFilter = false,
+    autoCompleteKey = false,
+    autoCompleteMarkupKey = false,
+    autoCompleteStartFocused,
+    name = "lumiere-tags-input",
+    id = `lti_${nanoid(10)}`,
+    allowBlur = false,
+    disable = false,
+    minChars = 1,
+    onlyAutocomplete = false,
+    labelText = name,
+    labelShow = false,
+    readonly = false,
+    onTagClick = (tag: string) => {},
+    autoCompleteShowKey = autoCompleteKey,
+    onTagAdded = () => {},
+    onTagRemoved = () => {},
+    onTags = () => {},
+    cleanOnBlur = false,
+    customValidation
+  }: Props = $props();
 
   let layoutElement: HTMLElement;
   let inputElement: HTMLInputElement;
-  let autoCompleteIndexStart = autoCompleteStartFocused ? 0 : -1;
-  let autoCompleteIndex = autoCompleteIndexStart;
-  let matchsID = id + "_matchs";
-  let storePlaceholder = placeholder;
 
-  $: autoCompleteIndexStart = autoCompleteStartFocused ? 0 : -1;
-  $: matchsID = id + "_matchs";
-  $: storePlaceholder = placeholder;
+  const autoCompleteIndexStart = $derived(autoCompleteStartFocused ? 0 : -1);
+  let autoCompleteIndex = $state(autoCompleteIndexStart);
+  const matchsID = $derived(id + "_matchs");
+  const storePlaceholder = $derived(placeholder);
 
   const setTag = (e) => {
     const matches = document.getElementById(matchsID);
@@ -77,7 +110,7 @@
         if (key === e.keyCode && tag === "") {
           tags.pop();
           tags = tags;
-          dispatch("tags", tags);
+          onTags(tags);
 
           arrelementsmatch = [];
           inputElement.readOnly = false;
@@ -109,7 +142,7 @@
   };
 
   const addTag = (currentTag: string) => {
-    let currentObjTags = "";
+    let currentObjTags;
 
     if (typeof currentTag === "object" && currentTag !== null) {
       if (!autoCompleteKey) {
@@ -141,8 +174,8 @@
     tags = tags;
     tag = "";
 
-    dispatch("tagadded", { newTag: currentTag, tags });
-    dispatch("tags", tags);
+    onTagAdded(currentTag, tags);
+    onTags(tags);
 
     // Hide autocomplete list
     // Focus on tags input
@@ -156,11 +189,11 @@
     }
   };
 
-  const removeTag = (i: number) => {
+  const removeTag = (i) => {
     tags.splice(i, 1);
-    dispatch("tagremoved", { deletedTag: tags[i], tags });
+    onTagRemoved(tags[i], tags);
     tags = tags;
-    dispatch("tags", tags);
+    onTags(tags);
     // Hide autocomplete list
     // Focus on tags input
     arrelementsmatch = [];
@@ -213,7 +246,7 @@
     autoCompleteIndex = autoCompleteIndexStart;
   };
 
-  const handleClick = () => {
+  const onClick = () => {
     minChars == 0 && getMatchElements();
   };
 
@@ -339,7 +372,7 @@
       <button
         type="button"
         class="lumiere-tags-input-tag bg-zinc-700 text-zinc-800 dark:text-zinc-200"
-        on:click={() => dispatch("tagclick", tag)}
+        onclick={() => onTagClick(tag)}
       >
         {#if typeof tag === "string"}
           {tag}
@@ -347,7 +380,7 @@
           {tag[autoCompleteShowKey]}
         {/if}
         {#if !disable && !readonly}
-          <span class="lumiere-tags-input-tag-remove" on:pointerdown={() => removeTag(i)}>
+          <span class="lumiere-tags-input-tag-remove" onpointerdown={() => removeTag(i)}>
             &#215;</span
           >
         {/if}
@@ -361,13 +394,13 @@
     {name}
     bind:this={inputElement}
     bind:value={tag}
-    on:keydown={setTag}
-    on:keyup={getMatchElements}
-    on:paste={onPaste}
-    on:drop={onDrop}
-    on:focus={onFocus}
-    on:blur={(e) => onBlur(e, tag)}
-    on:pointerdown={handleClick}
+    onkeydown={setTag}
+    onkeyup={getMatchElements}
+    onpaste={onPaste}
+    ondrop={onDrop}
+    onfocus={onFocus}
+    onblur={(e) => onBlur(e, tag)}
+    onpointerdown={onClick}
     class="lumiere-tags-input"
     {placeholder}
     disabled={disable || readonly}
@@ -382,7 +415,7 @@
         <li
           tabindex="-1"
           class:focus={index === autoCompleteIndex}
-          on:pointerdown={(e) => {
+          onpointerdown={(e) => {
             e.preventDefault();
             addTag(element.label);
           }}

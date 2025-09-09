@@ -12,43 +12,45 @@
   import AppYoutubeDialog from "./components/AppYoutubeDialog.svelte";
   import { onMount } from "svelte";
   import { emptyUser } from "./interfaces/user";
-  import { currentUser, fetchingUser, signup } from "./components/AppStore";
+  import { currentUser, fetchingUser, signup } from "./components/AppStore.svelte";
   import AppNotificationProvider from "./components/AppNotificationProvider.svelte";
+  import { Tooltip } from "bits-ui";
+  import { overrideItemIdKeyNameBeforeInitialisingDndZones } from "svelte-dnd-action";
 
   onMount(() => {
     const user = JSON.parse(localStorage.getItem("user") as any);
     user ? currentUser.set(user) : currentUser.set(emptyUser);
     fetchingUser.set(false);
+
+    overrideItemIdKeyNameBeforeInitialisingDndZones("_id");
   });
 </script>
 
 <UrqlContext>
   <AppNotificationProvider>
-    <main class="h-screen overflow-hidden bg-zinc-300 dark:bg-zinc-800">
-      <AppMediaEditDialog />
-      <AppPreferencesDialog />
-      <AppSyncDbDialog />
-      <AppYoutubeDialog />
-      {#if $fetchingUser}
-        <div
-          style=" display: flex; margin-top: 50%; justify-content: center;
-        justify-items: center; "
-        >
+    <Tooltip.Provider delayDuration={200}>
+      <main class="h-screen overflow-hidden bg-zinc-300 dark:bg-zinc-800">
+        <AppMediaEditDialog />
+        <AppPreferencesDialog />
+        <AppSyncDbDialog />
+        <AppYoutubeDialog />
+        {#if $fetchingUser}
           <CircularProgress
+            class="mt-[50%] flex justify-center justify-items-center"
             size={32}
             strokeWidth={4}
             color="#e4e4e7"
             bgColor="#00000000"
             indeterminate
           />
-        </div>
-      {:else if $signup}
-        <AppSignUp />
-      {:else if $currentUser._id}
-        <AppMain />
-      {:else}
-        <AppLogin />
-      {/if}
-    </main>
+        {:else if $signup}
+          <AppSignUp />
+        {:else if $currentUser._id}
+          <AppMain />
+        {:else}
+          <AppLogin />
+        {/if}
+      </main>
+    </Tooltip.Provider>
   </AppNotificationProvider>
 </UrqlContext>

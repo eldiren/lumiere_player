@@ -1,6 +1,13 @@
 const subscribers = {};
 
-export const on = (event, callback) => {
+type EventMap = {
+  uploadComplete: { notificationId: string };
+};
+
+type EventKey = keyof EventMap;
+type EventCallback<K extends EventKey> = (data: EventMap[K]) => void;
+
+export const on = <K extends EventKey>(event: K, callback: EventCallback<K>) => {
   (subscribers[event] = subscribers[event] || []).push(callback);
   return () => {
     // unsubscribe
@@ -8,6 +15,6 @@ export const on = (event, callback) => {
   };
 };
 
-export const emit = (event, data) => {
+export const emit = <K extends EventKey>(event: K, data: EventMap[K]) => {
   (subscribers[event] || []).forEach((cb) => cb(data));
 };

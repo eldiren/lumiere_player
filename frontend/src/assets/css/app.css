@@ -4,11 +4,6 @@
 body {
   font-family: Roboto, Arial, sans-serif;
 }
-
-::selection {
-  @apply bg-blue-200;
-}
-
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);

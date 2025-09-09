@@ -1,16 +1,21 @@
 <script lang="ts">
-  export let min = 0;
-  export let max = 1;
-  export let step = 0.01;
-  export let value = 0;
-  export let height = 6;
-
-  let sliderEl: HTMLInputElement;
-
-  $: if (sliderEl) {
-    const progress = (value / Number(sliderEl.max)) * 100;
-    sliderEl.style.background = `linear-gradient(to right, #9E9E9E ${progress}%, #3f3f42 ${progress}%)`;
+  let sliderEl: HTMLInputElement = $state();
+  interface Props {
+    min?: number;
+    max?: number;
+    step?: number;
+    value?: number;
+    height?: number;
   }
+
+  let { min = 0, max = 1, step = 0.01, value = $bindable(0), height = 6 }: Props = $props();
+
+  $effect(() => {
+    if (sliderEl) {
+      const progress = (value / sliderEl.max) * 100;
+      sliderEl.style.background = `linear-gradient(to right, #9E9E9E ${progress}%, #3f3f42 ${progress}%)`;
+    }
+  });
 </script>
 
 <input

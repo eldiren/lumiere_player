@@ -2,16 +2,21 @@
   import axios, { type AxiosProgressEvent } from "axios";
   import { NavOperationType } from "../interfaces/navnotification";
   import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
-  import { database, navNotifications, storageUrl } from "./AppStore";
+  import { database, navNotifications, storageUrl } from "./AppStore.svelte";
   import { getContextClient } from "@urql/svelte";
   import { emit } from "../utils/eventBus";
   import { MediaUpdateType } from "../interfaces/media";
 
+  interface Props {
+    children?: import("svelte").Snippet;
+  }
+
   const client = getContextClient();
 
-  let activeID = "";
+  let { children }: Props = $props();
+  let activeID = $state("");
 
-  $: {
+  $effect(() => {
     if ($navNotifications.length > 0) {
       if ($navNotifications.find((n) => n.id === activeID)?.completed) activeID = "";
 
@@ -62,9 +67,8 @@
                     emit("uploadComplete", {
                       notificationId: notification.id
                     });
+                    activeID = "";
                   }
-
-                  activeID = "";
                 })
                 .catch(() => {
                   navNotifications.editNotification(activeID, {
@@ -111,7 +115,7 @@
         }
       }
     }
-  }
+  });
 </script>
 
-<slot />
+{@render children?.()}

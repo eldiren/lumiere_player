@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { apiUrl, openPreferences, storageUrl } from "./AppStore";
+  import { apiUrl, openPreferences, storageUrl } from "./AppStore.svelte";
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import toast, { Toaster } from "svelte-french-toast";
 
-  let localMediaDir = "";
-  let localApiUrl = "";
-  let localStorageUrl = "";
+  let localApiUrl = $state("");
+  let localStorageUrl = $state("");
+  let localMediaDir = $state("");
 
   const pickLocalMediaFolder = async () => {
     if (typeof window.api !== "undefined") {
@@ -53,19 +53,19 @@
     <div class="flex w-full flex-col gap-2">
       <div class="flex items-end gap-2">
         <FormInput class="w-full" label="Local Media Directory" bind:value={localMediaDir} />
-        <Button.Root class="h-fit" on:click={pickLocalMediaFolder}>
+        <Button.Root class="h-fit" onclick={pickLocalMediaFolder}>
           <i class="material-icons text-zinc-800 dark:text-zinc-200">folder</i>
         </Button.Root>
       </div>
       <div class="flex items-end gap-2">
         <FormInput class="w-full" label="API Url" bind:value={localApiUrl} />
-        <Button.Root class="h-fit" on:click={saveApiUrl}>
+        <Button.Root class="h-fit" onclick={saveApiUrl}>
           <i class="material-icons text-zinc-800 dark:text-zinc-200">save</i>
         </Button.Root>
       </div>
       <div class="flex items-end gap-2">
         <FormInput class="w-full" label="Storage Url" bind:value={localStorageUrl} />
-        <Button.Root class="h-fit" on:click={saveStorageUrl}>
+        <Button.Root class="h-fit" onclick={saveStorageUrl}>
           <i class="material-icons text-zinc-800 dark:text-zinc-200">save</i>
         </Button.Root>
       </div>

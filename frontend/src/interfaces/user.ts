@@ -14,11 +14,11 @@ export interface AuthInput {
   password: string;
 }
 
-export enum Role {
-  ADMIN = 0,
-  READ,
-  EDIT
-}
+export const Role = {
+  ADMIN: 0,
+  READ: 1,
+  EDIT: 2
+};
 
 export interface User {
   _id: string;
