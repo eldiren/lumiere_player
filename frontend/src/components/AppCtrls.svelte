@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
   import { Capacitor } from "@capacitor/core";
   import { Slider } from "./lumiere-ui";
   import { Popover, Button } from "bits-ui";
@@ -32,7 +31,6 @@
   let artist = $state("");
   let album = $state("");
   let noteValue = $state("");
-  let client = getContextClient();
   let ytbookmark: boolean = $state(false);
 
   const millisecondsToTime = (time: number) => {
@@ -169,7 +167,7 @@
                 <Button.Root
                   class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
                   onclick={() => {
-                    database.addBookmark(client, {
+                    database.addBookmark({
                       mediaID: $currentMedia._id,
                       note: noteValue,
                       time: $currentTime,
@@ -206,7 +204,7 @@
                     <Button.Root
                       class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
                       onclick={() => {
-                        database.removeBookmark(client, {
+                        database.removeBookmark({
                           mediaID: $currentMedia._id,
                           time: bookmark.time
                         });

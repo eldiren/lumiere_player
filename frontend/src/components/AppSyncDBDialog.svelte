@@ -4,7 +4,6 @@
   import { FormInput } from "./lumiere-ui";
   import { database, openSync } from "./AppStore.svelte";
   import type { MediaAddType } from "../interfaces/media";
-  import { getContextClient } from "@urql/svelte";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   let processPath = $state("");
@@ -13,7 +12,6 @@
   let year = $state(0);
   let addType: MediaAddType;
   let files: string[] = $state([]);
-  const client = getContextClient();
   let progress = $state(0);
   let processing = $state(false);
   let fileProcessing = $state("");
@@ -30,7 +28,7 @@
         year: raw ? undefined : year
       });
 
-      database.addMedia(client, { media: nMedia });
+      database.addMedia({ media: nMedia });
       processing = false;
       progress = 0;
     }

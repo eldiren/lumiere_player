@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
   import { type Media, MediaType, IDQuickPlay } from "../interfaces/media";
   import { playlist, database, editMedia, appDrawerOpen } from "./AppStore.svelte";
   import { Button, Separator, Tooltip } from "bits-ui";
@@ -12,16 +11,14 @@
     media: Media;
     selected: boolean;
     showSelect: boolean;
-    onselect?: (event: any) => void;
     onstartdrag?: (event: any) => void;
     onstopdrag?: (event: any) => void;
   }
 
   let {
     media,
-    selected,
+    selected = $bindable(),
     showSelect,
-    onselect = (event: any) => {},
     onstartdrag = (event: any) => {},
     onstopdrag = (event: any) => {}
   }: Props = $props();
@@ -36,8 +33,6 @@
       [MediaType.YouTube]: "movie"
     }[media.mediaType]
   );
-
-  const client = getContextClient();
 
   const getCoverArt = () => {
     if (media.artwork.length) return media.artwork[0];
@@ -65,7 +60,7 @@
       switch (media.mediaType) {
         case MediaType.AudioTrack:
         case MediaType.VideoTrack:
-          database.getMedia(client, media._id, true);
+          database.getMedia(media._id, true);
           break;
         case MediaType.Playlist:
         case MediaType.Album:
@@ -82,16 +77,12 @@
   >
     <div id="Graphic" class="flex items-center">
       {#if showSelect}
-        <div class="p-2">
-          <Checkbox
-            id="select"
-            bind:checked={selected}
-            onclick={(e: MouseEvent) => {
-              onselect(e);
-              e.stopPropagation();
-            }}
-          />
-        </div>
+        <Checkbox
+          class="m-2"
+          id="select"
+          bind:checked={selected}
+          onclick={(e) => e.stopPropagation()}
+        />
       {/if}
       <div class="flex h-14 w-14 items-center justify-center" role="presentation">
         <img class=" object-contain" src={getCoverArt()} alt="Collection Art" />
@@ -131,7 +122,7 @@
             <Button.Root
               class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
               onclick={(e: MouseEvent) => {
-                database.deleteCollection(client, {
+                database.deleteCollection({
                   mediaID: [media._id],
                   collectionID: IDQuickPlay
                 });

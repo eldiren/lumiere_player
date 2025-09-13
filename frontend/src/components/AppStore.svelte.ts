@@ -1,7 +1,6 @@
 import Loki from "lokijs";
 import LokiIndexedAdapter from "lokijs/src/loki-indexed-adapter";
 import { writable, get } from "svelte/store";
-import type { Client } from "urql";
 import type { NavNotification } from "../interfaces/navnotification";
 import moment, { type MomentInput } from "moment";
 import { Directory, Filesystem } from "@capacitor/filesystem";
@@ -81,6 +80,7 @@ import {
   type ReorderQuickPlayVars,
   type MediaMutationItem
 } from "../interfaces/media";
+import { fetchGraphQL } from "../utils/fetchGraphQL";
 
 export const signup = writable(false);
 export const forgot = writable(false);
@@ -175,22 +175,19 @@ export const currentUser = writable<User>({
   _id: ""
 } as User);
 
-export const getUserInfo = (client: Client) => {
+export const getUserInfo = () => {
   const cuser = get(currentUser);
 
   if (cuser._id) {
-    client
-      .query<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {
-        id: cuser._id,
-        username: cuser.username
-      })
-      .toPromise()
-      .then((res) => {
-        if (res.data) {
-          currentUser.set(res.data.getUserInfo);
-          localStorage.setItem("user", JSON.stringify({ ...res.data.getUserInfo }));
-        }
-      });
+    fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {
+      id: cuser._id,
+      username: cuser.username
+    }).then((res) => {
+      if (res) {
+        currentUser.set(res.getUserInfo);
+        localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
+      }
+    });
   }
 };
 const createDatabase = () => {
@@ -287,11 +284,13 @@ const createDatabase = () => {
 
       return mItems;
     }
+
+    return [];
   };
 
   return {
     subscribe,
-    resetStore: (client: Client) => {
+    resetStore: () => {
       const mediaColl = lokidb?.getCollection("media");
       const localColl = lokidb?.getCollection("local");
       const usersColl = lokidb?.getCollection("users");
@@ -301,7 +300,7 @@ const createDatabase = () => {
       if (lokidb.getCollection("local")) localColl.findAndRemove({});
       if (lokidb.getCollection("users")) {
         usersColl.findAndRemove({});
-        database.getUsers(client);
+        database.getUsers();
       }
       if (lokidb.getCollection("playlists")) {
         playlistsColl.findAndRemove({});
@@ -326,8 +325,8 @@ const createDatabase = () => {
 
         lokidb.saveDatabase();
 
-        database.getCollections(client);
-        database.getPlaylists(client);
+        database.getCollections();
+        database.getPlaylists();
       }
     },
     addStorageMedia: (mID: string, loc: string) => {
@@ -346,7 +345,7 @@ const createDatabase = () => {
         lokidb.saveDatabase();
       }
     },
-    getMedia: (client: Client, mediaID: string, setCurrent = false, setHead = false) => {
+    getMedia: (mediaID: string, setCurrent = false, setHead = false) => {
       const mediaColl = lokidb?.getCollection("media");
       let mItem: Media = mediaColl.findOne({ _id: mediaID });
 
@@ -355,25 +354,22 @@ const createDatabase = () => {
         setCurrent && currentMedia.set(mItem);
       }
 
-      client
-        .query<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
-          mediaID
-        })
-        .toPromise()
-        .then((res) => {
-          if (res.data?.getMedia) {
-            mItem = mItem || mediaColl.findOne({ _id: res.data.getMedia._id });
+      fetchGraphQL<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
+        mediaID
+      }).then((res) => {
+        if (res.getMedia) {
+          mItem = mItem || mediaColl.findOne({ _id: res.getMedia._id });
 
-            mItem = mItem
-              ? mediaColl.update({ ...mItem, ...res.data.getMedia })
-              : mediaColl.insert(res.data.getMedia);
+          mItem = mItem
+            ? mediaColl.update({ ...mItem, ...res.getMedia })
+            : mediaColl.insert(res.getMedia);
 
-            setHead && mediaListHead.set(mItem);
-            setCurrent && currentMedia.set(res.data.getMedia);
-          }
-        });
+          setHead && mediaListHead.set(mItem);
+          setCurrent && currentMedia.set(res.getMedia);
+        }
+      });
     },
-    getCollections: (client: Client) => {
+    getCollections: () => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
 
@@ -384,24 +380,21 @@ const createDatabase = () => {
           })
         );
 
-        client
-          .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
-            mediaType: [MediaType.Playlist, MediaType.Collection]
-          })
-          .toPromise()
-          .then((res) => {
-            if (res.data) {
-              res.data.getMediaByType.forEach((c) => {
-                const mItem: Media = mediaColl.findOne({ _id: c._id });
-                mItem ? mediaColl.update({ ...mItem, ...c }) : mediaColl.insert(c);
-                playlistsColl.insert({ _id: c._id, name: c.name, items: [] });
-              });
-              collections.set(res.data.getMediaByType);
-            }
-          });
+        fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+          mediaType: [MediaType.Playlist, MediaType.Collection]
+        }).then((res) => {
+          if (res) {
+            res.getMediaByType.forEach((c) => {
+              const mItem: Media = mediaColl.findOne({ _id: c._id });
+              mItem ? mediaColl.update({ ...mItem, ...c }) : mediaColl.insert(c);
+              playlistsColl.insert({ _id: c._id, name: c.name, items: [] });
+            });
+            collections.set(res.getMediaByType);
+          }
+        });
       }
     },
-    getPlaylists: (client: Client) => {
+    getPlaylists: () => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
 
@@ -410,29 +403,26 @@ const createDatabase = () => {
         playlists.set({ data: pLists, fetching: true });
       }
 
-      client
-        .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
-          mediaType: [MediaType.Playlist]
-        })
-        .toPromise()
+      fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+        mediaType: [MediaType.Playlist]
+      })
         .then((res) => {
-          if (res.data) {
-            res.data.getMediaByType.forEach((p) => {
+          if (res) {
+            res.getMediaByType.forEach((p) => {
               const mItem: Media = mediaColl.findOne({ _id: p._id });
               mItem ? mediaColl.update({ ...mItem, ...p }) : mediaColl.insert(p);
               playlistsColl.insert({ _id: p._id, name: p.name, items: [] });
             });
 
-            playlists.set({ data: res.data.getMediaByType, fetching: false });
+            playlists.set({ data: res.getMediaByType, fetching: false });
             lokidb.saveDatabase();
           }
-
-          if (res.error) {
-            playlists.update((list) => ({ ...list, fetching: false }));
-          }
+        })
+        .catch(() => {
+          playlists.update((list) => ({ ...list, fetching: false }));
         });
     },
-    refreshPlaylists: (client: Client) => {
+    refreshPlaylists: () => {
       const mediaColl = lokidb?.getCollection("media");
 
       if (mediaColl) {
@@ -440,21 +430,16 @@ const createDatabase = () => {
         playlists.set({ data: pLists, fetching: true });
       }
 
-      client
-        .query<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(
-          getMediaByTypeQuery,
-          { mediaType: MediaType.Playlist },
-          { requestPolicy: "network-only" }
-        )
-        .toPromise()
-        .then((res) => {
-          if (res.data) {
-            playlists.set({ data: res.data.getMediaByType, fetching: false });
-            lokidb.saveDatabase();
-          }
-        });
+      fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+        mediaType: [MediaType.Playlist]
+      }).then((res) => {
+        if (res) {
+          playlists.set({ data: res.getMediaByType, fetching: false });
+          lokidb.saveDatabase();
+        }
+      });
     },
-    getPlaylistMedia: (client: Client, vars: GetPlaylistMediaVars) => {
+    getPlaylistMedia: (vars: GetPlaylistMediaVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
 
@@ -465,7 +450,7 @@ const createDatabase = () => {
 
         if (!vars.mediaID) {
           mediaList.set({ data: [], fetching: true });
-          database.getMedia(client, vars.playlist.id, false, true);
+          database.getMedia(vars.playlist.id, false, true);
           isPlaylistEnd.set(false);
         }
 
@@ -498,23 +483,19 @@ const createDatabase = () => {
           return;
         }
 
-        client
-          .query<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars, {
-            requestPolicy: "network-only"
-          })
-          .toPromise()
+        fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars)
           .then((res) => {
-            if (res.data) {
+            if (res) {
               const mHead = get(mediaListHead);
 
-              isPlaylistEnd.set(res.data.getPlaylistMedia.length === 0);
+              isPlaylistEnd.set(res.getPlaylistMedia.length === 0);
 
-              res.data.getPlaylistMedia.forEach((m) => {
+              res.getPlaylistMedia.forEach((m) => {
                 const mItem: Media = mediaColl.findOne({ _id: m._id });
 
                 mItem ? mediaColl.update({ ...mItem, ...m }) : mediaColl.insert(m);
 
-                !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
+                pList &&!pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
               });
 
               playlistsColl.update(pList);
@@ -527,14 +508,13 @@ const createDatabase = () => {
                 fetching: false
               });
             }
-
-            if (res.error) {
-              mediaList.update((list) => ({ ...list, fetching: false }));
-            }
+          })
+          .catch(() => {
+            mediaList.update((list) => ({ ...list, fetching: false }));
           });
       }
     },
-    refreshPlaylistMedia: (client: Client, vars: GetPlaylistMediaVars) => {
+    refreshPlaylistMedia: (vars: GetPlaylistMediaVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
 
@@ -552,38 +532,34 @@ const createDatabase = () => {
           if (pList.items.length) {
             mediaList.update((list) => ({ ...list, fetching: true }));
 
-            client
-              .query<GetPlaylistMediaData, GetPlaylistMediaVars>(
-                getPlaylistMediaQuery,
-                { ...vars, limit: pList.items.length },
-                { requestPolicy: "network-only" }
-              )
-              .toPromise()
-              .then((res) => {
-                pList.items = [];
+            fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
+              ...vars,
+              limit: pList.items.length
+            }).then((res) => {
+              pList.items = [];
 
-                res.data.getPlaylistMedia.forEach((m) => {
-                  const mItem: Media = mediaColl.findOne({ _id: m._id });
+              res.getPlaylistMedia.forEach((m) => {
+                const mItem: Media = mediaColl.findOne({ _id: m._id });
 
-                  mItem ? mediaColl.update({ ...mItem, ...m }) : mediaColl.insert(m);
+                mItem ? mediaColl.update({ ...mItem, ...m }) : mediaColl.insert(m);
 
-                  pList.items.push(m._id);
-                });
-
-                playlistsColl.update(pList);
-
-                mediaList.set({
-                  data: resolveMedia(vars.playlist.id),
-                  fetching: false
-                });
-
-                lokidb.saveDatabase();
+                pList.items.push(m._id);
               });
+
+              playlistsColl.update(pList);
+
+              mediaList.set({
+                data: resolveMedia(vars.playlist.id),
+                fetching: false
+              });
+
+              lokidb.saveDatabase();
+            });
           }
         }
       }
     },
-    reorderPlaylist: (client: Client, vars: ReorderPlaylistMutationVars) => {
+    reorderPlaylist: (vars: ReorderPlaylistMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -618,22 +594,22 @@ const createDatabase = () => {
         }
       }
 
-      client
-        .mutation<ReorderPlaylistMutationData, ReorderPlaylistMutationVars>(
-          reorderPlaylistMutation,
-          vars
-        )
-        .toPromise()
+      fetchGraphQL<ReorderPlaylistMutationData, ReorderPlaylistMutationVars>(
+        reorderPlaylistMutation,
+        vars
+      )
         .then((res) => {
-          if (res.data) updateMedia(mItem, res.data.reorderPlaylist);
+          if (res) updateMedia(mItem, res.reorderPlaylist);
 
-          if (res.error && mutationsColl)
+          lokidb.saveDatabase();
+        })
+        .catch(() => {
+          if (mutationsColl)
             mutationsColl.insert({
               _id: nanoid(10),
               query: reorderPlaylistMutation,
               vars
             });
-          lokidb.saveDatabase();
         });
     },
     reorderQuickPlay: (vars: ReorderQuickPlayVars) => {
@@ -659,20 +635,19 @@ const createDatabase = () => {
         }
       }
     },
-    changeRating: (client: Client, vars: ChangeRatingMutationVars) => {
+    changeRating: (vars: ChangeRatingMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
 
       if (mItem) updateMedia(mItem, { ...mItem, rating: vars.rating });
 
-      client
-        .mutation<ChangeRatingMutationData, ChangeRatingMutationVars>(changeRatingMutation, vars)
-        .toPromise()
+      fetchGraphQL<ChangeRatingMutationData, ChangeRatingMutationVars>(changeRatingMutation, vars)
         .then((res) => {
-          if (res.data) updateMedia(mItem, res.data.changeRating);
-
-          if (res.error && mutationsColl) {
+          if (res) updateMedia(mItem, res.changeRating);
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: changeRatingMutation,
@@ -682,7 +657,7 @@ const createDatabase = () => {
           }
         });
     },
-    deleteMedia: (client: Client, vars: DeleteMediaMutationVars) => {
+    deleteMedia: (vars: DeleteMediaMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -706,11 +681,10 @@ const createDatabase = () => {
         }
       });
 
-      client
-        .mutation<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
-        .toPromise()
-        .then((res) => {
-          if (res.error && mutationsColl) {
+      fetchGraphQL<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
+        .then(() => {})
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: deleteMediaMutation,
@@ -720,7 +694,7 @@ const createDatabase = () => {
           }
         });
     },
-    addBookmark: (client: Client, vars: AddBookmarkMutationVars) => {
+    addBookmark: (vars: AddBookmarkMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -732,12 +706,12 @@ const createDatabase = () => {
         updateMedia(mItem, { ...mItem, bookmarks: nBookmarks });
       }
 
-      client
-        .mutation<AddBookmarkMutationData, AddBookmarkMutationVars>(addBookmarkMutation, vars)
-        .toPromise()
+      fetchGraphQL<AddBookmarkMutationData, AddBookmarkMutationVars>(addBookmarkMutation, vars)
         .then((res) => {
-          if (res.data) updateMedia(mItem, res.data.addBookmark);
-          if (res.error && mutationsColl) {
+          if (res) updateMedia(mItem, res.addBookmark);
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: addBookmarkMutation,
@@ -747,7 +721,7 @@ const createDatabase = () => {
           }
         });
     },
-    removeBookmark: (client: Client, vars: RemoveBookmarkMutationVars) => {
+    removeBookmark: (vars: RemoveBookmarkMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -758,16 +732,15 @@ const createDatabase = () => {
         updateMedia(mItem, { ...mItem, bookmarks: nBookmarks });
       }
 
-      client
-        .mutation<RemoveBookmarkMutationData, RemoveBookmarkMutationVars>(
-          removeBookmarkMutation,
-          vars
-        )
-        .toPromise()
+      fetchGraphQL<RemoveBookmarkMutationData, RemoveBookmarkMutationVars>(
+        removeBookmarkMutation,
+        vars
+      )
         .then((res) => {
-          if (res.data) updateMedia(mItem, res.data.removeBookmark);
-
-          if (res.error && mutationsColl) {
+          if (res) updateMedia(mItem, res.removeBookmark);
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: removeBookmarkMutation,
@@ -777,7 +750,7 @@ const createDatabase = () => {
           }
         });
     },
-    getUsers: (client: Client) => {
+    getUsers: () => {
       const usersColl = lokidb?.getCollection("users");
 
       if (usersColl) {
@@ -785,24 +758,21 @@ const createDatabase = () => {
         usersList.set({ data: uList, fetching: true });
       }
 
-      client
-        .query<GetUsersData>(getUsersQuery, {})
-        .toPromise()
-        .then((res) => {
-          if (res.data) {
-            usersColl.findAndRemove({});
-            lokidb.saveDatabase((err) => {
-              if (!err) {
-                usersColl.insert(res.data.getUsers);
-                usersList.set({ data: res.data.getUsers, fetching: false });
+      fetchGraphQL<GetUsersData, {}>(getUsersQuery, {}).then((res) => {
+        if (res) {
+          usersColl.findAndRemove({});
+          lokidb.saveDatabase((err) => {
+            if (!err) {
+              usersColl.insert(res.getUsers);
+              usersList.set({ data: res.getUsers, fetching: false });
 
-                lokidb.saveDatabase();
-              }
-            });
-          }
-        });
+              lokidb.saveDatabase();
+            }
+          });
+        }
+      });
     },
-    addCollection: (client: Client, vars: AddToCollectionMutationVars) => {
+    addCollection: (vars: AddToCollectionMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -840,21 +810,20 @@ const createDatabase = () => {
         });
       }
 
-      client
-        .mutation<AddToCollectionMutationData, AddToCollectionMutationVars>(
-          addToCollectionMutation,
-          vars
-        )
-        .toPromise()
+      fetchGraphQL<AddToCollectionMutationData, AddToCollectionMutationVars>(
+        addToCollectionMutation,
+        vars
+      )
         .then((res) => {
-          if (res.data) {
-            res.data.addToCollection.forEach((m) => {
+          if (res) {
+            res.addToCollection.forEach((m) => {
               const mItem: Media = mediaColl?.findOne({ _id: m._id });
               if (mItem) updateMedia(mItem, m);
             });
           }
-
-          if (res.error && mutationsColl) {
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: addToCollectionMutation,
@@ -864,7 +833,7 @@ const createDatabase = () => {
           }
         });
     },
-    deleteCollection: (client: Client, vars: DeleteCollectionMutationVars) => {
+    deleteCollection: (vars: DeleteCollectionMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const playlistsColl = lokidb?.getCollection("playlists");
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -891,20 +860,19 @@ const createDatabase = () => {
 
       if (vars.collectionID === IDQuickPlay) return;
 
-      client
-        .mutation<DeleteCollectionMutationData, DeleteCollectionMutationVars>(
-          deleteCollectionMutation,
-          vars
-        )
-        .toPromise()
+      fetchGraphQL<DeleteCollectionMutationData, DeleteCollectionMutationVars>(
+        deleteCollectionMutation,
+        vars
+      )
         .then((res) => {
-          if (res.data)
-            res.data.deleteCollection.forEach((m) => {
+          if (res)
+            res.deleteCollection.forEach((m) => {
               const mItem: Media = mediaColl.findOne({ _id: m._id });
               if (mItem) updateMedia(mItem, m);
             });
-
-          if (res.error && mutationsColl) {
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: deleteCollectionMutation,
@@ -914,7 +882,7 @@ const createDatabase = () => {
           }
         });
     },
-    updateMedia: (client: Client, vars: UpdateMediaMutationVars) => {
+    updateMedia: (vars: UpdateMediaMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mutationsColl = lokidb?.getCollection("mutations");
 
@@ -994,18 +962,17 @@ const createDatabase = () => {
           });
         });
 
-        client
-          .mutation<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
-          .toPromise()
+        fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
           .then((res) => {
-            if (res.data)
-              res.data.updateMedia.forEach((m) => {
+            if (res)
+              res.updateMedia.forEach((m) => {
                 const mItem: Media = mediaColl.findOne({ _id: m._id });
 
                 updateMedia(mItem, m);
               });
-
-            if (res.error && mutationsColl) {
+          })
+          .catch(() => {
+            if (mutationsColl) {
               mutationsColl.insert({
                 _id: nanoid(10),
                 query: updateMediaMutation,
@@ -1051,7 +1018,7 @@ const createDatabase = () => {
         });
       }
     },
-    addPlay: (client: Client, vars: AddPlayMutationVars) => {
+    addPlay: (vars: AddPlayMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mutationsColl = lokidb?.getCollection("mutations");
       const mItem: Media = mediaColl?.findOne({ _id: vars.mediaID });
@@ -1075,12 +1042,12 @@ const createDatabase = () => {
         });
       }
 
-      client
-        .mutation<AddPlayMutationData, AddPlayMutationVars>(addPlayMutation, vars)
-        .toPromise()
+      fetchGraphQL<AddPlayMutationData, AddPlayMutationVars>(addPlayMutation, vars)
         .then((res) => {
-          if (res.data) updateMedia(mItem, res.data.addPlay);
-          if (res.error && mutationsColl) {
+          if (res) updateMedia(mItem, res.addPlay);
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: addPlayMutation,
@@ -1090,25 +1057,24 @@ const createDatabase = () => {
           }
         });
     },
-    setPermissions: (client: Client, vars: SetPermissionsMutationVars) => {
+    setPermissions: (vars: SetPermissionsMutationVars) => {
       const mediaColl = lokidb?.getCollection("media");
       const mutationsColl = lokidb?.getCollection("mutations");
 
-      client
-        .mutation<SetPermissionsMutationData, SetPermissionsMutationVars>(
-          setPermissionsMutation,
-          vars
-        )
-        .toPromise()
+      fetchGraphQL<SetPermissionsMutationData, SetPermissionsMutationVars>(
+        setPermissionsMutation,
+        vars
+      )
         .then((res) => {
-          if (res.data && mediaColl) {
-            res.data.setPermissions.forEach((m) => {
+          if (res && mediaColl) {
+            res.setPermissions.forEach((m) => {
               const mItem: Media = mediaColl.findOne({ _id: m._id });
               if (mItem) updateMedia(mItem, m);
             });
           }
-
-          if (res.error && mutationsColl) {
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: setPermissionsMutation,
@@ -1118,16 +1084,15 @@ const createDatabase = () => {
           }
         });
     },
-    addPlaylist: (client: Client, vars: AddPlaylistMutationVars) => {
+    addPlaylist: (vars: AddPlaylistMutationVars) => {
       const mutationsColl = lokidb?.getCollection("mutations");
 
-      client
-        .mutation<AddPlaylistMutationData, AddPlaylistMutationVars>(addPlaylistMutation, vars)
-        .toPromise()
+      fetchGraphQL<AddPlaylistMutationData, AddPlaylistMutationVars>(addPlaylistMutation, vars)
         .then((res) => {
-          if (res.data) database.getCollections(client);
-
-          if (res.error && mutationsColl) {
+          if (res) database.getCollections();
+        })
+        .catch(() => {
+          if (mutationsColl) {
             mutationsColl.insert({
               _id: nanoid(10),
               query: addPlaylistMutation,
@@ -1137,13 +1102,12 @@ const createDatabase = () => {
           }
         });
     },
-    addMedia: (client: Client, vars: AddMediaMutationVars) => {
-      client
-        .mutation<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars)
-        .toPromise()
-        .then((_res) => {});
+    addMedia: (vars: AddMediaMutationVars) => {
+      fetchGraphQL<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars).then(
+        (_res) => {}
+      );
     },
-    searchMedia: (client: Client, vars: GetSearchResultsQueryVars) => {
+    searchMedia: (vars: GetSearchResultsQueryVars) => {
       const mediaColl = lokidb?.getCollection("media");
 
       if (mediaColl) {
@@ -1154,28 +1118,28 @@ const createDatabase = () => {
         }
 
         searchList.update((list) => ({ ...list, fetching: true }));
-        client
-          .query<GetSearchResultsQueryData, GetSearchResultsQueryVars>(getSearchResultsQuery, vars)
-          .toPromise()
+        fetchGraphQL<GetSearchResultsQueryData, GetSearchResultsQueryVars>(
+          getSearchResultsQuery,
+          vars
+        )
           .then((res) => {
-            if (res.data) {
-              res.data.search.forEach((m) => {
+            if (res) {
+              res.search.forEach((m) => {
                 const mItem: Media = mediaColl.findOne({ _id: m._id });
 
                 mItem ? mediaColl.update({ ...mItem, ...m }) : mediaColl.insert(m);
               });
 
               searchList.update((list) => ({
-                data: [
-                  ...new Map([...list.data, ...res.data.search].map((m) => [m._id, m])).values()
-                ],
+                data: [...new Map([...list.data, ...res.search].map((m) => [m._id, m])).values()],
                 fetching: false
               }));
 
               lokidb.saveDatabase();
             }
-
-            if (res.error) searchList.update((list) => ({ ...list, fetching: false }));
+          })
+          .catch(() => {
+            searchList.update((list) => ({ ...list, fetching: false }));
           });
       }
     },
@@ -1201,7 +1165,7 @@ const createDatabase = () => {
         }
       }
     },
-    sendOfflineMutations: (client: Client) => {
+    sendOfflineMutations: () => {
       if (!navigator.onLine) return;
 
       const mutationsColl = lokidb?.getCollection("mutations");
@@ -1209,14 +1173,16 @@ const createDatabase = () => {
 
       const processMutations = async () => {
         for (const mutation of mutations) {
-          const res = await client.mutation(mutation.query, mutation.vars).toPromise();
+          const res = await fetchGraphQL(mutation.query, mutation.vars);
 
-          if (res.data) {
-            mutationsColl.remove(mutation);
-            lokidb.saveDatabase();
+          try {
+            if (res) {
+              mutationsColl.remove(mutation);
+              lokidb.saveDatabase();
+            }
+          } catch (e) {
+            return;
           }
-
-          if (res.error) return;
         }
       };
 

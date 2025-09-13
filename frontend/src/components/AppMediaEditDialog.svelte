@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
   import { FormInput, Tags } from "./lumiere-ui";
   import AppSelect from "./AppSelect.svelte";
   import { Button, Separator, Label } from "bits-ui";
@@ -27,7 +26,6 @@
   } from "../interfaces/media";
 
   const frozenMeta = ["location", "playDate", "playCount", "size", "totalTime", "kind"];
-  const client = getContextClient();
 
   let formValues: { [index: string]: MediaUpdateInput } = $state({});
   let artList: MediaArt[] = $state([]);
@@ -82,13 +80,13 @@
 
   $effect(() => {
     if ($database.initialized) {
-      database.getUsers(client);
-      database.getCollections(client);
+      database.getUsers();
+      database.getCollections();
     }
   });
 
   const handleSetPermissions = () => {
-    database.setPermissions(client, {
+    database.setPermissions({
       principleID: userSelect,
       mediaID: $editMedia.map((m) => m._id),
       recursive: recursive,
@@ -143,7 +141,7 @@
   };
 
   const handleCollectionAdd = () => {
-    database.addCollection(client, {
+    database.addCollection({
       collectionID: collectionSelect,
       mediaID: $editMedia.map((m) => m._id),
       position: Number(collectionPosition)
@@ -151,7 +149,7 @@
   };
 
   const handleCollectionDelete = (id: string) => {
-    database.deleteCollection(client, {
+    database.deleteCollection({
       mediaID: $editMedia.map((m) => m._id),
       collectionID: id
     });
@@ -178,7 +176,7 @@
       });
     }
 
-    database.updateMedia(client, {
+    database.updateMedia({
       mediaID: $editMedia.map((m) => m._id),
       updates
     });

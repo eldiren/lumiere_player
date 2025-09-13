@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { User, UserModel, type Context } from "$lib/server/models/User";
-import { Length, IsEmail, IsAlphanumeric, IsOptional } from "class-validator";
 import { isAdmin } from "$lib/server/util/check-auth";
 import { Media, MediaModel } from "$lib/server/models/Media";
 import { MediaType } from "$lib/server/util/media";
@@ -9,44 +8,32 @@ import { GraphQLError } from "graphql";
 import { auth } from "$lib/server/auth";
 import { parseString } from "set-cookie-parser";
 import { APIError } from "better-auth/api";
+import { authInputSchema, registerInputSchema, zodToGraphQLError } from "$lib/server/util/types";
 
 @InputType()
 class RegisterInput {
   @Field(() => String)
-  @Length(4, 20)
-  @IsAlphanumeric()
   username!: string;
 
   @Field(() => String)
-  @IsEmail()
-  @Length(6, 140)
   email!: string;
 
   @Field(() => String)
-  @Length(6, 32)
   password!: string;
 
   @Field(() => String)
-  @Length(6, 32)
   confirmPassword!: string;
 }
 
 @InputType()
 class AuthInput {
   @Field(() => String)
-  @Length(6, 32)
   password!: string;
 
   @Field(() => String, { nullable: true })
-  @Length(4, 20)
-  @IsAlphanumeric()
-  @IsOptional()
   username?: string;
 
   @Field(() => String, { nullable: true })
-  @IsEmail()
-  @Length(6, 140)
-  @IsOptional()
   email?: string;
 }
 
@@ -96,7 +83,10 @@ export class UserResolvers {
     @Arg("authInput", () => AuthInput) { password, username, email }: AuthInput,
     @Ctx() context: Context
   ): Promise<Omit<User, "roles">> {
-    if (!username && !email) throw new GraphQLError("Username, or Email must be provided.");
+    const parsed = authInputSchema.safeParse({ password, username, email });
+    if (!parsed.success) {
+      throw zodToGraphQLError(parsed.error);
+    }
 
     if (username) username = username.toLowerCase();
     else username = "";
@@ -166,7 +156,10 @@ export class UserResolvers {
     { username, email, password, confirmPassword }: RegisterInput,
     @Ctx() context: Context
   ): Promise<Omit<User, "roles">> {
-    if (password !== confirmPassword) throw new GraphQLError("Passwords must match.");
+    const parsed = registerInputSchema.safeParse({ password, username, email });
+    if (!parsed.success) {
+      throw zodToGraphQLError(parsed.error);
+    }
 
     try {
       const res = await auth.api.signUpEmail({

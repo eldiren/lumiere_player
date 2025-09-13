@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
   import { NavOperationType } from "../interfaces/navnotification";
   import { StarRating } from "./lumiere-ui";
   import { Accordion, Button } from "bits-ui";
@@ -15,12 +14,11 @@
     database
   } from "./AppStore.svelte";
 
-  const client = getContextClient();
   let collectionPanelOpen = $state(false);
   let rating: number = $state(0);
 
   const handleRatingChange = () => {
-    database.changeRating(client, {
+    database.changeRating({
       mediaID: $editMedia[0]._id,
       rating: (rating * 100) / 5
     });
@@ -139,7 +137,7 @@
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
           onclick={() => {
-            database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
+            database.deleteMedia({ mediaID: [$editMedia[0]._id] });
             appDrawerOpen.set(false);
           }}>Delete</Button.Root
         >

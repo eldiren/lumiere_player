@@ -4,9 +4,9 @@
   import { editMedia, navNotifications } from "./AppStore.svelte";
   import { NavOperationType } from "../interfaces/navnotification";
   import { CircularProgress } from "./lumiere-ui";
-  import { getContextClient } from "@urql/svelte";
   import { on } from "../utils/eventBus.js";
   import { onDestroy } from "svelte";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
     type CreateArtUrlsMutationData,
@@ -19,8 +19,6 @@
     edit?: boolean;
     artList?: MediaArt[];
   }
-
-  const client = getContextClient();
 
   let loadingArt: string[] = $state([]);
   let { id = "", edit = false, artList = $bindable([]) }: Props = $props();
@@ -50,43 +48,40 @@
       }
     });
 
-    client
-      .mutation<CreateArtUrlsMutationData, CreateArtUrlsMutationVars>(createArtUrlsMutation, {
-        fileNames: pFiles.map((f) => f.fName)
-      })
-      .toPromise()
-      .then((res) => {
-        if (res.data) {
-          res.data.createArtUrls.forEach((url, idx) => {
-            const id = crypto.randomUUID();
+    fetchGraphQL<CreateArtUrlsMutationData, CreateArtUrlsMutationVars>(createArtUrlsMutation, {
+      fileNames: pFiles.map((f) => f.fName)
+    }).then((res) => {
+      if (res) {
+        res.createArtUrls.forEach((url, idx) => {
+          const id = crypto.randomUUID();
 
-            navNotifications.addNavNotification({
-              id,
-              operation: NavOperationType.Upload,
-              note: `Uploading artwork ${pFiles[idx].fName}`,
-              file: pFiles[idx].file,
-              url,
-              completed: false,
-              loaded: 0,
-              total: 0,
-              failed: false,
-              extraInfo: {
-                id: $editMedia.map((m) => m._id),
-                artList: [
-                  ...artList.map((a) => {
-                    let fName = a.fileName.split("/artwork/").slice(-1)[0];
-                    return `/artwork/${fName}`;
-                  }),
-                  `/artwork/queue/${pFiles[idx].fName}`
-                ],
-                update: "artwork"
-              }
-            });
-
-            loadingArt = [...loadingArt, id];
+          navNotifications.addNavNotification({
+            id,
+            operation: NavOperationType.Upload,
+            note: `Uploading artwork ${pFiles[idx].fName}`,
+            file: pFiles[idx].file,
+            url,
+            completed: false,
+            loaded: 0,
+            total: 0,
+            failed: false,
+            extraInfo: {
+              id: $editMedia.map((m) => m._id),
+              artList: [
+                ...artList.map((a) => {
+                  let fName = a.fileName.split("/artwork/").slice(-1)[0];
+                  return `/artwork/${fName}`;
+                }),
+                `/artwork/queue/${pFiles[idx].fName}`
+              ],
+              update: "artwork"
+            }
           });
-        }
-      });
+
+          loadingArt = [...loadingArt, id];
+        });
+      }
+    });
   };
 
   const handleDrop = (e: DragEvent) => {

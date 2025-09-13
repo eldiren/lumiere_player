@@ -3,15 +3,12 @@
   import { NavOperationType } from "../interfaces/navnotification";
   import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
   import { database, navNotifications, storageUrl } from "./AppStore.svelte";
-  import { getContextClient } from "@urql/svelte";
   import { emit } from "../utils/eventBus";
   import { MediaUpdateType } from "../interfaces/media";
 
   interface Props {
     children?: import("svelte").Snippet;
   }
-
-  const client = getContextClient();
 
   let { children }: Props = $props();
   let activeID = $state("");
@@ -51,7 +48,7 @@
                       notification.extraInfo.update === "artwork"
                     ) {
                       {
-                        database.updateMedia(client, {
+                        database.updateMedia({
                           mediaID: notification.extraInfo.id,
                           updates: [
                             {

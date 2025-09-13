@@ -8,8 +8,19 @@
   import MediaQuery from "./MediaQuery.svelte";
   import AppMediaMenu from "./AppMediaMenu.svelte";
   import AppNotification from "./AppNotification.svelte";
+  import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
+  import { getUserInfoQuery } from "../graphql";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
-  import { appDrawerOpen, currentMedia, database, notificationDrawerOpen } from "./AppStore.svelte";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
+
+  import {
+    appDrawerOpen,
+    currentMedia,
+    currentUser,
+    database,
+    notificationDrawerOpen,
+    openPreferences
+  } from "./AppStore.svelte";
 
   let tabs = [
     { label: "Media", icon: "music_note" },
@@ -20,6 +31,14 @@
   const navHeight = 60;
 
   let selectedTab = $state(tabs[0]);
+
+  $effect(() => {
+    if ($currentUser._id) {
+      fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {}).then((res) => {
+        localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
+      });
+    }
+  });
 
   if (typeof window.api !== "undefined") {
     const { onOpenFile } = window.api;

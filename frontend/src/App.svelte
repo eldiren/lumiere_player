@@ -5,7 +5,6 @@
   import AppMain from "./components/AppMain.svelte";
   import AppSignUp from "./components/AppSignUp.svelte";
   import { CircularProgress } from "./components/lumiere-ui";
-  import UrqlContext from "./components/UrqlContext.svelte";
   import AppMediaEditDialog from "./components/AppMediaEditDialog.svelte";
   import AppPreferencesDialog from "./components/AppPreferencesDialog.svelte";
   import AppSyncDbDialog from "./components/AppSyncDBDialog.svelte";
@@ -26,31 +25,29 @@
   });
 </script>
 
-<UrqlContext>
-  <AppNotificationProvider>
-    <Tooltip.Provider delayDuration={200}>
-      <main class="h-screen overflow-hidden bg-zinc-300 dark:bg-zinc-800">
-        <AppMediaEditDialog />
-        <AppPreferencesDialog />
-        <AppSyncDbDialog />
-        <AppYoutubeDialog />
-        {#if $fetchingUser}
-          <CircularProgress
-            class="mt-[50%] flex justify-center justify-items-center"
-            size={32}
-            strokeWidth={4}
-            color="#e4e4e7"
-            bgColor="#00000000"
-            indeterminate
-          />
-        {:else if $signup}
-          <AppSignUp />
-        {:else if $currentUser._id}
-          <AppMain />
-        {:else}
-          <AppLogin />
-        {/if}
-      </main>
-    </Tooltip.Provider>
-  </AppNotificationProvider>
-</UrqlContext>
+<AppNotificationProvider>
+  <Tooltip.Provider delayDuration={200}>
+    <main class="h-screen overflow-hidden bg-zinc-300 dark:bg-zinc-800">
+      <AppMediaEditDialog />
+      <AppPreferencesDialog />
+      <AppSyncDbDialog />
+      <AppYoutubeDialog />
+      {#if $fetchingUser}
+        <CircularProgress
+          class="mt-[50%] flex justify-center justify-items-center"
+          size={32}
+          strokeWidth={4}
+          color="#e4e4e7"
+          bgColor="#00000000"
+          indeterminate
+        />
+      {:else if $signup}
+        <AppSignUp />
+      {:else if $currentUser._id}
+        <AppMain />
+      {:else}
+        <AppLogin />
+      {/if}
+    </main>
+  </Tooltip.Provider>
+</AppNotificationProvider>

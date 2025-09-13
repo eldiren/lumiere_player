@@ -1,4 +1,4 @@
-import { gql } from "urql/core";
+import { gql } from "graphql-tag";
 
 export const loginMutation = gql`
   mutation login($authInput: AuthInput!) {

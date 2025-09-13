@@ -2,7 +2,6 @@
   import { Button, Label } from "bits-ui";
   import { FormInput, CircularProgress } from "./lumiere-ui";
   import { database, openYoutube } from "./AppStore.svelte";
-  import { getContextClient } from "@urql/svelte";
   import type { MediaInput } from "../interfaces/media";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import DialogHeader from "$lib/components/ui/dialog/dialog-header.svelte";
@@ -13,8 +12,6 @@
     item: MediaInput;
     progress: number;
   }
-
-  const client = getContextClient();
 
   let processPath = $state("");
   let yID = $state("");
@@ -49,7 +46,7 @@
         downloadMedia: nMedia.map((m) => m.item)
       });
 
-      database.addMedia(client, { media });
+      database.addMedia({ media });
       yID = "";
     }
   };

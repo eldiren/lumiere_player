@@ -5,7 +5,7 @@
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
   import { playlist, playlists, navNotifications, database, isDarkMode } from "./AppStore.svelte";
-  import { mutationStore, getContextClient, type OperationResultStore } from "@urql/svelte";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
     type CreateMediaUrlsMutationData,
@@ -16,15 +16,13 @@
     IDQuickPlay
   } from "../interfaces/media";
 
-  const client = getContextClient();
-  let createMediaUrlsResult = $state<OperationResultStore<CreateMediaUrlsMutationData>>();
   let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
 
   $effect(() => {
     if ($database.initialized) {
-      database.getPlaylists(client);
-      if (navigator.onLine) database.sendOfflineMutations(client);
+      database.getPlaylists();
+      if (navigator.onLine) database.sendOfflineMutations();
     }
   });
 
@@ -36,39 +34,36 @@
     );
     const fileNames: string[] = filteredUploadFiles.map((f) => f.name);
 
-    createMediaUrlsResult = mutationStore<CreateMediaUrlsMutationData, CreateMediaUrlsMutationVars>(
+    fetchGraphQL<CreateMediaUrlsMutationData, CreateMediaUrlsMutationVars>(
+      createMediaUrlsMutation,
       {
-        client,
-        query: createMediaUrlsMutation,
-        variables: { fileNames }
+        fileNames
       }
-    );
+    ).then((res) => {
+      if (res) {
+        const signedUrls: string[] = res.createMediaUrls;
+
+        for (let i in filteredUploadFiles) {
+          navNotifications.addNavNotification({
+            id: crypto.randomUUID(),
+            operation: NavOperationType.Upload,
+            note: `Uploading ${filteredUploadFiles[i].name}`,
+            file: filteredUploadFiles[i],
+            url: signedUrls[i],
+            completed: false,
+            loaded: 0,
+            total: 0,
+            failed: false
+          });
+        }
+      }
+    });
   };
-
-  $effect(() => {
-    if ($createMediaUrlsResult && !$createMediaUrlsResult.fetching && $createMediaUrlsResult.data) {
-      const signedUrls: string[] = $createMediaUrlsResult.data.createMediaUrls;
-
-      for (let i in filteredUploadFiles) {
-        navNotifications.addNavNotification({
-          id: crypto.randomUUID(),
-          operation: NavOperationType.Upload,
-          note: `Uploading ${filteredUploadFiles[i].name}`,
-          file: filteredUploadFiles[i],
-          url: signedUrls[i],
-          completed: false,
-          loaded: 0,
-          total: 0,
-          failed: false
-        });
-      }
-    }
-  });
 </script>
 
 <svelte:window
   ononline={() => {
-    if ($database.initialized && navigator.onLine) database.sendOfflineMutations(client);
+    if ($database.initialized && navigator.onLine) database.sendOfflineMutations();
   }}
 />
 
@@ -142,7 +137,7 @@
       {/if}
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => database.refreshPlaylists(client)}
+        onclick={() => database.refreshPlaylists()}
       >
         <i class="material-icons text-zinc-800 dark:text-zinc-200">refresh </i>
       </Button.Root>

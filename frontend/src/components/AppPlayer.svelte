@@ -1,7 +1,5 @@
 <script lang="ts">
   import { run } from "svelte/legacy";
-
-  import { getContextClient } from "@urql/svelte";
   import { Capacitor } from "@capacitor/core";
   import { Filesystem, Directory } from "@capacitor/filesystem";
   import AppCtrls from "./AppCtrls.svelte";
@@ -28,7 +26,6 @@
   }
 
   let { style = "" }: Props = $props();
-  const client = getContextClient();
   let lastID = $state("");
   let videoPlayer: HTMLVideoElement | null = $state(null);
   let videoRoot: HTMLDivElement | null = $state(null);
@@ -242,7 +239,7 @@
             if (accumulatedTime > 60 || accumulatedTime > $duration * 0.4) {
               addedPlay = true;
               accumulatedTime = 0;
-              database.addPlay(client, {
+              database.addPlay({
                 mediaID: $currentMedia._id
               });
             }

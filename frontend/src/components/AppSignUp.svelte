@@ -4,7 +4,8 @@
   import { currentUser, signup } from "./AppStore.svelte";
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
-  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import toast from "svelte-french-toast";
 
   import type {
     RegisterInput,
@@ -12,81 +13,64 @@
     RegisterMutationVars
   } from "../interfaces/user";
 
-  const client = getContextClient();
   let formValues: RegisterInput = $state({
     username: "",
     email: "",
     password: "",
     confirmPassword: ""
   });
-  let validationErrors = $state({} as RegisterInput);
-  let registerResult = $state<OperationResultStore<RegisterMutationData, RegisterMutationVars>>();
+
+  let validationErrors = $state({} as RegisterInput & { general: string });
 
   const signupUserSubmit = () => {
-    registerResult = mutationStore<RegisterMutationData, RegisterMutationVars>({
-      client,
-      query: registerMutation,
-      variables: { registerInput: formValues }
-    });
+    fetchGraphQL<RegisterMutationData, RegisterMutationVars>(registerMutation, {
+      registerInput: formValues
+    })
+      .then((res) => {
+        currentUser.set(res.register);
+        localStorage.setItem("user", JSON.stringify({ ...res.register }));
+        signup.set(false);
+      })
+      .catch((err) => {
+        validationErrors = JSON.parse(err.message);
+      });
   };
-
-  $effect(() => {
-    if ($registerResult && !$registerResult.fetching && $registerResult.data) {
-      currentUser.set($registerResult.data.register);
-      localStorage.setItem("user", JSON.stringify({ ...$registerResult.data.register }));
-      signup.set(false);
-    }
-  });
-
-  $effect(() => {
-    if ($registerResult && !$registerResult.fetching && $registerResult.error) {
-      let errs: RegisterInput = {} as RegisterInput;
-
-      $registerResult.error.graphQLErrors[0].extensions.exception.validationErrors.forEach(
-        (e: { property: string; constraints: any }) => {
-          errs[e.property as keyof RegisterInput] = e.constraints[Object.keys(e.constraints)[0]];
-        }
-      );
-
-      validationErrors = errs;
-    }
-  });
 </script>
 
 <div class="h-screen overflow-y-scroll">
-  <div class="mt-24 flex flex-col items-center justify-center p-5">
-    <div>
-      <img src={LumiereLogo} class="h-full w-[170px]" alt="Lumiere Player Logo" />
-    </div>
+  <div class="mt-24 flex flex-col items-center justify-center gap-4 p-5">
+    <img src={LumiereLogo} class="w-[170px]" alt="Lumiere Player Logo" />
     <FormInput
-      error={validationErrors.username ? true : false}
+      class="w-8/10 max-w-52"
+      error={!!validationErrors.username}
       errorMsg={validationErrors.username}
       name="username"
-      label="Username"
+      label="Username *"
       bind:value={formValues.username}
     />
-
     <FormInput
-      error={validationErrors.email ? true : false}
+      class="w-8/10 max-w-52"
+      error={!!validationErrors.email}
       errorMsg={validationErrors.email}
       name="email"
-      label="Email"
+      label="Email *"
       bind:value={formValues.email}
     />
-
     <FormInput
-      error={validationErrors.password ? true : false}
+      class="w-8/10 max-w-52"
+      error={!!validationErrors.password}
       errorMsg={validationErrors.password}
       name="password"
-      label="Password"
+      label="Password *"
       bind:value={formValues.password}
       type="password"
     />
     <FormInput
-      error={validationErrors.confirmPassword ? true : false}
+      class="w-8/10 max-w-52"
+      error={!!validationErrors.confirmPassword}
       errorMsg={validationErrors.confirmPassword}
       name="confirmPassword"
-      label="Confirm Password"
+      label="Confirm Password *"
       bind:value={formValues.confirmPassword}
       type="password"
     />

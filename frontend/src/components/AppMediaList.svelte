@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getContextClient } from "@urql/svelte";
   import AppMediaListItem from "./AppMediaListItem.svelte";
   import { CircularProgress } from "./lumiere-ui";
   import { Button } from "bits-ui";
@@ -27,23 +26,21 @@
     style?: any;
   }
 
-  const client = getContextClient();
   const flipDurationMs = 200;
 
   let { style = undefined }: Props = $props();
-  let infoMedia: Media[] = $state([]);
   let showSelect = $state(false);
   let dragDisabled = $derived(
     ![MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
   );
   let listItems: Media[] = $state([]);
+  let selected: { [index: string]: boolean } = $state({});
   let diskHeads: { head: string; idx: number }[];
 
   const updateList = () => {
-    infoMedia = [];
-    listItems = $mediaList.data.slice();
-
+    selected = {};
     diskHeads = [];
+    listItems = $mediaList.data.slice();
 
     if ($playlist.mediaType === MediaType.Album) {
       let oldDiskNumber = -1;
@@ -66,6 +63,15 @@
   };
 
   const handleOpenInfo = () => {
+    const infoMedia = Object.keys(selected)
+      .filter((key) => selected[key])
+      .reduce((acc, key) => {
+        const m = listItems.find((item) => item._id === key);
+
+        if (m) acc.push(m);
+        return acc;
+      }, [] as Media[]);
+
     editMedia.set(infoMedia);
     openInfo.set(true);
   };
@@ -92,7 +98,7 @@
               after: srcIdx < destIdx
             });
           else if (pIdx > -1)
-            database.reorderPlaylist(client, {
+            database.reorderPlaylist({
               playlist: {
                 id: $playlist.id,
                 name: $playlist.name,
@@ -107,21 +113,8 @@
     }
   };
 
-  const handleSelect = (media: Media) => {
-    const mIdx = infoMedia.findIndex((m) => m._id === media._id);
-
-    if (mIdx > -1) infoMedia.splice(mIdx, 1);
-    else infoMedia.push(media);
-  };
-
   const handleSelectAll = () => {
-    let mSelected: Media[] = [];
-
-    $mediaList.data.forEach((m) => {
-      mSelected.push(m);
-    });
-
-    infoMedia = mSelected;
+    listItems.map((m) => (selected[m._id] = true));
   };
 
   const diskHead = (idx: number): string => {
@@ -132,7 +125,7 @@
 
   $effect(() => {
     if ($database.initialized) {
-      database.getPlaylistMedia(client, {
+      database.getPlaylistMedia({
         playlist: {
           id: $playlist.id,
           name: $playlist.name,
@@ -157,7 +150,7 @@
         const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
         if (mIdx > 0) {
           const prevMedia: Media = $mediaList.data[mIdx - 1];
-          if (prevMedia) database.getMedia(client, prevMedia._id, true);
+          if (prevMedia) database.getMedia(prevMedia._id, true);
         }
         togglePrevMedia.set(false);
       }
@@ -166,7 +159,7 @@
         const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
         if (mIdx < $mediaList.data.length) {
           const nextMedia: Media = $mediaList.data[mIdx + 1];
-          if (nextMedia) database.getMedia(client, nextMedia._id, true);
+          if (nextMedia) database.getMedia(nextMedia._id, true);
         }
         toggleNextMedia.set(false);
       }
@@ -174,7 +167,7 @@
   });
 
   $effect(() => {
-    if (!showSelect) infoMedia = [];
+    if (!showSelect) selected = {};
   });
 </script>
 
@@ -189,7 +182,7 @@
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => {
-          database.refreshPlaylistMedia(client, {
+          database.refreshPlaylistMedia({
             playlist: {
               id: $playlist.id,
               name: $playlist.name,
@@ -229,7 +222,7 @@
         </Button.Root>
       {/if}
     </div>
-    <div class="buttonContainer">
+    <div class="flex items-center gap-2">
       <Button.Root
         class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
         onclick={() => (showSelect = !showSelect)}
@@ -241,7 +234,9 @@
         {/if}
       </Button.Root>
       {#if showSelect}
-        <Button.Root onclick={handleOpenInfo}
+        <Button.Root
+          class="flex items-center rounded-full hover:bg-zinc-400"
+          onclick={handleOpenInfo}
           ><i class="material-icons text-zinc-800 dark:text-zinc-200"> more_vert </i></Button.Root
         >
       {/if}
@@ -265,7 +260,7 @@
             {#if diskHead(idx)}
               <p class="text-zinc-800 dark:text-zinc-200">{diskHead(idx)}</p>
             {/if}
-            <AppMediaListItem {media} onselect={() => handleSelect(media)} {showSelect} />
+            <AppMediaListItem {media} bind:selected={selected[media._id]} {showSelect} />
           </div>
         {/each}
       </div>

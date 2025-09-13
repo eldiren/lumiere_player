@@ -6,8 +6,8 @@
   import AppMediaListItem from "./AppMediaListItem.svelte";
   import { emptyUser, type LogoutMutationData } from "../interfaces/user";
   import { logoutMutation } from "../graphql";
-  import { getContextClient, mutationStore, type OperationResultStore } from "@urql/svelte";
   import { viewport } from "../utils/useViewportAction";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
     currentUser,
@@ -22,35 +22,20 @@
   let searchInput = $state("");
   let searchQuery = $state("");
   let searchOffset = $state(0);
-  let logoutResult = $state<OperationResultStore<LogoutMutationData>>();
-
   let timer: NodeJS.Timeout;
 
-  const client = getContextClient();
 
   const logoutUser = () => {
-    logoutResult = mutationStore<LogoutMutationData>({
-      client,
-      query: logoutMutation
+    fetchGraphQL<LogoutMutationData, {}>(logoutMutation).then((res) => {
+      currentUser.set(emptyUser);
+      localStorage.removeItem("user");
+      database.resetStore();
     });
   };
 
   $effect(() => {
-    if (
-      $logoutResult &&
-      !$logoutResult.fetching &&
-      $logoutResult.data &&
-      $logoutResult.data.logout
-    ) {
-      currentUser.set(emptyUser);
-      localStorage.removeItem("user");
-      database.resetStore(client);
-    }
-  });
-
-  $effect(() => {
     if (searchQuery)
-      database.searchMedia(client, {
+      database.searchMedia({
         query: searchQuery,
         limit: 10,
         offset: searchOffset
@@ -66,7 +51,7 @@
   };
 
   const handleAddPlaylist = () => {
-    database.addPlaylist(client, {
+    database.addPlaylist({
       name: playlistName,
       type: playlistType
     });
