@@ -52,8 +52,7 @@
   onmouseup={onstopdrag}
   ontouchend={onstopdrag}
   role="presentation"
-  class="relative w-full"
->
+  class="relative w-full">
   <Button.Root
     class="flex w-full flex-row items-center px-1 py-2 hover:bg-zinc-200 dark:hover:bg-zinc-600"
     onclick={() => {
@@ -73,19 +72,17 @@
           });
           break;
       }
-    }}
-  >
+    }}>
     <div id="Graphic" class="flex items-center">
       {#if showSelect}
         <Checkbox
           class="m-2"
           id="select"
           bind:checked={selected}
-          onclick={(e) => e.stopPropagation()}
-        />
+          onclick={(e) => e.stopPropagation()} />
       {/if}
       <div class="flex h-14 w-14 items-center justify-center" role="presentation">
-        <img class=" object-contain" src={getCoverArt()} alt="Collection Art" />
+        <img class="h-full object-contain" src={getCoverArt()} alt="Collection Art" />
       </div>
     </div>
     <div class="flex-grow pl-2 text-left">
@@ -99,8 +96,7 @@
     </div>
     <div id="Meta" class="flex items-center">
       <i class="material-icons text-zinc-800 dark:text-zinc-200"
-        >{database.isLocal(media._id) ? "storage" : ""}</i
-      >
+        >{database.isLocal(media._id) ? "storage" : ""}</i>
       {#if $playlist.id !== IDQuickPlay}
         <Tooltip.Root>
           <Tooltip.Trigger
@@ -108,13 +104,11 @@
               database.addQuickPlay({ mediaID: [media._id] });
               e.stopPropagation();
             }}
-            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-600 dark:hover:bg-zinc-400"
-          >
+            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-600 dark:hover:bg-zinc-400">
             <i class="material-icons ml-auto text-zinc-800 dark:text-zinc-200"> add_to_queue </i>
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
-            >Add To Quick Play</Tooltip.Content
-          >
+            >Add To Quick Play</Tooltip.Content>
         </Tooltip.Root>
       {:else}
         <Tooltip.Root>
@@ -126,16 +120,14 @@
                   mediaID: [media._id],
                   collectionID: IDQuickPlay
                 });
-              }}
-            >
+              }}>
               <i class="material-icons ml-auto text-zinc-800 dark:text-zinc-200">
                 remove_from_queue
               </i>
             </Button.Root>
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
-            >Remove from quick play</Tooltip.Content
-          >
+            >Remove from quick play</Tooltip.Content>
         </Tooltip.Root>
       {/if}
       <Button.Root
@@ -144,11 +136,9 @@
           editMedia.set([media]);
           appDrawerOpen.set(true);
           e.stopPropagation();
-        }}
-      >
+        }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> menu </i>
       </Button.Root>
-    </div></Button.Root
-  >
+    </div></Button.Root>
 </li>
 <Separator.Root class="border-b-2 border-zinc-600" />

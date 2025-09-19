@@ -218,8 +218,7 @@
   onfullscreenchange={() => {
     fullscreen = isFullscreen();
   }}
-  onkeydown={(e) => processKeyDown(e)}
-/>
+  onkeydown={(e) => processKeyDown(e)} />
 
 <div bind:this={videoRoot}>
   <div class={videoClass} {style} onmousemove={handleCtrls} role="presentation">
@@ -252,9 +251,7 @@
           kind="captions"
           srclang="en"
           label="english_captions"
-          default
-        /></video
-      >
+          default /></video>
     </div>
     <div class="ctrlsContainer" style="display: {ctrlsMode}">
       <AppCtrls fullscreen />
@@ -296,6 +293,8 @@
   .videoPlayer {
     grid-row: 1;
     grid-column: 1;
+    background: black;
+    overflow: hidden;
   }
 
   .videoPlayer video {

@@ -24,7 +24,6 @@
   let searchOffset = $state(0);
   let timer: NodeJS.Timeout;
 
-
   const logoutUser = () => {
     fetchGraphQL<LogoutMutationData, {}>(logoutMutation).then((res) => {
       currentUser.set(emptyUser);
@@ -67,21 +66,18 @@
         <img
           class="h-8 w-8"
           src={$currentUser.profileimg ? $currentUser.profileimg : DefaultProfile}
-          alt="profile"
-        />
+          alt="profile" />
         <p class="text-zinc-800 dark:text-zinc-200">{$currentUser.username}</p>
       </div>
       <div>
         <Tooltip.Root>
           <Tooltip.Trigger
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            onclick={logoutUser}
-          >
+            onclick={logoutUser}>
             <i class="material-icons text-zinc-800 dark:text-zinc-200">logout</i>
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
-            >Logout</Tooltip.Content
-          >
+            >Logout</Tooltip.Content>
         </Tooltip.Root>
       </div>
     </div>
@@ -90,13 +86,11 @@
       <Popover.Trigger>
         <Tooltip.Root>
           <Tooltip.Trigger
-            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-          >
+            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
             <i class="material-icons text-zinc-800 dark:text-zinc-200"> playlist_add </i>
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
-            >Add Playlist or Collection</Tooltip.Content
-          >
+            >Add Playlist or Collection</Tooltip.Content>
         </Tooltip.Root>
       </Popover.Trigger>
       <Popover.Content class="z-10 m-4 flex flex-col gap-2 rounded-sm bg-zinc-900 p-2.5 shadow-md">
@@ -108,44 +102,37 @@
           items={[
             { label: "Playlist", value: 2 },
             { label: "Collection", value: 4 }
-          ]}
-        />
+          ]} />
         <FormInput name="playlistName" label="Name" bind:value={playlistName} />
         <Button.Root
           class="mt-1.5 w-fit rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-          onclick={handleAddPlaylist}>Add</Button.Root
-        >
+          onclick={handleAddPlaylist}>Add</Button.Root>
       </Popover.Content>
     </Popover.Root>
     <Tooltip.Root>
       <Tooltip.Trigger
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => database.resetStore(client)}
-      >
+        onclick={() => database.resetStore()}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> layers_clear </i>
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
-        >Clear store</Tooltip.Content
-      >
+        >Clear store</Tooltip.Content>
     </Tooltip.Root>
   </div>
   <div class="searchContainer">
     <Popover.Root>
       <Popover.Trigger
-        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-      >
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
         <i class="material-icons text-zinc-800 dark:text-zinc-200">search</i>
       </Popover.Trigger>
       <Popover.Content
         class="z-20 grid h-[30vh] w-[55vw] bg-zinc-700 shadow-md"
-        style="grid-template-cols: h-fit 1fr"
-      >
+        style="grid-template-cols: h-fit 1fr">
         <FormInput
           class="z-20 w-full bg-zinc-700 p-2"
           onkeyup={searchMedia}
           name="search"
-          bind:value={searchInput}
-        />
+          bind:value={searchInput} />
         <div class="min-h-0 w-full overflow-y-scroll">
           <ul>
             {#if $searchList.data && $searchList.data.length > 0}
@@ -161,16 +148,15 @@
                 strokeWidth={4}
                 color="#e4e4e7"
                 bgColor="#00000000"
-                indeterminate
-              />
+                indeterminate />
             {:else}
               <div
                 class="h-2"
                 use:viewport
                 onenter={() => {
                   searchOffset = $searchList.data.length || 0;
-                }}
-              ></div>
+                }}>
+              </div>
             {/if}
           </ul>
         </div>
@@ -180,13 +166,11 @@
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => notificationDrawerOpen.set(true)}
-        ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i></Button.Root
-      >
+        ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i></Button.Root>
       {#if $navNotifications.length > 0}
         <div
           aria-label="unread notification count"
-          class="absolute -end-2 -top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 text-xs font-bold text-white dark:border-gray-900"
-        >
+          class="absolute -end-2 -top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 text-xs font-bold text-white dark:border-gray-900">
           {$navNotifications.length}
         </div>
       {/if}

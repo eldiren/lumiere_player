@@ -49,53 +49,51 @@
   onclick={(e) => e.stopPropagation()}
   onkeypress={(e) => e.stopPropagation()}
   role="button"
-  tabindex="0"
->
+  tabindex="0">
   <div
     class="playerCtrlContainer"
-    style="--ctrls-bg: {fullscreen ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)' : '#71717b'}"
-  >
-    <div class="timeslider">
+    style="--ctrls-bg: {fullscreen ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)' : '#71717b'}">
+    <div id="timeslider" class="flex items-center gap-1.5" style="grid-area: timeslider;">
       {#if !["ios", "android"].includes(Capacitor.getPlatform())}
         <div id="vol" class="group hidden items-center gap-2 md:flex">
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
             onclick={() => muted.set(!$muted)}
-            onkeypress={() => muted.set(!$muted)}
-          >
+            onkeypress={() => muted.set(!$muted)}>
             <i class="material-icons text-zinc-800 dark:text-zinc-200"
-              >{$muted ? "volume_mute" : "volume_up"}</i
-            >
+              >{$muted ? "volume_mute" : "volume_up"}</i>
           </Button.Root>
-          <div class="hidden group-hover:block" id="volSlider">
-            <Slider min={0} max={1} step={0.01} bind:value={$vol} />
+          <div class="hidden w-20 group-hover:block" id="volSlider">
+            <Slider min={0} max={1} bind:value={$vol} onclick={(v) => vol.set(v)} />
           </div>
         </div>
       {/if}
-      <Slider min={0} max={$duration || 1} bind:value={$currentTime} />
+      <Slider
+        min={0}
+        max={$duration || 1}
+        bind:value={$currentTime}
+        onclick={(v) => currentTime.set(v)}
+        ticks={!!$currentMedia.bookmarks.length}
+        tickData={$currentMedia.bookmarks} />
     </div>
 
     <div class="playCtrls">
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => ($togglePrevMedia = true)}
-      >
+        onclick={() => ($togglePrevMedia = true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_previous</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => {
           togglePlay.set(true);
-        }}
-      >
+        }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"
-          >{$playing ? "pause" : "play_circle_filled"}</i
-        >
+          >{$playing ? "pause" : "play_circle_filled"}</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => ($toggleNextMedia = true)}
-      >
+        onclick={() => ($toggleNextMedia = true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_next</i>
       </Button.Root>
     </div>
@@ -103,8 +101,7 @@
     <div
       id="timesContainer"
       class="flex w-[109px] whitespace-nowrap text-xs"
-      style="grid-area: time;"
-    >
+      style="grid-area: time;">
       <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($currentTime)}</p>
       <p class="mx-1.5 text-zinc-800 dark:text-zinc-200">/</p>
       <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($duration)}</p>
@@ -112,40 +109,35 @@
     <p
       id="trackTitle"
       class="ml-4 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-zinc-800 dark:text-zinc-200"
-      style="grid-area: title;"
-    >
+      style="grid-area: title;">
       {$currentMedia.name}
     </p>
 
     <div class="metaMenu">
       <Button.Root
         class="ml-auto flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={(e) => {
+        onclick={(e: MouseEvent) => {
           editMedia.set([$currentMedia]);
           appDrawerOpen.set(true);
           e.stopPropagation();
-        }}
-      >
+        }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">menu</i>
       </Button.Root>
     </div>
 
     <div class="meta">
       <p
-        class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200"
-      >
+        class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200">
         {artist}
       </p>
       {#if artist && album}
         <p
-          class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200"
-        >
+          class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200">
           •
         </p>
       {/if}
       <p
-        class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200"
-      >
+        class="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-800 dark:text-zinc-200">
         {album}
       </p>
     </div>
@@ -153,14 +145,12 @@
     <div class="secondaryCtrls">
       <Popover.Root>
         <Popover.Trigger
-          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-          ><i class="material-icons text-zinc-800 dark:text-zinc-200">bookmark_add</i
-          ></Popover.Trigger
-        >
+          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
+          <i class="material-icons text-zinc-800 dark:text-zinc-200">bookmark_add</i>
+        </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            class="m-4 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md"
-          >
+            class="m-4 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md">
             <div class="h-fit">
               <FormInput name="note" bind:value={noteValue} />
               <div class="flex items-center gap-2 p-2">
@@ -174,8 +164,7 @@
                       ytID: ytbookmark ? noteValue : undefined
                     });
                     noteValue = "";
-                  }}
-                >
+                  }}>
                   Add
                 </Button.Root>
                 <Button.Root
@@ -185,8 +174,7 @@
                     class="text-zinc-800 dark:text-zinc-200 {ytbookmark
                       ? 'material-icons'
                       : 'material-icons-two-tone'}">subscriptions</i
-                  ></Button.Root
-                >
+                  ></Button.Root>
               </div>
             </div>
             <ul class="flex min-h-0 flex-1 flex-col overflow-y-scroll">
@@ -208,8 +196,7 @@
                           mediaID: $currentMedia._id,
                           time: bookmark.time
                         });
-                      }}
-                    >
+                      }}>
                       <i class="material-icons text-zinc-800 dark:text-zinc-200">delete</i>
                     </Button.Root>
                   </div>
@@ -223,12 +210,10 @@
       <Popover.Root>
         <Popover.Trigger
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-          ><i class="material-icons text-zinc-800 dark:text-zinc-200">speed</i></Popover.Trigger
-        >
+          ><i class="material-icons text-zinc-800 dark:text-zinc-200">speed</i></Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            class="flex h-fit w-fit flex-1 flex-col rounded-sm bg-zinc-900 py-4 shadow-md"
-          >
+            class="flex h-fit w-fit flex-1 flex-col rounded-sm bg-zinc-900 py-4 shadow-md">
             <ul>
               {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
                 <li class="px-4 py-2 hover:bg-zinc-600">
@@ -243,14 +228,12 @@
       </Popover.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => toggleFullscreen.set(true)}
-      >
+        onclick={() => toggleFullscreen.set(true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">fullscreen</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => togglePip.set(true)}
-      >
+        onclick={() => togglePip.set(true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">picture_in_picture</i>
       </Button.Root>
     </div>
@@ -270,13 +253,6 @@
       "timeslider timeslider timeslider timeslider"
       "playctrls time title menu"
       "meta meta secondaryctls secondaryctls";
-  }
-
-  .timeslider {
-    grid-area: timeslider;
-    display: flex;
-    align-items: center;
-    gap: 5px;
   }
 
   .meta {

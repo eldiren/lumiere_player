@@ -1,51 +1,58 @@
 import { type DocumentNode } from "graphql";
-export enum MediaType {
-  AudioTrack = 0,
-  VideoTrack,
-  Playlist,
-  Album,
-  Collection,
-  YouTube
-}
 
-export enum MediaUpdateType {
-  Unchanged = -1,
-  Add = 0,
-  Edit,
-  Delete
-}
+export const MediaType = {
+  AudioTrack: 0,
+  VideoTrack: 1,
+  Playlist: 2,
+  Album: 3,
+  Collection: 4,
+  YouTube: 5
+} as const;
 
-export enum CollectionPositionType {
-  Front = 0,
-  Back
-}
+export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 
-export enum MediaAddType {
-  New = 0,
-  Sync
-}
+export const MediaUpdateType = {
+  Unchanged: -1,
+  Add: 0,
+  Edit: 1,
+  Delete: 2
+} as const;
 
-export interface MediaArt {
+export type MediaUpdateType = (typeof MediaUpdateType)[keyof typeof MediaUpdateType];
+
+export const CollectionPositionType = {
+  Front: 0,
+  Back: 1
+} as const;
+
+export const MediaAddType = {
+  New: 0,
+  Sync: 1
+} as const;
+
+export type MediaAddType = (typeof MediaAddType)[keyof typeof MediaAddType];
+
+export type MediaArt = {
   fileName: string;
   file: File | null;
   fileData: string;
   edit: MediaUpdateType;
-}
+};
 
-export interface Playlist {
+export type Playlist = {
   id: string;
   name: string;
   mediaType: MediaType;
-}
+};
 
-export interface PlaylistClient {
+export type PlaylistClient = {
   id: string;
   name: string;
   mediaType: MediaType;
   offsetID: string;
-}
+};
 
-export interface Media {
+export type Media = {
   _id: string;
   mediaType: MediaType;
   parents: {
@@ -72,9 +79,9 @@ export interface Media {
   description: string;
   localLocation?: string;
   [key: string]: any;
-}
+};
 
-export interface MediaInput {
+export type MediaInput = {
   name: string;
   mediaType: number;
   dateModified: Date;
@@ -85,191 +92,191 @@ export interface MediaInput {
   bookmarks: { note: string; time: number }[];
   artwork: string[];
   description: string;
-}
+};
 
-export interface MediaUpdateInput {
+export type MediaUpdateInput = {
   name: string;
   value: any;
   edit: number;
-}
+};
 
-export interface GetPlaylistMediaData {
+export type GetPlaylistMediaData = {
   getPlaylistMedia: Media[];
-}
+};
 
-export interface GetPlaylistMediaVars {
+export type GetPlaylistMediaVars = {
   playlist: Playlist;
   limit: number;
   mediaID: string;
-}
+};
 
-export interface GetMediaQueryData {
+export type GetMediaQueryData = {
   getMedia: Media;
-}
+};
 
-export interface GetMediaQueryVars {
+export type GetMediaQueryVars = {
   mediaID: string;
-}
+};
 
-export interface GetMediaByTypeQueryData {
+export type GetMediaByTypeQueryData = {
   getMediaByType: Media[];
-}
+};
 
-export interface GetMediaByTypeQueryVars {
+export type GetMediaByTypeQueryVars = {
   mediaType: MediaType[];
   limit?: number;
   offset?: number;
-}
+};
 
-export interface GetSearchResultsQueryData {
+export type GetSearchResultsQueryData = {
   search: Media[];
-}
+};
 
-export interface GetSearchResultsQueryVars {
+export type GetSearchResultsQueryVars = {
   query: string;
   limit: number;
   offset: number;
   youtube?: boolean;
-}
+};
 
-export interface UpdateMediaMutationData {
+export type UpdateMediaMutationData = {
   updateMedia: Media[];
-}
+};
 
-export interface UpdateMediaMutationVars {
+export type UpdateMediaMutationVars = {
   mediaID: string[];
   updates: MediaUpdateInput[];
-}
+};
 
-export interface CreateMediaUrlsMutationData {
+export type CreateMediaUrlsMutationData = {
   createMediaUrls: string[];
-}
+};
 
-export interface CreateMediaUrlsMutationVars {
+export type CreateMediaUrlsMutationVars = {
   fileNames: string[];
-}
+};
 
-export interface CreateArtUrlsMutationData {
+export type CreateArtUrlsMutationData = {
   createArtUrls: string[];
-}
+};
 
-export interface CreateArtUrlsMutationVars {
+export type CreateArtUrlsMutationVars = {
   fileNames: string[];
-}
+};
 
-export interface AddBookmarkMutationData {
+export type AddBookmarkMutationData = {
   addBookmark: Media;
-}
+};
 
-export interface AddBookmarkMutationVars {
+export type AddBookmarkMutationVars = {
   mediaID: string;
   time: number;
   note: string;
   ytID?: string;
-}
+};
 
-export interface AddPlayMutationData {
+export type AddPlayMutationData = {
   addPlay: Media;
-}
+};
 
-export interface AddPlayMutationVars {
+export type AddPlayMutationVars = {
   mediaID: string;
-}
+};
 
-export interface RemoveBookmarkMutationData {
+export type RemoveBookmarkMutationData = {
   removeBookmark: Media;
-}
+};
 
-export interface RemoveBookmarkMutationVars {
+export type RemoveBookmarkMutationVars = {
   mediaID: string;
   time: number;
-}
+};
 
-export interface AddPlaylistMutationData {
+export type AddPlaylistMutationData = {
   addPlaylist: Media;
-}
+};
 
-export interface AddPlaylistMutationVars {
+export type AddPlaylistMutationVars = {
   name: string;
   type: number;
-}
+};
 
-export interface AddMediaMutationData {
+export type AddMediaMutationData = {
   addMedia: Media[];
-}
+};
 
-export interface AddMediaMutationVars {
+export type AddMediaMutationVars = {
   media: MediaInput[];
-}
+};
 
-export interface AddToCollectionMutationData {
+export type AddToCollectionMutationData = {
   addToCollection: Media[];
-}
+};
 
-export interface AddToCollectionMutationVars {
+export type AddToCollectionMutationVars = {
   mediaID: string[];
   collectionID: string;
   position: number;
-}
+};
 
-export interface DeleteCollectionMutationData {
+export type DeleteCollectionMutationData = {
   deleteCollection: Media[];
-}
+};
 
-export interface DeleteCollectionMutationVars {
+export type DeleteCollectionMutationVars = {
   mediaID: string[];
   collectionID: string;
-}
+};
 
-export interface ReorderPlaylistMutationData {
+export type ReorderPlaylistMutationData = {
   reorderPlaylist: Media;
-}
+};
 
-export interface ReorderPlaylistMutationVars {
+export type ReorderPlaylistMutationVars = {
   playlist: Playlist;
   mediaID: string;
   destinationOrder: string;
   after: boolean;
-}
+};
 
-export interface ReorderQuickPlayVars {
+export type ReorderQuickPlayVars = {
   mediaID: string;
   destinationIdx: number;
   after: boolean;
-}
+};
 
-export interface ChangeRatingMutationData {
+export type ChangeRatingMutationData = {
   changeRating: Media;
-}
+};
 
-export interface ChangeRatingMutationVars {
+export type ChangeRatingMutationVars = {
   mediaID: string;
   rating: number;
-}
+};
 
-export interface DeleteMediaMutationData {
+export type DeleteMediaMutationData = {
   deleteMedia: Media[];
-}
+};
 
-export interface DeleteMediaMutationVars {
+export type DeleteMediaMutationVars = {
   mediaID: string[];
-}
+};
 
-export interface QuickAddVars {
+export type QuickAddVars = {
   mediaID: string[];
-}
+};
 
-export interface LocalPlaylist {
+export type LocalPlaylist = {
   _id: string;
   name: string;
   items: string[];
-}
+};
 
-export interface MediaMutationItem {
+export type MediaMutationItem = {
   _id: string;
   query: DocumentNode;
   vars: any;
-}
+};
 
 export const emptyMedia: Media = {
   _id: "",

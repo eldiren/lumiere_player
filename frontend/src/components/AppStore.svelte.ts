@@ -7,6 +7,7 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import { nanoid } from "nanoid";
 import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
 import { getUserInfoQuery } from "../graphql";
+import { fetchGraphQL } from "../utils/fetchGraphQL";
 
 import type {
   GetUsersData,
@@ -80,7 +81,6 @@ import {
   type ReorderQuickPlayVars,
   type MediaMutationItem
 } from "../interfaces/media";
-import { fetchGraphQL } from "../utils/fetchGraphQL";
 
 export const signup = writable(false);
 export const forgot = writable(false);
@@ -495,7 +495,7 @@ const createDatabase = () => {
 
                 mItem ? mediaColl.update({ ...mItem, ...m }) : mediaColl.insert(m);
 
-                pList &&!pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
+                pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
               });
 
               playlistsColl.update(pList);

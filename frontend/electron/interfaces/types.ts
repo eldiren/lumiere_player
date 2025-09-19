@@ -4,15 +4,17 @@ export enum MediaType {
   Playlist,
   Album,
   Collection,
-  YouTube,
+  YouTube
 }
 
-export enum MediaAddType {
-  New = 0,
-  Sync,
-}
+export const MediaAddType = {
+  New: 0,
+  Sync: 1
+} as const;
 
-export interface Media {
+export type MediaAddType = (typeof MediaAddType)[keyof typeof MediaAddType];
+
+export type Media = {
   _id: string;
   mediaType: MediaType;
   parents: {
@@ -39,9 +41,9 @@ export interface Media {
   description: string;
   localLocation?: string;
   [key: string]: any;
-}
+};
 
-export interface MediaInput {
+export type MediaInput = {
   name: string;
   mediaType: number;
   dateModified: Date;
@@ -52,11 +54,11 @@ export interface MediaInput {
   bookmarks: { note: string; time: number }[];
   artwork: string[];
   description: string;
-}
+};
 
 export type ytdplVideoInfo = {
-  id: string,
-  title: string,
+  id: string;
+  title: string;
   formats: {
     format_id: string;
     format_note: string;
@@ -70,27 +72,26 @@ export type ytdplVideoInfo = {
     fps: number;
     rows: number;
     columns: number;
-    fragments:
-    {
+    fragments: {
       url: string;
       duration: number;
-    }[],
+    }[];
     audio_ext: string;
     video_ext: string;
     vbr: number;
     abr: number;
-    tbr: number | null,
+    tbr: number | null;
     resolution: string;
-    aspect_ratio: 1.78,
-    filesize_approx: number | null,
+    aspect_ratio: 1.78;
+    filesize_approx: number | null;
     http_headers: {
       "User-Agent": string;
       Accept: string;
       "Accept-Language": string;
       "Sec-Fetch-Mode": string;
-    },
+    };
     format: string;
-  }[],
+  }[];
   thumbnails: {
     url: string;
     preference: number;
@@ -118,15 +119,17 @@ export type ytdplVideoInfo = {
       url: string;
       name: string;
       __yt_dlp_client: string;
-    }[]
+    }[];
   }[];
   subtitles: {};
   comment_count: number;
-  chapters: {
-    start_time: number;
-    end_time: number;
-    title: string;
-  }[] | null;
+  chapters:
+    | {
+        start_time: number;
+        end_time: number;
+        title: string;
+      }[]
+    | null;
   heatmap: string | null;
   like_count: number;
   channel: string;
@@ -148,19 +151,19 @@ export type ytdplVideoInfo = {
   fulltitle: string;
   duration_string: string;
   release_year: string | null;
-  is_live: false,
-  was_live: false,
+  is_live: false;
+  was_live: false;
   requested_subtitles: string | null;
   _has_drm: string | null;
   epoch: number;
   requested_formats: {
-    asr: string | null,
+    asr: string | null;
     filesize: number;
     format_id: string;
     format_note: string;
     source_preference: number;
     fps: number;
-    audio_channels: string | null,
+    audio_channels: string | null;
     height: number;
     quality: number;
     has_drm: number;
@@ -168,9 +171,9 @@ export type ytdplVideoInfo = {
     filesize_approx: number;
     url: string;
     width: number;
-    language: string | null,
+    language: string | null;
     language_preference: number;
-    preference: string | null,
+    preference: string | null;
     ext: string;
     vcodec: string;
     acodec: string;
@@ -178,7 +181,7 @@ export type ytdplVideoInfo = {
     container: string;
     downloader_options: {
       http_chunk_size: number;
-    },
+    };
     protocol: string;
     video_ext: string;
     audio_ext: string;
@@ -191,7 +194,7 @@ export type ytdplVideoInfo = {
       Accept: string;
       "Accept-Language": string;
       "Sec-Fetch-Mode": string;
-    },
+    };
     format: string;
   }[];
   format: string;
@@ -224,20 +227,20 @@ export type ytdplVideoInfo = {
     release_git_head: string;
     repository: string;
   };
-}
+};
 
 export type ytdlpPlaylistInfo = {
-  id: string,
-  title: string,
-  availability: string | null,
-  channel_follower_count: number | null,
-  description: string,
-  tags: string[],
+  id: string;
+  title: string;
+  availability: string | null;
+  channel_follower_count: number | null;
+  description: string;
+  tags: string[];
   thumbnails: {
     url: string;
     preference: number;
     id: string;
-  }[]
+  }[];
   modified_date: string;
   view_count: number;
   playlist_count: number;
@@ -260,32 +263,32 @@ export type ytdlpPlaylistInfo = {
   __files_to_move: {};
   _version: {
     version: string;
-    current_git_head: string | null,
+    current_git_head: string | null;
     release_git_head: string;
     repository: string;
-  }
-}
+  };
+};
 
 export type ytdplStatus = {
-  status: string,
-  downloaded_bytes: number,
-  total_bytes: number,
-  tmpfilename: string,
-  filename: string,
-  eta: number,
-  speed: number,
-  elapsed: number,
-  ctx_id: string | null,
-  _eta_str: string,
-  _speed_str: string,
-  _percent: number,
-  _percent_str: string,
-  _total_bytes_str: string,
-  _total_bytes_estimate_str: string,
-  _downloaded_bytes_str: string,
-  _elapsed_str: string,
-  _default_template: string
-}
+  status: string;
+  downloaded_bytes: number;
+  total_bytes: number;
+  tmpfilename: string;
+  filename: string;
+  eta: number;
+  speed: number;
+  elapsed: number;
+  ctx_id: string | null;
+  _eta_str: string;
+  _speed_str: string;
+  _percent: number;
+  _percent_str: string;
+  _total_bytes_str: string;
+  _total_bytes_estimate_str: string;
+  _downloaded_bytes_str: string;
+  _elapsed_str: string;
+  _default_template: string;
+};
 
 export const emptyMedia: Media = {
   _id: "",
@@ -301,6 +304,5 @@ export const emptyMedia: Media = {
   smart: false,
   smartQuery: "",
   description: "",
-  artwork: [],
+  artwork: []
 };
-
