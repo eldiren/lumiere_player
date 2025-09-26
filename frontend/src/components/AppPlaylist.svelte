@@ -16,6 +16,13 @@
     IDQuickPlay
   } from "../interfaces/media";
 
+  interface Props {
+    class?: string;
+    style?: string;
+  }
+
+  let { style, class: className }: Props = $props();
+
   let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
 
@@ -64,10 +71,9 @@
 <svelte:window
   ononline={() => {
     if ($database.initialized && navigator.onLine) database.sendOfflineMutations();
-  }}
-/>
+  }} />
 
-<section class="flex flex-col">
+<section class={className} {style}>
   <ul>
     <Dropzone
       containerStyles={`
@@ -81,8 +87,7 @@
       on:drop={handleDrop}
       on:dragover={() => (isDragActive = true)}
       on:dragleave={() => (isDragActive = false)}
-      noClick
-    >
+      noClick>
       <h2 class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200">Library</h2>
       <li class="w-full">
         <Button.Root
@@ -93,8 +98,7 @@
               name: "Library",
               mediaType: MediaType.Playlist,
               offsetID: ""
-            })}>Library</Button.Root
-        >
+            })}>Library</Button.Root>
       </li>
       <Separator.Root class="w-full border-b-2 border-zinc-600" />
       <li class="w-full">
@@ -106,8 +110,7 @@
               name: "Albums",
               mediaType: MediaType.Playlist,
               offsetID: ""
-            })}>Albums</Button.Root
-        >
+            })}>Albums</Button.Root>
       </li>
       <Separator.Root class="w-full border-b-2 border-zinc-600" />
       <li class="w-full">
@@ -119,8 +122,7 @@
               name: "Quick Play",
               mediaType: MediaType.Playlist,
               offsetID: ""
-            })}>Quick Play</Button.Root
-        >
+            })}>Quick Play</Button.Root>
       </li>
     </Dropzone>
     <div class="mt-4 flex flex-row items-center">
@@ -132,13 +134,11 @@
           color="#e4e4e7"
           bgColor="#00000000"
           class="p-2"
-          indeterminate
-        />
+          indeterminate />
       {/if}
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => database.refreshPlaylists()}
-      >
+        onclick={() => database.refreshPlaylists()}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">refresh </i>
       </Button.Root>
     </div>
@@ -153,8 +153,7 @@
                 name: p.name,
                 mediaType: p.mediaType,
                 offsetID: ""
-              })}>{p.name}</Button.Root
-          >
+              })}>{p.name}</Button.Root>
         </li>
         <Separator.Root class="border-b-2 border-zinc-600" />
       {/each}

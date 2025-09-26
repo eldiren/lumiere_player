@@ -23,12 +23,13 @@
   } from "./AppStore.svelte";
 
   interface Props {
-    style?: any;
+    class?: string;
+    style?: string;
   }
 
   const flipDurationMs = 200;
 
-  let { style = undefined }: Props = $props();
+  let { style, class: className }: Props = $props();
   let showSelect = $state(false);
   let dragDisabled = $derived(
     ![MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
@@ -171,12 +172,11 @@
   });
 </script>
 
-<section class="flex flex-col" style={`${style}`}>
+<section class={`${className} flex flex-col`} {style}>
   <div
     id="Subheader"
     class="sticky top-0 flex items-center justify-between bg-zinc-100 p-2 dark:bg-black"
-    style="z-index: 1;"
-  >
+    style="z-index: 1;">
     <div class="flex flex-row items-center">
       <p class="text-zinc-800 dark:text-zinc-200">{$playlist.name}</p>
       <Button.Root
@@ -191,8 +191,7 @@
             limit: 10,
             mediaID: ""
           });
-        }}
-      >
+        }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> refresh </i>
       </Button.Root>
       <Button.Root
@@ -200,8 +199,7 @@
         onclick={() => {
           editMedia.set($mediaListHead ? [$mediaListHead] : []);
           appDrawerOpen.set(true);
-        }}
-      >
+        }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> menu </i>
       </Button.Root>
       {#if $mediaList.fetching}
@@ -210,14 +208,12 @@
           strokeWidth={4}
           color="#e4e4e7"
           bgColor="#00000000"
-          indeterminate
-        />
+          indeterminate />
       {/if}
       {#if showSelect}
         <Button.Root
           class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
-          onclick={() => handleSelectAll()}
-        >
+          onclick={() => handleSelectAll()}>
           <p class="text-zinc-800 dark:text-zinc-200">Select All</p>
         </Button.Root>
       {/if}
@@ -225,8 +221,7 @@
     <div class="flex items-center gap-2">
       <Button.Root
         class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
-        onclick={() => (showSelect = !showSelect)}
-      >
+        onclick={() => (showSelect = !showSelect)}>
         {#if showSelect}
           <p class="text-zinc-800 dark:text-zinc-200">Cancel</p>
         {:else}
@@ -237,8 +232,7 @@
         <Button.Root
           class="flex items-center rounded-full hover:bg-zinc-400"
           onclick={handleOpenInfo}
-          ><i class="material-icons text-zinc-800 dark:text-zinc-200"> more_vert </i></Button.Root
-        >
+          ><i class="material-icons text-zinc-800 dark:text-zinc-200"> more_vert </i></Button.Root>
       {/if}
     </div>
   </div>
@@ -253,8 +247,7 @@
           flipDurationMs
         }}
         onconsider={handleConsider}
-        onfinalize={handleOnDragEnd}
-      >
+        onfinalize={handleOnDragEnd}>
         {#each listItems as media, idx (media._id)}
           <div animate:flip={{ duration: flipDurationMs }}>
             {#if diskHead(idx)}
@@ -274,8 +267,8 @@
               mediaType: $playlist.mediaType,
               offsetID: $mediaList.data.slice(-1)[0]._id
             });
-          }}
-        ></div>
+          }}>
+        </div>
       {/if}
     {:else}
       <p class="p-4 text-zinc-800 dark:text-zinc-200">No Media</p>
