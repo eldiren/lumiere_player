@@ -1,7 +1,6 @@
 {
 	"appId": "com.lolumi.player",
 	"appName": "Lumiere Player",
-	"bundledWebRuntime": false,
 	"webDir": "build",
 	"plugins": {
 		"CapacitorHttp": {
@@ -11,5 +10,9 @@
 	"cordova": {},
 	"server": {
 		"hostname": "player.example.com"
-	}
+	},
+	"packageClassList": [
+		"FilesystemPlugin",
+		"CDVPlugin"
+	]
 }
