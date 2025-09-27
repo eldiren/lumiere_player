@@ -4,6 +4,7 @@
   import AppMediaList from "./AppMediaList.svelte";
   import AppPlaylist from "./AppPlaylist.svelte";
   import AppPreferences from "./AppPreferences.svelte";
+  import AppSearch from "./AppSearch.svelte";
   import AppCtrls from "./AppCtrls.svelte";
   import { Tabs } from "bits-ui";
   import MediaQuery from "./MediaQuery.svelte";
@@ -26,6 +27,7 @@
     { label: "Media", icon: "music_note" },
     { label: "Playlist", icon: "playlist_play" },
     { label: "Player", icon: "play_arrow" },
+    { label: "Search", icon: "search" },
     { label: "Settings", icon: "settings" }
   ];
 
@@ -50,7 +52,7 @@
 </script>
 
 <Sheet.Root bind:open={$appDrawerOpen}>
-  <Sheet.Content side="left" class="bg-zinc-300 dark:bg-zinc-800">
+  <Sheet.Content side="left" class="pt-safe bg-zinc-300 dark:bg-zinc-800">
     <Sheet.Header>
       <Sheet.Title class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200"
         >Media Menu</Sheet.Title>
@@ -60,7 +62,7 @@
 </Sheet.Root>
 
 <Sheet.Root bind:open={$notificationDrawerOpen}>
-  <Sheet.Content side="left" class="bg-zinc-300 dark:bg-zinc-800">
+  <Sheet.Content side="left" class="pt-safe bg-zinc-300 dark:bg-zinc-800">
     <Sheet.Header>
       <Sheet.Title class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200"
         >Notifications</Sheet.Title>
@@ -95,13 +97,17 @@
             <AppPlayer />
           </div>
           <div
-            style={`display: ${selectedTab.label === "Settings" ? "block" : "none"}`}
-            class="mobilePlayer">
+            style={`display: ${selectedTab.label === "Search" ? "block" : "none"}`}
+            id="mobileSearch"
+            class="overflow-y-scroll">
+            <AppSearch />
+          </div>
+          <div style={`display: ${selectedTab.label === "Settings" ? "block" : "none"}`}>
             <AppPreferences />
           </div>
           <div class="self-end">
             <Tabs.Root bind:value={selectedTab.label}>
-              <Tabs.List class="flex items-center justify-around gap-4">
+              <Tabs.List class="pb-safe flex items-center justify-around gap-4">
                 {#each tabs as tab}
                   <Tabs.Trigger
                     class="w-full p-2 data-[state=active]:text-zinc-800 dark:text-zinc-500 data-[state=active]:dark:text-zinc-200"

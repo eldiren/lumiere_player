@@ -47,14 +47,12 @@
     bind:ref
     data-slot="sheet-content"
     class={cn(sheetVariants({ side }), className)}
-    {...restProps}
-  >
-    {@render children?.()}
+    {...restProps}>
     <SheetPrimitive.Close
-      class="ring-offset-background focus-visible:ring-ring rounded-xs focus-visible:outline-hidden absolute right-4 top-4 text-zinc-800 opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none dark:text-zinc-200"
-    >
+      class="ring-offset-background focus-visible:ring-ring rounded-xs focus-visible:outline-hidden ml-auto mr-4 mt-4 text-zinc-800 opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none dark:text-zinc-200">
       <XIcon class="size-4" />
       <span class="sr-only">Close</span>
     </SheetPrimitive.Close>
+    {@render children?.()}
   </SheetPrimitive.Content>
 </SheetPrimitive.Portal>
