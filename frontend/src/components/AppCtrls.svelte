@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Capacitor } from "@capacitor/core";
   import { Slider } from "./lumiere-ui";
   import { Popover, Button } from "bits-ui";
   import { FormInput } from "./lumiere-ui";
@@ -54,20 +53,18 @@
     class="playerCtrlContainer"
     style="--ctrls-bg: {fullscreen ? 'linear-gradient(rgba(0, 0, 0, .25), #151515FF)' : '#71717b'}">
     <div id="timeslider" class="flex items-center gap-1.5" style="grid-area: timeslider;">
-      {#if !["ios", "android"].includes(Capacitor.getPlatform())}
-        <div id="vol" class="group hidden items-center gap-2 md:flex">
-          <Button.Root
-            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            onclick={() => muted.set(!$muted)}
-            onkeypress={() => muted.set(!$muted)}>
-            <i class="material-icons text-zinc-800 dark:text-zinc-200"
-              >{$muted ? "volume_mute" : "volume_up"}</i>
-          </Button.Root>
-          <div class="hidden w-20 group-hover:block" id="volSlider">
-            <Slider min={0} max={1} bind:value={$vol} onclick={(v) => vol.set(v)} />
-          </div>
+      <div id="vol" class="group hidden items-center gap-2 md:flex">
+        <Button.Root
+          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+          onclick={() => muted.set(!$muted)}
+          onkeypress={() => muted.set(!$muted)}>
+          <i class="material-icons text-zinc-800 dark:text-zinc-200"
+            >{$muted ? "volume_mute" : "volume_up"}</i>
+        </Button.Root>
+        <div class="hidden w-20 group-hover:block" id="volSlider">
+          <Slider min={0} max={1} bind:value={$vol} onclick={(v) => vol.set(v)} />
         </div>
-      {/if}
+      </div>
       <Slider
         min={0}
         max={$duration || 1}

@@ -1,0 +1,89 @@
+import { useNavigationSearch } from "@/hooks/useNavigationSearch";
+import { useCallback, useEffect, useRef } from "react";
+import { View, FlatList, Text, ActivityIndicator } from "react-native";
+import MediaListItem from "@/components/MediaListItem";
+import { useAppProvider } from "@/components/AppProvider";
+import { debounce } from "lodash";
+import { useStore } from "@/components/AppStore";
+import { colors } from "@/utils";
+import { MediaType } from "@/interfaces/types";
+import { router } from "expo-router";
+
+const Search: React.FC = () => {
+  const { setPlayerMedia } = useAppProvider();
+  const searchOffset = useRef(0);
+  const { data: media, searchMedia, loading, finishedResults } = useStore();
+  const search = useNavigationSearch({
+    searchBarOptions: {
+      placeholder: "Search"
+    }
+  });
+
+  const fetchMedia = () => {
+    searchMedia(10, searchOffset.current, search);
+  };
+
+  const debouncedFetchMedia = useCallback(debounce(fetchMedia, 1500), [search]);
+
+  useEffect(() => {
+    searchOffset.current = 0;
+    debouncedFetchMedia();
+  }, [search]);
+
+  useEffect(() => {
+    return () => {
+      debouncedFetchMedia.cancel();
+    };
+  }, [debouncedFetchMedia]);
+
+  return (
+    <View className="flex flex-1 justify-center bg-neutral-200 dark:bg-neutral-900">
+      <FlatList
+        contentInsetAdjustmentBehavior="automatic"
+        data={media}
+        initialNumToRender={10}
+        renderItem={({ item }) => (
+          <MediaListItem
+            media={item}
+            onMediaPress={() => {
+              switch (item.mediaType) {
+                case MediaType.TRACK:
+                case MediaType.VIDEO:
+                  setPlayerMedia(item, "", media);
+                  break;
+                case MediaType.PLAYLIST:
+                case MediaType.ALBUM:
+                case MediaType.COLLECTION:
+                  router.push({
+                    pathname: "/playlist",
+                    params: { name: item.name, playlistId: item.id }
+                  });
+                  break;
+              }
+            }}
+          />
+        )}
+        ListEmptyComponent={
+          <View className="flex flex-1 items-center justify-center">
+            {loading ? null : (
+              <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
+            )}
+          </View>
+        }
+        ListFooterComponent={() => (
+          <View>
+            {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
+          </View>
+        )}
+        onEndReached={() => {
+          if (loading || !search || finishedResults) return;
+
+          searchOffset.current = media.length;
+          fetchMedia();
+        }}
+      />
+    </View>
+  );
+};
+
+export default Search;

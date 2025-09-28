@@ -1,0 +1,93 @@
+import { ExpoConfig, ConfigContext } from "@expo/config";
+
+const IS_DEV = process.env.APP_VARIANT === "development";
+const IS_PREVIEW = process.env.APP_VARIANT === "preview";
+
+const getUniqueIdentifier = () => {
+  const identifier = "com.lumiere.player";
+
+  if (IS_DEV) return `${identifier}.dev`;
+  if (IS_PREVIEW) return `${identifier}.preview`;
+
+  return identifier;
+};
+
+const getAppName = () => {
+  const appName = "Lumiere Player";
+
+  if (IS_DEV) return `${appName} (Dev)`;
+  if (IS_PREVIEW) return `${appName} (Preview)`;
+
+  return appName;
+};
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: getAppName(),
+  slug: "LumierePlayer",
+  version: "0.3.5",
+  orientation: "portrait",
+  icon: "./assets/images/icon.png",
+  scheme: "lumiereplayer",
+  userInterfaceStyle: "automatic",
+  newArchEnabled: true,
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: getUniqueIdentifier(),
+    associatedDomains: ["webcredentials:player.example.com"],
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false
+    }
+  },
+  android: {
+    package: getUniqueIdentifier(),
+    adaptiveIcon: {
+      foregroundImage: "./assets/images/adaptive-icon.png",
+      backgroundColor: "#ffffff"
+    },
+    predictiveBackGestureEnabled: true
+  },
+  web: {
+    bundler: "metro",
+    output: "static",
+    favicon: "./assets/images/favicon.png"
+  },
+  plugins: [
+    "expo-router",
+    [
+      "expo-dev-client",
+      {
+        launchMode: "most-recent"
+      }
+    ],
+    "expo-web-browser",
+    "expo-sqlite",
+    "expo-font",
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/images/splash-icon.png",
+        imageWidth: 200,
+        resizeMode: "contain",
+        backgroundColor: "#ffffff"
+      }
+    ],
+    [
+      "expo-video",
+      {
+        supportsBackgroundPlayback: true,
+        supportsPictureInPicture: true
+      }
+    ]
+  ],
+  experiments: {
+    typedRoutes: true
+  },
+  extra: {
+    router: {},
+    eas: {
+      projectId: "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  owner: "eldiren"
+});

@@ -1,7 +1,5 @@
 <script lang="ts">
   import { run } from "svelte/legacy";
-  import { Capacitor } from "@capacitor/core";
-  import { Filesystem, Directory } from "@capacitor/filesystem";
   import AppCtrls from "./AppCtrls.svelte";
   import { isFullscreen, setFullscreen } from "../utils/fullScreen";
   import { MediaType } from "../interfaces/media";
@@ -54,27 +52,6 @@
         (async () => {
           const mData = database.getLocalFilename($currentMedia._id);
           if (mData) {
-            if (Capacitor.getPlatform() === "web") {
-              if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
-
-              const lFile = await Filesystem.readFile({
-                path: mData,
-                directory: Directory.Documents
-              });
-
-              mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
-            } else {
-              try {
-                const lUri = await Filesystem.getUri({
-                  path: mData,
-                  directory: Directory.Documents
-                });
-
-                mediaUri = Capacitor.convertFileSrc(lUri.uri);
-              } catch (err) {
-                console.log(err);
-              }
-            }
           } else {
             mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
           }
@@ -175,7 +152,7 @@
 
   $effect(() => {
     if ($toggleFullscreen) {
-      setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayer : videoRoot);
+      setFullscreen(videoRoot);
       fullscreen = isFullscreen();
 
       toggleFullscreen.set(false);

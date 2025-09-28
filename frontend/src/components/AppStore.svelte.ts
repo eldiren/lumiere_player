@@ -3,7 +3,6 @@ import LokiIndexedAdapter from "lokijs/src/loki-indexed-adapter";
 import { writable, get } from "svelte/store";
 import type { NavNotification } from "../interfaces/navnotification";
 import moment, { type MomentInput } from "moment";
-import { Directory, Filesystem } from "@capacitor/filesystem";
 import { nanoid } from "nanoid";
 import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
 import { getUserInfoQuery } from "../graphql";
@@ -1201,17 +1200,6 @@ const createDatabase = () => {
 
           if (mediaUri) {
             const fileName = mediaUri.split("/").slice(-1)[0];
-            Filesystem.stat({
-              path: fileName,
-              directory: Directory.Documents
-            })
-              .then(() => {
-                updateMedia(mItem, {
-                  ...mItem,
-                  localLocation: fileName
-                });
-              })
-              .catch(() => {});
           }
         }
       }
