@@ -152,7 +152,7 @@
           <Popover.Content
             class="m-4 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md">
             <div class="h-fit">
-              <FormInput name="note" bind:value={noteValue} />
+              <FormInput type="textarea" name="note" bind:value={noteValue} />
               <div class="flex items-center gap-2 p-2">
                 <Button.Root
                   class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"

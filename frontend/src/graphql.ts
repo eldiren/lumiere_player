@@ -379,8 +379,8 @@ export const deleteCollectionMutation = gql`
 `;
 
 export const addMediaMutation = gql`
-  mutation addMedia($media: [MediaInput!]!) {
-    addMedia(media: $media) {
+  mutation addMedia($media: [MediaInput!]!, $testRun: Boolean) {
+    addMedia(media: $media, testRun: $testRun) {
       _id
       name
       mediaType

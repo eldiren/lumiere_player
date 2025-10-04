@@ -156,7 +156,7 @@ export class UserResolvers {
     { username, email, password, confirmPassword }: RegisterInput,
     @Ctx() context: Context
   ): Promise<Omit<User, "roles">> {
-    const parsed = registerInputSchema.safeParse({ password, username, email });
+    const parsed = registerInputSchema.safeParse({ password, confirmPassword, username, email });
     if (!parsed.success) {
       throw zodToGraphQLError(parsed.error);
     }

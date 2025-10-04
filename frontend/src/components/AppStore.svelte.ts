@@ -1104,7 +1104,10 @@ const createDatabase = () => {
     },
     addMedia: (vars: AddMediaMutationVars) => {
       fetchGraphQL<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars).then(
-        (_res) => {}
+        (res) => {
+          if (res && vars.testRun && typeof window.api !== "undefined")
+            window.api.invokeSaveTestRun(res.addMedia);
+        }
       );
     },
     searchMedia: (vars: GetSearchResultsQueryVars) => {

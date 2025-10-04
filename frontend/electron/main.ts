@@ -674,6 +674,12 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle("invokeSaveTestRun", async (event, data: Media[]) => {
+  dialog.showSaveDialog({ filters: [{ name: "JSON", extensions: ["json"] }] }).then((res) => {
+    if (!res.canceled) fs.writeFileSync(res.filePath, JSON.stringify(data, null, 2));
+  });
+});
+
 const parseMediaFile = (filePath: string) => {
   const fType = mime.lookup(filePath);
   const fileUrl = "lofile://" + filePath;

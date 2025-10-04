@@ -1,30 +1,32 @@
-import { contextBridge, ipcRenderer }  from "electron"
+import { contextBridge, ipcRenderer } from "electron";
 
-contextBridge.exposeInMainWorld('api', {
-    onOpenFile: (callback) =>
-        ipcRenderer.on("onOpenFile", (_event, args) => {
-            callback(args);
-        }),
-    onPreferences: (callback) =>
-        ipcRenderer.on("onPreferences", (_event, args) => {
-            callback(args);
-        }),
-    onSyncMedia: (callback) =>
-        ipcRenderer.on("onSyncMedia", (_event, args) => {
-            callback(args);
-        }),
-    onYoutubeEntry: (callback) =>
-        ipcRenderer.on("onYoutubeEntry", (_event, args) => {
-            callback(args);
-        }),
-    invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
-    invokeSaveApiUrl: (data) => ipcRenderer.invoke("invokeSaveApiUrl", data),
-    invokeSaveStorageUrl: (data) => ipcRenderer.invoke("invokeSaveStorageUrl", data),
-    invokeAddMedia: (data) => ipcRenderer.invoke("invokeAddMedia", data),
-    invokeYoutubeFetch: (data) => ipcRenderer.invoke("invokeYoutubeFetch", data),
-    onAddMediaProgress: (callback) =>
-        ipcRenderer.on("onAddMediaProgress", (_event, args) => {
-            callback(args);
-        }),
-    onYoutubeProgress: (callback) => ipcRenderer.on("onYoutubeProgress", (_event, args) => callback(args)),
-} satisfies Window["api"])
+contextBridge.exposeInMainWorld("api", {
+  onOpenFile: (callback) =>
+    ipcRenderer.on("onOpenFile", (_event, args) => {
+      callback(args);
+    }),
+  onPreferences: (callback) =>
+    ipcRenderer.on("onPreferences", (_event, args) => {
+      callback(args);
+    }),
+  onSyncMedia: (callback) =>
+    ipcRenderer.on("onSyncMedia", (_event, args) => {
+      callback(args);
+    }),
+  onYoutubeEntry: (callback) =>
+    ipcRenderer.on("onYoutubeEntry", (_event, args) => {
+      callback(args);
+    }),
+  invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
+  invokeSaveApiUrl: (data) => ipcRenderer.invoke("invokeSaveApiUrl", data),
+  invokeSaveStorageUrl: (data) => ipcRenderer.invoke("invokeSaveStorageUrl", data),
+  invokeAddMedia: (data) => ipcRenderer.invoke("invokeAddMedia", data),
+  invokeYoutubeFetch: (data) => ipcRenderer.invoke("invokeYoutubeFetch", data),
+  invokeSaveTestRun: (data) => ipcRenderer.invoke("invokeSaveTestRun", data),
+  onAddMediaProgress: (callback) =>
+    ipcRenderer.on("onAddMediaProgress", (_event, args) => {
+      callback(args);
+    }),
+  onYoutubeProgress: (callback) =>
+    ipcRenderer.on("onYoutubeProgress", (_event, args) => callback(args))
+} satisfies Window["api"]);

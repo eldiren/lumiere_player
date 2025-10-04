@@ -207,6 +207,7 @@ export type AddMediaMutationData = {
 
 export type AddMediaMutationVars = {
   media: MediaInput[];
+  testRun?: boolean;
 };
 
 export type AddToCollectionMutationData = {

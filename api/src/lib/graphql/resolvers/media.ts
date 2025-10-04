@@ -25,6 +25,7 @@ import {
   Authorized,
   Ctx
 } from "type-graphql";
+import { ObjectId } from "mongodb";
 
 const parseVal = (val: unknown) => {
   const dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
@@ -510,7 +511,10 @@ export class MediaResolvers {
 
   @Authorized()
   @Mutation(() => [Media])
-  async addMedia(@Arg("media", () => [MediaInput]) media: MediaInput[]) {
+  async addMedia(
+    @Arg("media", () => [MediaInput]) media: MediaInput[],
+    @Arg("testRun", () => Boolean, { nullable: true }) testRun?: boolean
+  ) {
     let nMedia: Media[] = [];
 
     const locations: string[] = media.reduce((acc, cval) => {
@@ -554,6 +558,14 @@ export class MediaResolvers {
         );
       } else return true;
     });
+
+    if (testRun)
+      return processMedia.map((m) => ({
+        ...m,
+        _id: new ObjectId().toHexString(),
+        acl: [],
+        parents: []
+      }));
 
     const insertRes = await MediaModel.collection.insertMany(
       processMedia.map((m) => ({ ...m, acl: [], parents: [] }))

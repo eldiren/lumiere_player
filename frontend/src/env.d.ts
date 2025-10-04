@@ -31,13 +31,14 @@ declare global {
         raw: boolean;
         artist?: string;
         year?: number;
-      }) => Promise<MediaInput>;
+      }) => Promise<MediaInput[]>;
       invokeYoutubeFetch: (data: {
         processPath: string;
         yID: string;
         isPlaylist: boolean;
         downloadMedia?: MediaInput[];
       }) => Promise<MediaInput[]>;
+      invokeSaveTestRun: (data: Media[]) => Promise<void>;
       onAddMediaProgress: (callback: (data: { progress: number; file: string }) => void) => void;
       onYoutubeProgress: (callback: (data: { vID: string; progress: number }) => void) => void;
     };
