@@ -95,21 +95,157 @@ export const openYoutube = writable(false);
 export const editMedia = writable<Media[]>([]);
 export const collections = writable<Media[]>([emptyMedia]);
 export const mediaListHead = writable<Media>(emptyMedia);
-
-export const playing = writable(false);
-export const vol = writable(0.3);
-export const muted = writable(false);
-export const currentTime = writable(0);
 export const toggleFullscreen = writable(false);
-export const togglePip = writable(false);
-export const duration = writable(0);
-export const togglePlay = writable(false);
 export const appDrawerOpen = writable(false);
 export const notificationDrawerOpen = writable(false);
 export const isPlaylistEnd = writable(false);
-export const playbackSpeed = writable(1);
 export const apiUrl = writable(localStorage.getItem("apiUrl") || "");
 export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
+
+export const createPlayer = () => {
+  let accumulatedTime = 0;
+  let addedPlay = false;
+  let isPlaying = false;
+
+  const { subscribe, set, update } = writable({
+    video: document.createElement("video"),
+    subtitle: document.createElement("track"),
+    currentTime: 0,
+    duration: 0,
+    volume: 0.3,
+    isPlaying: false,
+    loaded: false,
+    ended: false
+  });
+
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.playsInline = true;
+  video.volume = 0.3;
+  video.style.position = "relative";
+  video.style.top = "0";
+  video.style.left = "0";
+  video.style.width = "100%";
+  video.style.height = "100%";
+  video.style.objectFit = "contain";
+
+  const subtitle = document.createElement("track");
+  subtitle.kind = "captions";
+  subtitle.label = "english_captions";
+  subtitle.srclang = "en";
+  subtitle.default = true;
+  video.appendChild(subtitle);
+
+  const handlePlay = () => {
+    isPlaying = !isPlaying;
+    isPlaying ? video.play() : video.pause();
+
+    update((v) => ({
+      ...v,
+      isPlaying
+    }));
+  };
+
+  video.onloadeddata = () => {
+    accumulatedTime = 0;
+    addedPlay = false;
+
+    if (isPlaying) video.play();
+
+    update((v) => ({
+      ...v,
+      video,
+      subtitle,
+      duration: video.duration,
+      loaded: true
+    }));
+  };
+
+  video.ontimeupdate = () => {
+    accumulatedTime = accumulatedTime + 0.2;
+    if (!addedPlay && video.duration) {
+      if (accumulatedTime > 60 || accumulatedTime > video.duration * 0.4) {
+        addedPlay = true;
+        accumulatedTime = 0;
+        database.addPlay({
+          mediaID: get(currentMedia)._id
+        });
+      }
+    }
+
+    update((v) => ({
+      ...v,
+      currentTime: video.currentTime
+    }));
+  };
+
+  video.onvolumechange = () => {
+    update((v) => ({
+      ...v,
+      volume: video.volume
+    }));
+  };
+
+  video.onended = () => {
+    toggleNextMedia.set(true);
+    update((v) => ({
+      ...v,
+      ended: true
+    }));
+  };
+
+  video.onclick = () => {
+    handlePlay();
+  };
+
+  set({
+    video,
+    subtitle,
+    currentTime: 0,
+    duration: 0,
+    volume: 0.3,
+    loaded: false,
+    ended: false,
+    isPlaying: false
+  });
+
+  return {
+    subscribe,
+    play: handlePlay,
+    setSrc(mediaUri: string, subsUri?: string) {
+      video.src = mediaUri;
+      subtitle.src = subsUri || "";
+
+      if (subsUri) video.textTracks[0].mode = "showing";
+      else video.textTracks[0].mode = "disabled";
+      video.load();
+    },
+    mute: () => {
+      video.muted = !video.muted;
+    },
+    seek: (time: number) => {
+      video.currentTime = time;
+    },
+    setVolume: (value: number) => {
+      video.volume = value;
+    },
+    reset: () => {
+      video.currentTime = 0;
+      video.pause();
+      update((v) => ({ ...v, ended: false }));
+    },
+    togglePip: () => {
+      (async () => {
+        try {
+          if (video !== document.pictureInPictureElement) await video.requestPictureInPicture();
+          else await document.exitPictureInPicture();
+        } catch (error) {
+          console.log(error);
+        }
+      })();
+    }
+  };
+};
 
 export const isDarkMode = writable(true);
 const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -1235,3 +1371,4 @@ const createDatabase = () => {
 };
 
 export const database = createDatabase();
+export const player = createPlayer();

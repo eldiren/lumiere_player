@@ -8,18 +8,11 @@
     currentMedia,
     togglePrevMedia,
     toggleNextMedia,
-    vol,
-    playing,
-    currentTime,
     toggleFullscreen,
-    togglePip,
-    togglePlay,
-    duration,
     editMedia,
     appDrawerOpen,
     database,
-    playbackSpeed,
-    muted
+    player
   } from "./AppStore.svelte";
 
   interface Props {
@@ -58,21 +51,21 @@
         <div id="vol" class="group hidden items-center gap-2 md:flex">
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            onclick={() => muted.set(!$muted)}
-            onkeypress={() => muted.set(!$muted)}>
+            onclick={() => player.mute()}
+            onkeypress={() => ($player.video.muted = !$player.video.muted)}>
             <i class="material-icons text-zinc-800 dark:text-zinc-200"
-              >{$muted ? "volume_mute" : "volume_up"}</i>
+              >{$player.video.muted ? "volume_mute" : "volume_up"}</i>
           </Button.Root>
           <div class="hidden w-20 group-hover:block" id="volSlider">
-            <Slider min={0} max={1} bind:value={$vol} onclick={(v) => vol.set(v)} />
+            <Slider min={0} max={1} value={$player.volume} onclick={(v) => player.setVolume(v)} />
           </div>
         </div>
       {/if}
       <Slider
         min={0}
-        max={$duration || 1}
-        bind:value={$currentTime}
-        onclick={(v) => currentTime.set(v)}
+        max={$player.duration || 1}
+        bind:value={$player.currentTime}
+        onclick={(v) => player.seek(v)}
         ticks={!!$currentMedia.bookmarks.length}
         tickData={$currentMedia.bookmarks} />
     </div>
@@ -86,10 +79,10 @@
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => {
-          togglePlay.set(true);
+          player.play();
         }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"
-          >{$playing ? "pause" : "play_circle_filled"}</i>
+          >{$player.isPlaying ? "pause" : "play_circle_filled"}</i>
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
@@ -102,9 +95,9 @@
       id="timesContainer"
       class="flex w-[109px] whitespace-nowrap text-xs"
       style="grid-area: time;">
-      <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($currentTime)}</p>
+      <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($player.currentTime)}</p>
       <p class="mx-1.5 text-zinc-800 dark:text-zinc-200">/</p>
-      <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($duration)}</p>
+      <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($player.duration)}</p>
     </div>
     <p
       id="trackTitle"
@@ -160,7 +153,7 @@
                     database.addBookmark({
                       mediaID: $currentMedia._id,
                       note: noteValue,
-                      time: $currentTime,
+                      time: $player.currentTime,
                       ytID: ytbookmark ? noteValue : undefined
                     });
                     noteValue = "";
@@ -180,7 +173,7 @@
             <ul class="flex min-h-0 flex-1 flex-col overflow-y-scroll">
               {#each $currentMedia.bookmarks as bookmark}
                 <li class="flex h-fit w-full items-center gap-2 p-2 hover:bg-zinc-600">
-                  <Button.Root onclick={() => currentTime.set(bookmark.time)}>
+                  <Button.Root onclick={() => player.seek(bookmark.time)}>
                     <div>
                       <p class="text-left text-zinc-800 dark:text-zinc-200">
                         {millisecondsToTime(bookmark.time)}
@@ -217,7 +210,7 @@
             <ul>
               {#each [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75] as time}
                 <li class="px-4 py-2 hover:bg-zinc-600">
-                  <Button.Root onclick={() => playbackSpeed.set(time)}>
+                  <Button.Root onclick={() => ($player.video.playbackRate = time)}>
                     <p class=" text-zinc-800 dark:text-zinc-200">{time}</p>
                   </Button.Root>
                 </li>
@@ -233,7 +226,7 @@
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => togglePip.set(true)}>
+        onclick={() => player.togglePip()}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">picture_in_picture</i>
       </Button.Root>
     </div>

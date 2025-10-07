@@ -14,14 +14,19 @@
   import { getUserInfoQuery } from "../graphql";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import { Capacitor } from "@capacitor/core";
+  import { Filesystem, Directory } from "@capacitor/filesystem";
 
   import {
     appDrawerOpen,
     currentMedia,
     currentUser,
     database,
-    notificationDrawerOpen
+    notificationDrawerOpen,
+    player
   } from "./AppStore.svelte";
+
+  let lastID = $state("");
 
   let tabs = [
     { label: "Media", icon: "music_note" },
@@ -49,6 +54,59 @@
       currentMedia.set(data);
     });
   }
+
+  $effect(() => {
+    let mediaUri = "";
+
+    if (lastID !== $currentMedia._id) {
+      (async () => {
+        const mData = database.getLocalFilename($currentMedia._id);
+        if (mData) {
+          if (Capacitor.getPlatform() === "web") {
+            if ($player.video.src) URL.revokeObjectURL($player.video.src);
+
+            const lFile = await Filesystem.readFile({
+              path: mData,
+              directory: Directory.Documents
+            });
+
+            mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
+          } else {
+            try {
+              const lUri = await Filesystem.getUri({
+                path: mData,
+                directory: Directory.Documents
+              });
+
+              mediaUri = Capacitor.convertFileSrc(lUri.uri);
+            } catch (err) {
+              console.log(err);
+            }
+          }
+        } else {
+          mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
+        }
+      })().then(() => {
+        lastID = $currentMedia._id;
+
+        const artist = $currentMedia.metadata.find((m) => m.name === "artist")?.value;
+        const album = $currentMedia.metadata.find((m) => m.name === "album")?.value;
+        const artwork = $currentMedia.metadata.find((m) => m.name === "artwork")?.value;
+        const subtitleUri = $currentMedia.metadata.find((e: any) => e.name === "subtitle")?.value;
+
+        player.setSrc(mediaUri, subtitleUri);
+
+        window.navigator.mediaSession.metadata = new MediaMetadata({
+          title: $currentMedia.name,
+          artist: artist ? artist : "",
+          album: album ? album : ""
+        });
+
+        if (artwork && artwork.length)
+          window.navigator.mediaSession.metadata["artwork"] = [{ src: artwork[0] }];
+      });
+    }
+  });
 </script>
 
 <Sheet.Root bind:open={$appDrawerOpen}>
