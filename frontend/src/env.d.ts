@@ -21,6 +21,8 @@ declare global {
         callback: (data: { processPath: string; addType: MediaAddType; files: string[] }) => void
       ) => void;
       onYoutubeEntry: (callback: (processPath: string) => void) => void;
+      onScreenshot: (callback: () => void) => void;
+      invokeSaveScreenshot: (data: string) => Promise<void>;
       invokeLocalMediaPick: () => Promise<string>;
       invokeSaveApiUrl: (data: string) => void;
       invokeSaveStorageUrl: (data: string) => void;

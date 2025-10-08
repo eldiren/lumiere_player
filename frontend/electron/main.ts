@@ -79,7 +79,17 @@ app.on("ready", async () => {
       );
     }
 
-    // Allow users to add the misspelled word to the dictionary
+    if (params.mediaType === "video") {
+      menu.append(
+        new MenuItem({
+          label: "Screenshot",
+          click: () => {
+            mainWindow.webContents.send("onScreenshot");
+          }
+        })
+      );
+    }
+
     if (params.misspelledWord) {
       menu.append(
         new MenuItem({
@@ -314,6 +324,16 @@ ipcMain.handle("invokeSaveApiUrl", async (event, data) => {
 
 ipcMain.handle("invokeSaveStorageUrl", async (event, data) => {
   storage.set("storageUrl", data);
+});
+
+ipcMain.handle("invokeSaveScreenshot", async (event, data: string) => {
+  const { filePath } = await dialog.showSaveDialog({
+    filters: [{ name: "PNG image", extensions: ["png"] }]
+  });
+
+  if (filePath) {
+    fs.writeFileSync(filePath, Buffer.from(data, "base64"));
+  }
 });
 
 ipcMain.handle(

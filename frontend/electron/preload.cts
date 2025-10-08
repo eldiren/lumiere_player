@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.on("onYoutubeEntry", (_event, args) => {
       callback(args);
     }),
+  onScreenshot: (callback) => ipcRenderer.on("onScreenshot", (_event) => callback()),
+  invokeSaveScreenshot: (data) => ipcRenderer.invoke("invokeSaveScreenshot", data),
   invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
   invokeSaveApiUrl: (data) => ipcRenderer.invoke("invokeSaveApiUrl", data),
   invokeSaveStorageUrl: (data) => ipcRenderer.invoke("invokeSaveStorageUrl", data),
