@@ -1,6 +1,6 @@
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import { get } from "svelte/store";
-import { apiUrl, currentUser, fetchingUser } from "../components/AppStore.svelte";
+import { apiUrl, currentUser } from "../components/AppStore.svelte";
 import { print, type DocumentNode } from "graphql";
 import { emptyUser } from "../interfaces/user";
 

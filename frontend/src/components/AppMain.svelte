@@ -18,12 +18,16 @@
   import { Filesystem, Directory } from "@capacitor/filesystem";
 
   import {
+    apiUrl,
     appDrawerOpen,
     currentMedia,
     currentUser,
-    database,
+    mediaDir,
+    MediaListStore,
     notificationDrawerOpen,
-    player
+    openPreferences,
+    player,
+    storageUrl
   } from "./AppStore.svelte";
 
   let lastID = $state("");
@@ -47,11 +51,18 @@
   });
 
   if (typeof window.api !== "undefined") {
-    const { onOpenFile } = window.api;
+    const { onOpenFile, onPreferences } = window.api;
 
     onOpenFile((data) => {
-      database.addLocalMedia(data);
+      MediaListStore.addLocalMedia(data);
       currentMedia.set(data);
+    });
+    window.api.onPreferences((data) => {
+      mediaDir.set(data.mediaDir);
+      apiUrl.set(data.apiUrl);
+      storageUrl.set(data.storageUrl);
+
+      openPreferences.set(true);
     });
   }
 
@@ -60,7 +71,7 @@
 
     if (lastID !== $currentMedia._id) {
       (async () => {
-        const mData = database.getLocalFilename($currentMedia._id);
+        const mData = MediaListStore.getLocalFilename($currentMedia._id);
         if (mData) {
           if (Capacitor.getPlatform() === "web") {
             if ($player.video.src) URL.revokeObjectURL($player.video.src);

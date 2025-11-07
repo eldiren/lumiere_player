@@ -1,7 +1,11 @@
+import type { AddPlayMutationVars } from "../interfaces/media";
+
 const subscribers = {};
 
 type EventMap = {
   uploadComplete: { notificationId: string };
+  dbLoaded: {};
+  addPlay: AddPlayMutationVars;
 };
 
 type EventKey = keyof EventMap;

@@ -14,7 +14,7 @@
     editMedia,
     collections,
     openInfo,
-    database
+    MediaListStore
   } from "./AppStore.svelte";
 
   import {
@@ -79,14 +79,12 @@
   });
 
   $effect(() => {
-    if ($database.initialized) {
-      database.getUsers();
-      database.getCollections();
-    }
+    MediaListStore.getUsers();
+    MediaListStore.getCollections();
   });
 
   const handleSetPermissions = () => {
-    database.setPermissions({
+    MediaListStore.setPermissions({
       principleID: userSelect,
       mediaID: $editMedia.map((m) => m._id),
       recursive: recursive,
@@ -141,7 +139,7 @@
   };
 
   const handleCollectionAdd = () => {
-    database.addCollection({
+    MediaListStore.addCollection({
       collectionID: collectionSelect,
       mediaID: $editMedia.map((m) => m._id),
       position: Number(collectionPosition)
@@ -149,7 +147,7 @@
   };
 
   const handleCollectionDelete = (id: string) => {
-    database.deleteCollection({
+    MediaListStore.deleteCollection({
       mediaID: $editMedia.map((m) => m._id),
       collectionID: id
     });
@@ -176,7 +174,7 @@
       });
     }
 
-    database.updateMedia({
+    MediaListStore.updateMedia({
       mediaID: $editMedia.map((m) => m._id),
       updates
     });
@@ -190,13 +188,11 @@
 <Dialog.Root bind:open={$openInfo}>
   <Dialog.Content
     class="h-11/12 grid grid-cols-1 border-0 bg-zinc-300 shadow-lg dark:bg-zinc-800"
-    style="grid-template-rows: auto 4fr auto"
-  >
+    style="grid-template-rows: auto 4fr auto">
     {#if $editMedia.length && $editMedia[0]._id}
       <Dialog.Header>
         <Dialog.Title class="py-2.5 text-xl font-bold text-zinc-800 dark:text-zinc-200"
-          >Editing {$editMedia[0].name}</Dialog.Title
-        >
+          >Editing {$editMedia[0].name}</Dialog.Title>
       </Dialog.Header>
       <section class="flex flex-1 flex-col overflow-y-scroll">
         <div class="marginContainer">
@@ -208,8 +204,7 @@
                   <p class="text-zinc-800 dark:text-zinc-200">{p.parent.name}</p>
                   <Button.Root
                     class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                    onclick={() => handleCollectionDelete(p.parent._id)}
-                  >
+                    onclick={() => handleCollectionDelete(p.parent._id)}>
                     <i class="material-icons text-zinc-800 dark:text-zinc-200"> delete </i>
                   </Button.Root>
                 </div>
@@ -227,8 +222,7 @@
               class="w-4/6"
               label="Collection"
               items={$collections.map((c) => ({ value: c._id, label: c.name }))}
-              bind:value={collectionSelect}
-            />
+              bind:value={collectionSelect} />
             <AppSelect
               class="w-2/6"
               bind:value={collectionPosition}
@@ -236,12 +230,10 @@
               items={[
                 { value: CollectionPositionType.Front.toString(), label: "Front" },
                 { value: CollectionPositionType.Back.toString(), label: "Back" }
-              ]}
-            />
+              ]} />
             <Button.Root
               class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-              onclick={handleCollectionAdd}
-            >
+              onclick={handleCollectionAdd}>
               <i class="material-icons text-zinc-800 dark:text-zinc-200"> add </i>
             </Button.Root>
           </div>
@@ -255,8 +247,7 @@
                 <AppSelect
                   label="User"
                   items={$usersList.data.map((u) => ({ value: u._id, label: u.username }))}
-                  bind:value={userSelect}
-                />
+                  bind:value={userSelect} />
               </div>
               <div class="flex flex-row items-center">
                 <div class="flex w-1/2 flex-col">
@@ -276,8 +267,7 @@
                     allowBlur={true}
                     minChars={3}
                     onlyAutocomplete
-                    autoComplete={["read", "write", "admin"]}
-                  />
+                    autoComplete={["read", "write", "admin"]} />
                 </div>
                 <div>
                   <div class="flex items-center space-x-3">
@@ -285,13 +275,11 @@
                     <Label.Root
                       class="text-zinc-800 dark:text-zinc-200"
                       id="recursive-label"
-                      for="recursive">Recursive</Label.Root
-                    >
+                      for="recursive">Recursive</Label.Root>
                   </div>
                   <Button.Root
                     class="m-2.5 rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-                    onclick={handleSetPermissions}
-                  >
+                    onclick={handleSetPermissions}>
                     Set Permissions
                   </Button.Root>
                 </div>
@@ -311,12 +299,10 @@
             name="newField"
             label="New Field"
             bind:value={newMetadataName}
-            onconfirm={handleInputAdd}
-          />
+            onconfirm={handleInputAdd} />
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-            onclick={handleInputAdd}
-          >
+            onclick={handleInputAdd}>
             <i class="material-icons text-zinc-800 dark:text-zinc-200">add</i>
           </Button.Root>
         </div>
@@ -342,8 +328,7 @@
                   id={m[1].name}
                   allowBlur={true}
                   minChars={3}
-                  allowPaste={true}
-                />
+                  allowPaste={true} />
               {:else if m[1].name === "description"}
                 <FormInput
                   type="textarea"
@@ -354,8 +339,7 @@
                   label={m[1].name}
                   bind:value={m[1].value}
                   oninput={() => handleInputChange(m[1].name)}
-                  disabled={frozenMeta.includes(m[1].name)}
-                />
+                  disabled={frozenMeta.includes(m[1].name)} />
               {:else}
                 <FormInput
                   class="w-full {m[1].edit === MediaUpdateType.Delete
@@ -365,8 +349,7 @@
                   label={m[1].name}
                   bind:value={m[1].value}
                   oninput={() => handleInputChange(m[1].name)}
-                  disabled={frozenMeta.includes(m[1].name)}
-                />
+                  disabled={frozenMeta.includes(m[1].name)} />
               {/if}
               {#if !["name", "tags", "description", "artwork", ...frozenMeta].includes(m[1].name)}
                 <Button.Root
@@ -374,8 +357,7 @@
                   onclick={(e: MouseEvent) => {
                     handleInputDelete(m[1].name);
                     e.stopPropagation();
-                  }}
-                >
+                  }}>
                   <i class="material-icons text-zinc-800 dark:text-zinc-200">
                     {m[1].edit === MediaUpdateType.Delete ? "restore_from_trash" : "delete"}
                   </i>
@@ -388,8 +370,7 @@
       <Dialog.Footer class="w-full">
         <Button.Root
           class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-          onclick={editSubmit}
-        >
+          onclick={editSubmit}>
           Update
         </Button.Root>
       </Dialog.Footer>

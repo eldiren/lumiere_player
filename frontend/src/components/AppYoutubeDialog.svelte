@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Label } from "bits-ui";
   import { FormInput, CircularProgress } from "./lumiere-ui";
-  import { database, openYoutube } from "./AppStore.svelte";
+  import { MediaListStore, openYoutube } from "./AppStore.svelte";
   import type { MediaInput } from "../interfaces/media";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import DialogHeader from "$lib/components/ui/dialog/dialog-header.svelte";
@@ -46,7 +46,7 @@
         downloadMedia: nMedia.map((m) => m.item)
       });
 
-      database.addMedia({ media });
+      MediaListStore.addMedia({ media });
       yID = "";
     }
   };
@@ -81,18 +81,15 @@
           <Label.Root
             class="text-zinc-800 dark:text-zinc-200"
             id="isPlaylist-label"
-            for="isPlaylist">Playlist</Label.Root
-          >
+            for="isPlaylist">Playlist</Label.Root>
         </div>
         <div class="flex gap-2.5">
           <Button.Root
             class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-            onclick={handleYoutubeFetch}>Fetch</Button.Root
-          >
+            onclick={handleYoutubeFetch}>Fetch</Button.Root>
           <Button.Root
             class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
-            onclick={handleProcess}>Process</Button.Root
-          >
+            onclick={handleProcess}>Process</Button.Root>
         </div>
         {#if processingFetch}
           <CircularProgress
@@ -100,8 +97,7 @@
             strokeWidth={4}
             color="#e4e4e7"
             bgColor="#00000000"
-            indeterminate
-          />
+            indeterminate />
         {:else}
           <ul>
             {#each nMedia as media}
@@ -122,13 +118,11 @@
                         strokeWidth={4}
                         color="#e4e4e7"
                         bgColor="#00000000"
-                        progress={media.progress}
-                      />
+                        progress={media.progress} />
                     {/if}
                     <Button.Root
                       ><i class="material-icons text-zinc-800 dark:text-zinc-200">info</i
-                      ></Button.Root
-                    >
+                      ></Button.Root>
                   </div>
                 </div>
               </li>

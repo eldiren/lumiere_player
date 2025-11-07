@@ -2,7 +2,7 @@
   import axios, { type AxiosProgressEvent } from "axios";
   import { NavOperationType } from "../interfaces/navnotification";
   import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
-  import { database, navNotifications, storageUrl } from "./AppStore.svelte";
+  import { MediaListStore, navNotifications, storageUrl } from "./AppStore.svelte";
   import { emit } from "../utils/eventBus";
   import { MediaUpdateType } from "../interfaces/media";
 
@@ -48,7 +48,7 @@
                       notification.extraInfo.update === "artwork"
                     ) {
                       {
-                        database.updateMedia({
+                        MediaListStore.updateMedia({
                           mediaID: notification.extraInfo.id,
                           updates: [
                             {
@@ -100,7 +100,7 @@
                   true
                 )
                 .then(() => {
-                  database.addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
+                  MediaListStore.addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
 
                   navNotifications.editNotification(activeID, {
                     completed: true

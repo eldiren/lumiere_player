@@ -9,16 +9,16 @@
     openInfo,
     editMedia,
     navNotifications,
-    playlist,
     appDrawerOpen,
-    database
+    MediaListStore,
+    collectionStack
   } from "./AppStore.svelte";
 
   let collectionPanelOpen = $state(false);
   let rating: number = $state(0);
 
   const handleRatingChange = () => {
-    database.changeRating({
+    MediaListStore.changeRating({
       mediaID: $editMedia[0]._id,
       rating: (rating * 100) / 5
     });
@@ -59,9 +59,8 @@
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          onclick={() => database.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
-          >Add To Quick Play</Button.Root
-        >
+          onclick={() => MediaListStore.addQuickPlay({ mediaID: [$editMedia[0]._id] })}
+          >Add To Quick Play</Button.Root>
       </li>
       <li>
         <Button.Root
@@ -69,14 +68,12 @@
           onclick={() => {
             openInfo.set(true);
             appDrawerOpen.set(false);
-          }}>Info</Button.Root
-        >
+          }}>Info</Button.Root>
       </li>
       <li>
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          onclick={handleDownloadMedia}>Download</Button.Root
-        >
+          onclick={handleDownloadMedia}>Download</Button.Root>
       </li>
       <li>
         <Button.Root
@@ -88,7 +85,7 @@
               (p) => p.parent.mediaType === MediaType.Album
             );
             if (albumData) {
-              playlist.set({
+              collectionStack.add({
                 id: albumData.parent._id,
                 name: albumData.parent.name,
                 mediaType: MediaType.Album,
@@ -96,8 +93,7 @@
               });
             }
             appDrawerOpen.set(false);
-          }}>Go to Album</Button.Root
-        >
+          }}>Go to Album</Button.Root>
       </li>
       <li>
         <Accordion.Root type="single">
@@ -107,8 +103,7 @@
                 <p class="text-zinc-800 dark:text-zinc-200">Show in Collection</p>
                 <Button.Root onclick={() => (collectionPanelOpen = !collectionPanelOpen)}>
                   <i class="material-icons text-zinc-800 dark:text-zinc-200"
-                    >{collectionPanelOpen ? "expand_less" : "expand_more"}</i
-                  >
+                    >{collectionPanelOpen ? "expand_less" : "expand_more"}</i>
                 </Button.Root>
               </Accordion.Trigger>
             </Accordion.Header>
@@ -118,14 +113,13 @@
                   <li>
                     <Button.Root
                       onclick={() => {
-                        playlist.set({
+                        collectionStack.add({
                           id: p.parent._id,
                           name: p.parent.name,
                           mediaType: MediaType.Playlist,
                           offsetID: $editMedia[0]._id
                         });
-                      }}>{p.parent.name}</Button.Root
-                    >
+                      }}>{p.parent.name}</Button.Root>
                   </li>
                 {/each}
               </ul>
@@ -137,10 +131,9 @@
         <Button.Root
           class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
           onclick={() => {
-            database.deleteMedia({ mediaID: [$editMedia[0]._id] });
+            MediaListStore.deleteMedia({ mediaID: [$editMedia[0]._id] });
             appDrawerOpen.set(false);
-          }}>Delete</Button.Root
-        >
+          }}>Delete</Button.Root>
       </li>
     </ul>
     <div class="m-4 flex min-h-0 flex-1 flex-col gap-2">
@@ -152,8 +145,7 @@
             file: null,
             fileData: "",
             edit: MediaUpdateType.Unchanged
-          }))}
-        />
+          }))} />
       </div>
       <div class="flex min-h-0 flex-1 flex-col">
         <p class="py-2 font-semibold text-zinc-800 dark:text-zinc-200">Description</p>

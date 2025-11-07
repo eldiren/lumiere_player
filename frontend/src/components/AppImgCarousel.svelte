@@ -117,8 +117,7 @@
             1 <
           0
             ? 'material-icons'
-            : 'material-icons-two-tone'}">navigate_before</i
-        >
+            : 'material-icons-two-tone'}">navigate_before</i>
       </Button.Root>
     {/if}
     <div
@@ -129,19 +128,16 @@
         e.preventDefault();
         isDragActive = true;
       }}
-      ondragleave={() => (isDragActive = false)}
-    >
+      ondragleave={() => (isDragActive = false)}>
       <div
-        class="grid h-[10vw] w-[10vw] items-center justify-center overflow-hidden border-[1px] border-zinc-400"
-      >
+        class="grid h-[10vw] w-[10vw] items-center justify-center overflow-hidden border-[1px] border-zinc-400">
         {#if artList[currentIdx]}
           <img
             src={artList[currentIdx].file
               ? artList[currentIdx].fileData
               : artList[currentIdx].fileName}
             alt="Image {currentIdx + 1}"
-            class="carousel-image"
-          />
+            class="carousel-image" />
           {#if edit}
             {#if loadingArt.length}
               <CircularProgress
@@ -151,8 +147,7 @@
                 bgColor="#00000000"
                 class="z-10 self-end justify-self-end p-2"
                 style="grid-row: 1; grid-column: 1;"
-                indeterminate
-              />
+                indeterminate />
             {:else}
               <Button.Root
                 class="z-10 flex h-8 w-8 items-center justify-center self-end justify-self-end rounded-full p-2 hover:text-zinc-400"
@@ -162,8 +157,7 @@
                   artList = artList;
                   currentIdx =
                     currentIdx > artList.length - 1 && artList.length ? artList.length - 1 : 0;
-                }}><i class="material-icons text-zinc-200">delete</i></Button.Root
-              >
+                }}><i class="material-icons text-zinc-200">delete</i></Button.Root>
             {/if}
           {/if}
         {/if}
@@ -176,14 +170,12 @@
           artList.length - 1
             ? 'material-icons-two-tone'
             : 'material-icons'}">navigate_next</i
-        ></Button.Root
-      >
+        ></Button.Root>
     {/if}
   </div>
   {#if edit}
     <label
-      class="material-icons self-end rounded-full p-2 text-zinc-800 hover:bg-zinc-400 dark:text-zinc-200"
-    >
+      class="material-icons self-end rounded-full p-2 text-zinc-800 hover:bg-zinc-400 dark:text-zinc-200">
       add_photo_alternate
       <input
         type="file"
@@ -194,8 +186,7 @@
 
             processFiles(newFiles);
           }
-        }}
-      />
+        }} />
     </label>
   {/if}
 </section>

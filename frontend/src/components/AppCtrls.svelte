@@ -11,8 +11,8 @@
     toggleFullscreen,
     editMedia,
     appDrawerOpen,
-    database,
-    player
+    player,
+    MediaListStore
   } from "./AppStore.svelte";
 
   interface Props {
@@ -150,7 +150,7 @@
                 <Button.Root
                   class="rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
                   onclick={() => {
-                    database.addBookmark({
+                    MediaListStore.addBookmark({
                       mediaID: $currentMedia._id,
                       note: noteValue,
                       time: $player.currentTime,
@@ -185,7 +185,7 @@
                     <Button.Root
                       class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
                       onclick={() => {
-                        database.removeBookmark({
+                        MediaListStore.removeBookmark({
                           mediaID: $currentMedia._id,
                           time: bookmark.time
                         });

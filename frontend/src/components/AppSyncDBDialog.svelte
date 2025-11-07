@@ -2,7 +2,7 @@
   import { Button, Progress, Label } from "bits-ui";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { FormInput } from "./lumiere-ui";
-  import { database, openSync } from "./AppStore.svelte";
+  import { MediaListStore, openSync } from "./AppStore.svelte";
   import type { MediaAddType } from "../interfaces/media";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
@@ -29,7 +29,7 @@
         year: raw ? undefined : year
       });
 
-      database.addMedia({ media: nMedia, testRun });
+      MediaListStore.addMedia({ media: nMedia, testRun });
       processing = false;
       progress = 0;
     }

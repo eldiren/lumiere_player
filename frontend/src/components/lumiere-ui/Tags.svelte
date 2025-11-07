@@ -363,8 +363,7 @@
   class="lumiere-tags-input-layout"
   class:lti-layout-disable={disable}
   class:lti-layout-readonly={readonly}
-  bind:this={layoutElement}
->
+  bind:this={layoutElement}>
   <label for={id} class={labelShow ? "" : "sr-only"}>{labelText}</label>
 
   {#if tags.length > 0}
@@ -372,8 +371,7 @@
       <button
         type="button"
         class="lumiere-tags-input-tag bg-zinc-700 text-zinc-800 dark:text-zinc-200"
-        onclick={() => onTagClick(tag)}
-      >
+        onclick={() => onTagClick(tag)}>
         {#if typeof tag === "string"}
           {tag}
         {:else}
@@ -381,8 +379,7 @@
         {/if}
         {#if !disable && !readonly}
           <span class="lumiere-tags-input-tag-remove" onpointerdown={() => removeTag(i)}>
-            &#215;</span
-          >
+            &#215;</span>
         {/if}
       </button>
     {/each}
@@ -404,8 +401,7 @@
     class="lumiere-tags-input"
     {placeholder}
     disabled={disable || readonly}
-    autocomplete="off"
-  />
+    autocomplete="off" />
 </div>
 
 {#if autoComplete && arrelementsmatch.length > 0}
@@ -418,8 +414,7 @@
           onpointerdown={(e) => {
             e.preventDefault();
             addTag(element.label);
-          }}
-        >
+          }}>
           {@html element.search}
         </li>
       {/each}

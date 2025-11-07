@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type Media, MediaType, IDQuickPlay } from "../interfaces/media";
-  import { playlist, database, editMedia, appDrawerOpen } from "./AppStore.svelte";
+  import { editMedia, appDrawerOpen, MediaListStore, collectionStack } from "./AppStore.svelte";
   import { Button, Separator, Tooltip } from "bits-ui";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import UnknownMusic from "../assets/img/unknown_music.png";
@@ -59,17 +59,18 @@
       switch (media.mediaType) {
         case MediaType.AudioTrack:
         case MediaType.VideoTrack:
-          database.getMedia(media._id, true);
+          MediaListStore.getMedia(media._id, true);
           break;
         case MediaType.Playlist:
         case MediaType.Album:
         case MediaType.Collection:
-          playlist.set({
+          collectionStack.add({
             id: media._id,
             name: media.name,
             mediaType: media.mediaType,
             offsetID: ""
           });
+
           break;
       }
     }}>
@@ -96,12 +97,12 @@
     </div>
     <div id="Meta" class="flex items-center">
       <i class="material-icons text-zinc-800 dark:text-zinc-200"
-        >{database.isLocal(media._id) ? "storage" : ""}</i>
-      {#if $playlist.id !== IDQuickPlay}
+        >{MediaListStore.isLocal(media._id) ? "storage" : ""}</i>
+      {#if $collectionStack.currentScreen.playlist.id !== IDQuickPlay}
         <Tooltip.Root>
           <Tooltip.Trigger
             onclick={(e: MouseEvent) => {
-              database.addQuickPlay({ mediaID: [media._id] });
+              MediaListStore.addQuickPlay({ mediaID: [media._id] });
               e.stopPropagation();
             }}
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-600 dark:hover:bg-zinc-400">
@@ -116,7 +117,7 @@
             <Button.Root
               class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
               onclick={(e: MouseEvent) => {
-                database.deleteCollection({
+                MediaListStore.deleteCollection({
                   mediaID: [media._id],
                   collectionID: IDQuickPlay
                 });

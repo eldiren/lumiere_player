@@ -1,26 +1,14 @@
 <script lang="ts">
   import { FormInput, CircularProgress } from "./lumiere-ui";
   import AppMediaListItem from "./AppMediaListItem.svelte";
-  import { emptyUser, type LogoutMutationData } from "../interfaces/user";
-  import { logoutMutation } from "../graphql";
   import { viewport } from "../utils/useViewportAction";
-  import { fetchGraphQL } from "../utils/fetchGraphQL";
-  import { currentUser, database, searchList } from "./AppStore.svelte";
+  import { MediaListStore } from "./AppStore.svelte";
 
-  let playlistType = $state(2);
-  let playlistName = $state("");
   let searchInput = $state("");
   let searchQuery = $state("");
   let searchOffset = $state(0);
   let timer: NodeJS.Timeout;
-
-  const logoutUser = () => {
-    fetchGraphQL<LogoutMutationData, {}>(logoutMutation).then((res) => {
-      currentUser.set(emptyUser);
-      localStorage.removeItem("user");
-      database.resetStore();
-    });
-  };
+  let database = new MediaListStore();
 
   $effect(() => {
     if (searchQuery)
@@ -54,14 +42,14 @@
   </div>
   <div class="min-h-0 w-full overflow-y-scroll">
     <ul>
-      {#if $searchList.data && $searchList.data.length > 0}
-        {#each $searchList.data as res (res._id)}
+      {#if database.data && database.data.length > 0}
+        {#each database.data as res (res._id)}
           <AppMediaListItem media={res} selected={false} showSelect={false} />
         {/each}
       {:else}
         <p class="p-4 text-zinc-800 dark:text-zinc-200">No results</p>
       {/if}
-      {#if $searchList.fetching}
+      {#if database.fetching}
         <CircularProgress
           size={32}
           strokeWidth={4}
@@ -73,7 +61,7 @@
           class="h-2"
           use:viewport
           onenter={() => {
-            searchOffset = $searchList.data.length || 0;
+            searchOffset = database.data.length || 0;
           }}>
         </div>
       {/if}

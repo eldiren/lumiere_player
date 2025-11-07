@@ -9,17 +9,16 @@
   import { dndzone, type DndEvent } from "svelte-dnd-action";
 
   import {
-    playlist,
     toggleNextMedia,
     togglePrevMedia,
     currentMedia,
     editMedia,
     openInfo,
     appDrawerOpen,
-    database,
     mediaListHead,
-    mediaList,
-    isPlaylistEnd
+    isPlaylistEnd,
+    collectionStack,
+    MediaListStore
   } from "./AppStore.svelte";
 
   interface Props {
@@ -31,8 +30,11 @@
 
   let { style, class: className }: Props = $props();
   let showSelect = $state(false);
+
   let dragDisabled = $derived(
-    ![MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)
+    !([MediaType.Playlist, MediaType.Collection] as MediaType[]).includes(
+      $collectionStack.currentScreen.playlist.mediaType
+    )
   );
   let listItems: Media[] = $state([]);
   let selected: { [index: string]: boolean } = $state({});
@@ -41,9 +43,9 @@
   const updateList = () => {
     selected = {};
     diskHeads = [];
-    listItems = $mediaList.data.slice();
+    listItems = $collectionStack.currentScreen.data.slice();
 
-    if ($playlist.mediaType === MediaType.Album) {
+    if ($collectionStack.currentScreen.playlist.mediaType === MediaType.Album) {
       let oldDiskNumber = -1;
 
       listItems.forEach((mItem, idx) => {
@@ -84,26 +86,32 @@
   const handleOnDragEnd = (evt: CustomEvent<DndEvent<Media>>) => {
     listItems = evt.detail.items;
 
-    if ([MediaType.Playlist, MediaType.Collection].includes($playlist.mediaType)) {
-      const media: Media[] = $mediaList.data;
+    if (
+      ([MediaType.Playlist, MediaType.Collection] as MediaType[]).includes(
+        $collectionStack.currentScreen.playlist.mediaType
+      )
+    ) {
+      const media: Media[] = $collectionStack.currentScreen.data;
       if (media) {
         const srcIdx = media.findIndex((m) => m._id === evt.detail.info.id);
         const destIdx = evt.detail.items.findIndex((m: Media) => m._id === evt.detail.info.id);
-        const pIdx = media[destIdx].parents.findIndex((p) => p.parent._id === $playlist.id);
+        const pIdx = media[destIdx].parents.findIndex(
+          (p) => p.parent._id === $collectionStack.currentScreen.playlist.id
+        );
 
         if (srcIdx > -1 && destIdx > -1) {
-          if ($playlist.id === IDQuickPlay)
-            database.reorderQuickPlay({
+          if ($collectionStack.currentScreen.playlist.id === IDQuickPlay)
+            $collectionStack.currentScreen.reorderQuickPlay({
               mediaID: evt.detail.info.id,
               destinationIdx: destIdx,
               after: srcIdx < destIdx
             });
           else if (pIdx > -1)
-            database.reorderPlaylist({
+            $collectionStack.currentScreen.reorderPlaylist({
               playlist: {
-                id: $playlist.id,
-                name: $playlist.name,
-                mediaType: $playlist.mediaType
+                id: $collectionStack.currentScreen.playlist.id,
+                name: $collectionStack.currentScreen.playlist.name,
+                mediaType: $collectionStack.currentScreen.playlist.mediaType
               },
               mediaID: evt.detail.info.id,
               destinationOrder: media[destIdx].parents[pIdx].order,
@@ -125,21 +133,20 @@
   };
 
   $effect(() => {
-    if ($database.initialized) {
-      database.getPlaylistMedia({
+    if ($collectionStack.currentScreen.playlist.name)
+      $collectionStack.currentScreen.getPlaylistMedia({
         playlist: {
-          id: $playlist.id,
-          name: $playlist.name,
-          mediaType: $playlist.mediaType
+          id: $collectionStack.currentScreen.playlist.id,
+          name: $collectionStack.currentScreen.playlist.name,
+          mediaType: $collectionStack.currentScreen.playlist.mediaType
         },
         limit: 10,
-        mediaID: $playlist.offsetID
+        mediaID: $collectionStack.currentScreen.playlist.offsetID
       });
-    }
   });
 
   $effect(() => {
-    if ($mediaList)
+    if ($collectionStack.currentScreen.data)
       untrack(() => {
         updateList();
       });
@@ -148,19 +155,23 @@
   $effect(() => {
     if ($togglePrevMedia || $toggleNextMedia) {
       if ($togglePrevMedia) {
-        const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
+        const mIdx = $collectionStack.currentScreen.data.findIndex(
+          (e: Media) => e._id === $currentMedia._id
+        );
         if (mIdx > 0) {
-          const prevMedia: Media = $mediaList.data[mIdx - 1];
-          if (prevMedia) database.getMedia(prevMedia._id, true);
+          const prevMedia: Media = $collectionStack.currentScreen.data[mIdx - 1];
+          if (prevMedia) MediaListStore.getMedia(prevMedia._id, true);
         }
         togglePrevMedia.set(false);
       }
 
       if ($toggleNextMedia) {
-        const mIdx = $mediaList.data.findIndex((e: Media) => e._id === $currentMedia._id);
-        if (mIdx < $mediaList.data.length) {
-          const nextMedia: Media = $mediaList.data[mIdx + 1];
-          if (nextMedia) database.getMedia(nextMedia._id, true);
+        const mIdx = $collectionStack.currentScreen.data.findIndex(
+          (e: Media) => e._id === $currentMedia._id
+        );
+        if (mIdx < $collectionStack.currentScreen.data.length) {
+          const nextMedia: Media = $collectionStack.currentScreen.data[mIdx + 1];
+          if (nextMedia) MediaListStore.getMedia(nextMedia._id, true);
         }
         toggleNextMedia.set(false);
       }
@@ -177,16 +188,27 @@
     id="Subheader"
     class="sticky top-0 flex items-center justify-between bg-zinc-100 p-2 dark:bg-black"
     style="z-index: 1;">
-    <div class="flex flex-row items-center">
-      <p class="text-zinc-800 dark:text-zinc-200">{$playlist.name}</p>
+    <div class="flex flex-row items-center gap-2">
+      {#if $collectionStack.screens.length > 1}
+        <Button.Root
+          class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
+          onclick={() => {
+            collectionStack.prev();
+          }}>
+          <p class="text-zinc-800 dark:text-zinc-200">Back</p>
+        </Button.Root>
+      {/if}
+      <p class="text-zinc-800 dark:text-zinc-200">
+        {$collectionStack.currentScreen.playlist.name}
+      </p>
       <Button.Root
-        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-400"
         onclick={() => {
-          database.refreshPlaylistMedia({
+          $collectionStack.currentScreen.refreshPlaylistMedia({
             playlist: {
-              id: $playlist.id,
-              name: $playlist.name,
-              mediaType: $playlist.mediaType
+              id: $collectionStack.currentScreen.playlist.id,
+              name: $collectionStack.currentScreen.playlist.name,
+              mediaType: $collectionStack.currentScreen.playlist.mediaType
             },
             limit: 10,
             mediaID: ""
@@ -202,7 +224,7 @@
         }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> menu </i>
       </Button.Root>
-      {#if $mediaList.fetching}
+      {#if $collectionStack.currentScreen.fetching}
         <CircularProgress
           size={32}
           strokeWidth={4}
@@ -237,7 +259,7 @@
     </div>
   </div>
   <ul>
-    {#if $mediaList.data.length}
+    {#if $collectionStack.currentScreen.data.length}
       <div
         id="mediaList"
         data-id="mediaList"
@@ -257,15 +279,18 @@
           </div>
         {/each}
       </div>
-      {#if $mediaList.data.length && !$mediaList.fetching && !$isPlaylistEnd}
+      {#if $collectionStack.currentScreen.data.length && !$collectionStack.currentScreen.fetching && !$isPlaylistEnd}
         <div
           use:viewport
           onenter={() => {
-            playlist.set({
-              id: $playlist.id,
-              name: $playlist.name,
-              mediaType: $playlist.mediaType,
-              offsetID: $mediaList.data.slice(-1)[0]._id
+            $collectionStack.currentScreen.getPlaylistMedia({
+              playlist: {
+                id: $collectionStack.currentScreen.playlist.id,
+                name: $collectionStack.currentScreen.playlist.name,
+                mediaType: $collectionStack.currentScreen.playlist.mediaType
+              },
+              mediaID: $collectionStack.currentScreen.data.slice(-1)[0]._id,
+              limit: 10
             });
           }}>
         </div>

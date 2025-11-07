@@ -4,7 +4,7 @@
   import Dropzone from "svelte-file-dropzone";
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
-  import { playlist, playlists, navNotifications, database, isDarkMode } from "./AppStore.svelte";
+  import { navNotifications, isDarkMode, MediaListStore, collectionStack } from "./AppStore.svelte";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
@@ -25,12 +25,11 @@
 
   let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
+  let database = new MediaListStore();
 
   $effect(() => {
-    if ($database.initialized) {
-      database.getPlaylists();
-      if (navigator.onLine) database.sendOfflineMutations();
-    }
+    database.getPlaylists();
+    if (navigator.onLine) MediaListStore.sendOfflineMutations();
   });
 
   const handleDrop = (e) => {
@@ -70,7 +69,7 @@
 
 <svelte:window
   ononline={() => {
-    if ($database.initialized && navigator.onLine) database.sendOfflineMutations();
+    if (navigator.onLine) MediaListStore.sendOfflineMutations();
   }} />
 
 <section class={className} {style}>
@@ -93,7 +92,7 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            playlist.set({
+            collectionStack.reset({
               id: IDLibrary,
               name: "Library",
               mediaType: MediaType.Playlist,
@@ -105,7 +104,7 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            playlist.set({
+            collectionStack.reset({
               id: IDAlbums,
               name: "Albums",
               mediaType: MediaType.Playlist,
@@ -117,7 +116,7 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            playlist.set({
+            collectionStack.reset({
               id: IDQuickPlay,
               name: "Quick Play",
               mediaType: MediaType.Playlist,
@@ -127,7 +126,7 @@
     </Dropzone>
     <div class="mt-4 flex flex-row items-center">
       <h2 class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200">Playlists</h2>
-      {#if $playlists.fetching}
+      {#if database.fetching}
         <CircularProgress
           size={32}
           strokeWidth={5}
@@ -142,13 +141,13 @@
         <i class="material-icons text-zinc-800 dark:text-zinc-200">refresh </i>
       </Button.Root>
     </div>
-    {#if $playlists.data.length}
-      {#each $playlists.data as p}
+    {#if database.data.length}
+      {#each database.data as p}
         <li class="w-full">
           <Button.Root
             class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
             onclick={() =>
-              playlist.set({
+              collectionStack.reset({
                 id: p._id,
                 name: p.name,
                 mediaType: p.mediaType,

@@ -12,10 +12,9 @@
 
   import {
     currentUser,
+    MediaListStore,
     navNotifications,
-    notificationDrawerOpen,
-    database,
-    searchList
+    notificationDrawerOpen
   } from "./AppStore.svelte";
 
   let playlistType = $state(2);
@@ -23,13 +22,16 @@
   let searchInput = $state("");
   let searchQuery = $state("");
   let searchOffset = $state(0);
+  let searchContainer: HTMLDivElement | null = $state(null);
+  let savedSearchScroll = $state(0);
   let timer: NodeJS.Timeout;
+  const database = new MediaListStore();
 
   const logoutUser = () => {
     fetchGraphQL<LogoutMutationData, {}>(logoutMutation).then((res) => {
       currentUser.set(emptyUser);
       localStorage.removeItem("user");
-      database.resetStore();
+      MediaListStore.resetStore();
     });
   };
 
@@ -42,6 +44,10 @@
       });
   });
 
+  $effect(() => {
+    if (searchContainer) searchContainer.scrollTop = savedSearchScroll;
+  });
+
   const searchMedia = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -51,7 +57,7 @@
   };
 
   const handleAddPlaylist = () => {
-    database.addPlaylist({
+    MediaListStore.addPlaylist({
       name: playlistName,
       type: playlistType
     });
@@ -115,7 +121,7 @@
       <Tooltip.Root>
         <Tooltip.Trigger
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-          onclick={() => database.resetStore()}>
+          onclick={() => MediaListStore.resetStore()}>
           <i class="material-icons text-zinc-800 dark:text-zinc-200"> layers_clear </i>
         </Tooltip.Trigger>
         <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white"
@@ -131,22 +137,23 @@
           </Popover.Trigger>
           <Popover.Content
             class="z-20 grid h-[30vh] w-[55vw] bg-zinc-700 shadow-md"
-            style="grid-template-cols: h-fit 1fr">
+            style="grid-template-cols: h-fit 1fr"
+            onCloseAutoFocus={() => (savedSearchScroll = searchContainer?.scrollTop || 0)}>
             <FormInput
               class="z-20 w-full bg-zinc-700 p-2"
               onkeyup={searchMedia}
               name="search"
               bind:value={searchInput} />
-            <div class="min-h-0 w-full overflow-y-scroll">
+            <div bind:this={searchContainer} class="min-h-0 w-full overflow-y-scroll">
               <ul>
-                {#if $searchList.data && $searchList.data.length > 0}
-                  {#each $searchList.data as res (res._id)}
+                {#if database.data && database.data.length > 0}
+                  {#each database.data as res (res._id)}
                     <AppMediaListItem media={res} selected={false} showSelect={false} />
                   {/each}
                 {:else}
                   <p class="p-4 text-zinc-800 dark:text-zinc-200">No results</p>
                 {/if}
-                {#if $searchList.fetching}
+                {#if database.fetching}
                   <CircularProgress
                     size={32}
                     strokeWidth={4}
@@ -158,7 +165,7 @@
                     class="h-2"
                     use:viewport
                     onenter={() => {
-                      searchOffset = $searchList.data.length || 0;
+                      searchOffset = database.data.length || 0;
                     }}>
                   </div>
                 {/if}
