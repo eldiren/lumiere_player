@@ -8,7 +8,6 @@
   import { logoutMutation } from "../graphql";
   import { viewport } from "../utils/useViewportAction";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
-  import { Capacitor } from "@capacitor/core";
 
   import {
     currentUser,
@@ -129,51 +128,49 @@
       </Tooltip.Root>
     </div>
     <div class="searchContainer">
-      {#if Capacitor.getPlatform() === "web"}
-        <Popover.Root>
-          <Popover.Trigger
-            class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
-            <i class="material-icons text-zinc-800 dark:text-zinc-200">search</i>
-          </Popover.Trigger>
-          <Popover.Content
-            class="z-20 grid h-[30vh] w-[55vw] bg-zinc-700 shadow-md"
-            style="grid-template-cols: h-fit 1fr"
-            onCloseAutoFocus={() => (savedSearchScroll = searchContainer?.scrollTop || 0)}>
-            <FormInput
-              class="z-20 w-full bg-zinc-700 p-2"
-              onkeyup={searchMedia}
-              name="search"
-              bind:value={searchInput} />
-            <div bind:this={searchContainer} class="min-h-0 w-full overflow-y-scroll">
-              <ul>
-                {#if database.data && database.data.length > 0}
-                  {#each database.data as res (res._id)}
-                    <AppMediaListItem media={res} selected={false} showSelect={false} />
-                  {/each}
-                {:else}
-                  <p class="p-4 text-zinc-800 dark:text-zinc-200">No results</p>
-                {/if}
-                {#if database.fetching}
-                  <CircularProgress
-                    size={32}
-                    strokeWidth={4}
-                    color="#e4e4e7"
-                    bgColor="#00000000"
-                    indeterminate />
-                {:else}
-                  <div
-                    class="h-2"
-                    use:viewport
-                    onenter={() => {
-                      searchOffset = database.data.length || 0;
-                    }}>
-                  </div>
-                {/if}
-              </ul>
-            </div>
-          </Popover.Content>
-        </Popover.Root>
-      {/if}
+      <Popover.Root>
+        <Popover.Trigger
+          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
+          <i class="material-icons text-zinc-800 dark:text-zinc-200">search</i>
+        </Popover.Trigger>
+        <Popover.Content
+          class="z-20 grid h-[30vh] w-[55vw] bg-zinc-700 shadow-md"
+          style="grid-template-cols: h-fit 1fr"
+          onCloseAutoFocus={() => (savedSearchScroll = searchContainer?.scrollTop || 0)}>
+          <FormInput
+            class="z-20 w-full bg-zinc-700 p-2"
+            onkeyup={searchMedia}
+            name="search"
+            bind:value={searchInput} />
+          <div bind:this={searchContainer} class="min-h-0 w-full overflow-y-scroll">
+            <ul>
+              {#if database.data && database.data.length > 0}
+                {#each database.data as res (res._id)}
+                  <AppMediaListItem media={res} selected={false} showSelect={false} />
+                {/each}
+              {:else}
+                <p class="p-4 text-zinc-800 dark:text-zinc-200">No results</p>
+              {/if}
+              {#if database.fetching}
+                <CircularProgress
+                  size={32}
+                  strokeWidth={4}
+                  color="#e4e4e7"
+                  bgColor="#00000000"
+                  indeterminate />
+              {:else}
+                <div
+                  class="h-2"
+                  use:viewport
+                  onenter={() => {
+                    searchOffset = database.data.length || 0;
+                  }}>
+                </div>
+              {/if}
+            </ul>
+          </div>
+        </Popover.Content>
+      </Popover.Root>
       <div class="relative">
         <Button.Root
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"

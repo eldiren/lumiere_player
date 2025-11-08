@@ -1,7 +1,6 @@
 <script lang="ts">
   import axios, { type AxiosProgressEvent } from "axios";
   import { NavOperationType } from "../interfaces/navnotification";
-  import { FileTransferObject } from "@awesome-cordova-plugins/file-transfer";
   import { MediaListStore, navNotifications, storageUrl } from "./AppStore.svelte";
   import { emit } from "../utils/eventBus";
   import { MediaUpdateType } from "../interfaces/media";
@@ -81,32 +80,9 @@
               // breaking ability to load them later, can remove later if using different library
               const fileName = decodeURI(newNotitifications[0].url.split("/").slice(-1)[0]);
 
-              const fileTransferObject = new FileTransferObject();
-              fileTransferObject.onProgress((event) => {
-                navNotifications.editNotification(activeID, {
-                  loaded: event.loaded,
-                  total: event.total
-                });
-              });
-
               let downloadUrl = newNotitifications[0].url.replace($storageUrl, "");
 
               if (downloadUrl === decodeURI(downloadUrl)) downloadUrl = encodeURI(downloadUrl);
-
-              fileTransferObject
-                .download(
-                  `${$storageUrl}${downloadUrl}`,
-                  `cdvfile://localhost/persistent/${fileName}`,
-                  true
-                )
-                .then(() => {
-                  MediaListStore.addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
-
-                  navNotifications.editNotification(activeID, {
-                    completed: true
-                  });
-                  activeID = "";
-                });
             }
           }
         }

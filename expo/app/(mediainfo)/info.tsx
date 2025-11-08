@@ -1,0 +1,151 @@
+import { useAppProvider } from "@/components/AppProvider";
+import DismissPlayerSymbol from "@/components/DismissPlayerSymbol";
+import { MediaType, NotificationOperationType } from "@/interfaces/types";
+import { View, Text, TouchableHighlight, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import StarRating from "@/components/StarRating";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import AppSlider from "@/components/AppSlider";
+import { useStore } from "@/components/AppStore";
+import { objectId } from "@/utils";
+import Separator from "@/components/Separator";
+
+const MediaInfoMenu: React.FC = () => {
+  const [rating, setRating] = useState(0);
+  const { editMedia } = useAppProvider();
+  const { changeRating } = useStore();
+  const insets = useSafeAreaInsets();
+  const {
+    notificationManager: { addNotification }
+  } = useAppProvider();
+
+  const handleRatingChange = (newRating: number) => {
+    changeRating({ mediaID: editMedia[0]._id, rating: (newRating * 100) / 5 });
+    setRating(newRating);
+  };
+
+  const handleDownloadMedia = () => {
+    const mediaUri = editMedia[0].metadata.find((e: any) => e.name === "location")?.value;
+
+    if (mediaUri) {
+      addNotification({
+        id: objectId(),
+        file: null,
+        note: `Downloading ${editMedia[0].name}`,
+        operation: NotificationOperationType.Download,
+        url: mediaUri,
+        extraInfo: {
+          id: editMedia[0]._id
+        },
+        completed: false,
+        loaded: 0,
+        total: 0,
+        failed: false
+      });
+    }
+  };
+
+  useEffect(() => {
+    editMedia.length && setRating((editMedia[0].rating / 100) * 5);
+  }, [editMedia]);
+
+  if (editMedia.length && editMedia[0]._id) {
+    return (
+      <View
+        className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
+        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <DismissPlayerSymbol />
+        <View className="mt-8">
+          <View className="flex w-full justify-center">
+            <StarRating className="mx-auto my-4" value={rating} onChange={handleRatingChange} />
+          </View>
+          <TouchableHighlight
+            onPress={
+              () => null
+              //database.addQuickPlay({ mediaID: [context.editMedia[0]._id] })
+            }>
+            <View className="flex gap-2 p-4">
+              <Text className="text-zinc-800 dark:text-zinc-200">Add To Quick Play</Text>
+            </View>
+          </TouchableHighlight>
+          <Separator />
+
+          <TouchableHighlight
+            onPress={() => {
+              router.navigate("/editinfo");
+            }}>
+            <View className="flex gap-2 p-4">
+              <Text className="text-zinc-800 dark:text-zinc-200">Info</Text>
+            </View>
+          </TouchableHighlight>
+          <Separator />
+
+          <TouchableHighlight onPress={handleDownloadMedia}>
+            <View className="flex gap-2 p-4">
+              <Text className="text-zinc-800 dark:text-zinc-200">Download</Text>
+            </View>
+          </TouchableHighlight>
+          <Separator />
+
+          <TouchableHighlight
+            disabled={
+              editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.ALBUM).length < 1
+            }
+            onPress={() => {
+              /*
+              const albumData = context.editMedia[0].parents.find(
+                (p) => p.parent.mediaType === MediaType.ALBUM
+              );
+              if (albumData) {
+                playlist.set({
+                  id: albumData.parent._id,
+                  name: albumData.parent.name,
+                  mediaType: MediaType.Album,
+                  offsetID: "",
+                });
+              }*/
+              router.back();
+            }}>
+            <View className="flex gap-2 p-4">
+              <Text className="text-zinc-800 dark:text-zinc-200">Go to Album</Text>
+            </View>
+          </TouchableHighlight>
+          <Separator />
+
+          <TouchableHighlight
+            onPress={() => {
+              //database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
+              router.back();
+            }}>
+            <View className="flex gap-2 p-4">
+              <Text className="text-zinc-800 dark:text-zinc-200">Delete</Text>
+            </View>
+          </TouchableHighlight>
+          <Separator />
+        </View>
+        <View className="flex flex-1 p-4">
+          <AppSlider className="mt-4 flex items-center" data={editMedia[0].artwork} />
+          <Text className="mt-8 text-lg font-semibold text-zinc-800 dark:text-zinc-200">
+            Description
+          </Text>
+          <ScrollView className="grow">
+            <Text className="text-zinc-800 dark:text-zinc-200">
+              {editMedia[0].description || "No description"}
+            </Text>
+          </ScrollView>
+        </View>
+      </View>
+    );
+  } else {
+    return (
+      <View className="flex flex-1 items-center justify-center">
+        <DismissPlayerSymbol />
+
+        <Text>No media selected</Text>
+      </View>
+    );
+  }
+};
+
+export default MediaInfoMenu;

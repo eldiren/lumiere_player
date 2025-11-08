@@ -1,0 +1,957 @@
+import { useEffect, useRef, useState } from "react";
+import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
+import { objectId } from "@/utils";
+import moment, { type MomentInput } from "moment";
+import { useAppProvider } from "./AppProvider";
+import NetInfo from "@react-native-community/netinfo";
+
+import {
+  addBookmarkMutation,
+  addMediaMutation,
+  addPlaylistMutation,
+  addPlayMutation,
+  addToCollectionMutation,
+  changeRatingMutation,
+  deleteCollectionMutation,
+  deleteMediaMutation,
+  getMediaByTypeQuery,
+  getMediaQuery,
+  getPlaylistMediaQuery,
+  getSearchResultsQuery,
+  getUsersQuery,
+  removeBookmarkMutation,
+  reorderPlaylistMutation,
+  setPermissionsMutation,
+  updateMediaMutation
+} from "@/gql";
+
+import {
+  IDAlbums,
+  IDLibrary,
+  IDQuickPlay,
+  MediaItemType,
+  GetPlaylistMediaData,
+  GetPlaylistMediaVars,
+  GetMediaByTypeQueryData,
+  GetMediaByTypeQueryVars,
+  AddPlayMutationData,
+  AddPlayMutationVars,
+  GetSearchResultsQueryData,
+  GetSearchResultsQueryVars,
+  AddToCollectionMutationData,
+  AddToCollectionMutationVars,
+  DeleteCollectionMutationVars,
+  DeleteCollectionMutationData,
+  MediaMutationItem,
+  AddMediaMutationVars,
+  AddMediaMutationData,
+  AddPlaylistMutationData,
+  AddPlaylistMutationVars,
+  ReorderPlaylistMutationData,
+  ReorderPlaylistMutationVars,
+  LocalPlaylist,
+  UpdateMediaMutationVars,
+  GetMediaQueryData,
+  GetMediaQueryVars,
+  MediaUpdateType,
+  UpdateMediaMutationData,
+  QuickAddVars,
+  SetPermissionsMutationVars,
+  SetPermissionsMutationData,
+  MediaType,
+  CollectionPositionType,
+  GetUsersData,
+  User,
+  AddBookmarkMutationData,
+  AddBookmarkMutationVars,
+  RemoveBookmarkMutationVars,
+  DeleteMediaMutationData,
+  DeleteMediaMutationVars,
+  RemoveBookmarkMutationData,
+  ReorderQuickPlayVars,
+  ChangeRatingMutationVars,
+  ChangeRatingMutationData
+} from "@/interfaces/types";
+
+export const useStore = () => {
+  const [data, setData] = useState<MediaItemType[]>([]);
+  const [usersList, setUsersList] = useState<User[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [dataError, setDataError] = useState("");
+  const finishedResults = useRef(false);
+  const { fetchGraphQL } = useFetchGraphQL();
+  const mediaColl = useRef<Collection<MediaItemType> | null>(null);
+  const localColl = useRef<Collection<any> | null>(null);
+  const usersColl = useRef<Collection<User> | null>(null);
+  const mutationsColl = useRef<Collection<MediaMutationItem> | null>(null);
+  const playlistsColl = useRef<Collection<LocalPlaylist> | null>(null);
+
+  const { lokidb, editMedia, setEditMedia, isOnline } = useAppProvider();
+
+  useEffect(() => {
+    if (!lokidb) return;
+
+    mediaColl.current = lokidb.getCollection<MediaItemType>("media");
+    localColl.current = lokidb.getCollection("local");
+    usersColl.current = lokidb.getCollection<User>("users");
+    playlistsColl.current = lokidb.getCollection<LocalPlaylist>("playlists");
+    mutationsColl.current = lokidb.getCollection<MediaMutationItem>("mutations");
+
+    mediaColl.current.on("update", (updatedDoc: MediaItemType) => {
+      setEditMedia(editMedia.map((m) => (m._id === updatedDoc._id ? updatedDoc : m)));
+      setData((existingData) =>
+        existingData.map((m) => (m._id === updatedDoc._id ? updatedDoc : m))
+      );
+      lokidb.saveDatabase();
+    });
+  }, [lokidb]);
+
+  const resolveMedia = (pID: string) => {
+    let mItems: MediaItemType[] = [];
+
+    if (!mediaColl.current || !playlistsColl.current) return [];
+
+    let pList = playlistsColl.current.findOne({
+      _id: pID
+    });
+
+    if (pList)
+      pList.items.forEach((_id) => {
+        if (!mediaColl.current) return;
+        let mItem = mediaColl.current.findOne({ _id });
+
+        mItem && mItems.push(mItem);
+      });
+
+    return mItems;
+  };
+
+  const resetStore = () => {
+    if (!mediaColl.current || !localColl.current || !usersColl.current || !playlistsColl.current)
+      return;
+
+    mediaColl.current.findAndRemove({});
+    localColl.current.findAndRemove({});
+    usersColl.current.findAndRemove({});
+
+    getUsers();
+
+    playlistsColl.current.findAndRemove({});
+
+    playlistsColl.current.insert([
+      {
+        _id: IDLibrary,
+        name: "Library",
+        items: []
+      },
+      {
+        _id: IDAlbums,
+        name: "Albums",
+        items: []
+      },
+      {
+        _id: IDQuickPlay,
+        name: "Videos",
+        items: []
+      }
+    ]);
+
+    getCollections();
+    getPlaylists();
+  };
+  const addStorageMedia = (mID: string, loc: string) => {
+    if (mediaColl.current) {
+      const mItem = mediaColl.current.findOne({ _id: mID });
+
+      if (loc && mItem) mediaColl.current.update({ ...mItem, localLocation: loc });
+    }
+  };
+  const getMedia = (mediaID: string) => {
+    if (!mediaColl.current) return;
+
+    let mItem = mediaColl.current.findOne({ _id: mediaID });
+
+    fetchGraphQL<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
+      mediaID
+    }).then((res) => {
+      if (res.getMedia && mediaColl.current) {
+        mItem = mItem || mediaColl.current.findOne({ _id: res.getMedia._id });
+
+        if (mItem) mediaColl.current.update({ ...mItem, ...res.getMedia });
+        else mediaColl.current.insert(res.getMedia);
+      }
+    });
+  };
+  const getCollections = () => {
+    if (mediaColl.current) {
+      setData(
+        mediaColl.current.find({
+          $or: [{ mediaType: MediaType.PLAYLIST }, { mediaType: MediaType.COLLECTION }]
+        })
+      );
+
+      fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+        mediaType: [MediaType.PLAYLIST, MediaType.COLLECTION]
+      }).then((res) => {
+        if (res) {
+          res.getMediaByType.forEach((c) => {
+            if (!mediaColl.current || !playlistsColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: c._id });
+            if (mItem) mediaColl.current.update({ ...mItem, ...c });
+            else mediaColl.current.insert(c);
+            playlistsColl.current.insert({ _id: c._id, name: c.name, items: [] });
+          });
+          setData(res.getMediaByType);
+        }
+      });
+    }
+  };
+  const getPlaylists = () => {
+    if (mediaColl.current) {
+      const pLists = mediaColl.current.find({ mediaType: MediaType.PLAYLIST });
+      setData(pLists);
+      if (isOnline) setLoading(true);
+      else return;
+    }
+
+    fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+      mediaType: [MediaType.PLAYLIST]
+    })
+      .then((res) => {
+        if (res) {
+          res.getMediaByType.forEach((p) => {
+            if (!mediaColl.current || !playlistsColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: p._id });
+            if (mItem) mediaColl.current.update({ ...mItem, ...p });
+            else mediaColl.current.insert(p);
+            playlistsColl.current.insert({ _id: p._id, name: p.name, items: [] });
+          });
+
+          setData(res.getMediaByType);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+  };
+  const refreshPlaylists = () => {
+    if (mediaColl.current) {
+      const pLists = mediaColl.current.find({ mediaType: MediaType.PLAYLIST });
+      setData(pLists);
+      if (isOnline) setLoading(true);
+      else return;
+    }
+
+    fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
+      mediaType: [MediaType.PLAYLIST]
+    }).then((res) => {
+      if (res) {
+        setData(res.getMediaByType);
+        setLoading(false);
+      }
+    });
+  };
+  const getPlaylistMedia = (vars: GetPlaylistMediaVars) => {
+    if (!mediaColl.current || !playlistsColl.current) return;
+
+    let pList = playlistsColl.current.findOne({
+      _id: vars.playlist.id
+    });
+
+    if (!vars.mediaID) {
+      setData([]);
+      setLoading(true);
+      getMedia(vars.playlist.id);
+      finishedResults.current = false;
+    }
+
+    if (pList) {
+      const changeListExists = pList.items.length && vars.mediaID === "";
+      setData(resolveMedia(vars.playlist.id));
+      setLoading(!changeListExists);
+
+      if (changeListExists) return;
+    } else {
+      pList =
+        playlistsColl.current.insert({
+          _id: vars.playlist.id,
+          name: vars.playlist.name,
+          items: []
+        }) || null;
+
+      setData([]);
+      if (isOnline) setLoading(true);
+      else return;
+    }
+
+    if ([IDQuickPlay].includes(vars.playlist.id)) {
+      setData(resolveMedia(vars.playlist.id));
+      setLoading(false);
+
+      return;
+    }
+
+    fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars)
+      .then((res) => {
+        if (res && mediaColl.current && playlistsColl.current) {
+          finishedResults.current = res.getPlaylistMedia.length === 0;
+
+          res.getPlaylistMedia.forEach((m) => {
+            if (!mediaColl.current || !playlistsColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: m._id });
+
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+            else mediaColl.current.insert(m);
+            pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
+          });
+
+          pList && playlistsColl.current.update(pList);
+
+          setData(resolveMedia(vars.playlist.id));
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+  };
+  const refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
+    if (!mediaColl.current || !playlistsColl.current) return;
+    let pList = playlistsColl.current.findOne({
+      _id: vars.playlist.id
+    });
+
+    if (pList) {
+      setData(resolveMedia(vars.playlist.id));
+      setRefreshing(false);
+
+      if (pList.items.length) {
+        setRefreshing(true);
+
+        fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
+          ...vars,
+          limit: pList.items.length
+        }).then((res) => {
+          pList.items = [];
+
+          res.getPlaylistMedia.forEach((m) => {
+            if (!mediaColl.current || !playlistsColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: m._id });
+
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+            else mediaColl.current.insert(m);
+
+            pList.items.push(m._id);
+          });
+
+          playlistsColl.current?.update(pList);
+
+          setData(resolveMedia(vars.playlist.id));
+          setRefreshing(false);
+        });
+      }
+    }
+  };
+  const reorderPlaylist = (vars: ReorderPlaylistMutationVars) => {
+    if (!mediaColl.current || !playlistsColl.current) return;
+    const mItem = mediaColl.current.findOne({ _id: vars.mediaID });
+
+    let pList = playlistsColl.current?.findOne({
+      _id: vars.playlist.id
+    });
+
+    if (mItem && pList) {
+      const mItm = data.find(
+        (m) =>
+          m.parents.filter(
+            (p) => p.parent._id === vars.playlist.id && p.order === vars.destinationOrder
+          ).length
+      );
+
+      if (mItm) {
+        const insertIdx = pList.items.findIndex((itm) => itm === mItm._id);
+        const itmIdx = pList.items.findIndex((itm) => itm === vars.mediaID);
+
+        if (insertIdx > -1 && itmIdx > -1) {
+          pList.items.splice(insertIdx, 0, pList.items.splice(itmIdx, 1)[0]);
+          playlistsColl.current.update(pList);
+
+          setData(resolveMedia(vars.playlist.id));
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchGraphQL<ReorderPlaylistMutationData, ReorderPlaylistMutationVars>(
+      reorderPlaylistMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) mediaColl.current?.update({ ...mItem, ...res.reorderPlaylist });
+      })
+      .catch(() => {
+        mutationsColl.current?.insert({
+          _id: objectId(),
+          query: reorderPlaylistMutation,
+          vars
+        });
+      });
+  };
+  const reorderQuickPlay = (vars: ReorderQuickPlayVars) => {
+    if (!mediaColl.current || !playlistsColl.current) return;
+
+    const mItem = mediaColl.current.findOne({ _id: vars.mediaID });
+
+    let pList: LocalPlaylist | null = playlistsColl.current?.findOne({
+      _id: IDQuickPlay
+    });
+
+    if (mItem && pList) {
+      const itmIdx = pList.items.findIndex((itm) => itm === vars.mediaID);
+
+      if (vars.destinationIdx > -1 && itmIdx > -1) {
+        pList.items.splice(vars.destinationIdx, 0, pList.items.splice(itmIdx, 1)[0]);
+        playlistsColl.current.update(pList);
+
+        setData(resolveMedia(IDQuickPlay));
+        setLoading(false);
+      }
+    }
+  };
+  const changeRating = (vars: ChangeRatingMutationVars) => {
+    const mItem = mediaColl.current?.findOne({ _id: vars.mediaID });
+
+    if (mItem) mediaColl.current?.update({ ...mItem, rating: vars.rating });
+
+    fetchGraphQL<ChangeRatingMutationData, ChangeRatingMutationVars>(changeRatingMutation, vars)
+      .then((res) => {
+        if (res) mediaColl.current?.update({ ...mItem, ...res.changeRating });
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: changeRatingMutation,
+            vars
+          });
+        }
+      });
+  };
+  const deleteMedia = (vars: DeleteMediaMutationVars) => {
+    if (!playlistsColl.current) return;
+    let pLists = playlistsColl.current.find({});
+
+    vars.mediaID.forEach((mID) => mediaColl.current?.findAndRemove({ _id: mID }));
+
+    pLists.forEach((pList) => {
+      pList.items = pList.items.filter((itm) => !vars.mediaID.includes(itm));
+
+      playlistsColl.current?.update(pList);
+    });
+
+    fetchGraphQL<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
+      .then(() => {})
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: deleteMediaMutation,
+            vars
+          });
+        }
+      });
+  };
+  const addBookmark = (vars: AddBookmarkMutationVars) => {
+    if (!mediaColl.current) return;
+
+    const mItem = mediaColl.current?.findOne({ _id: vars.mediaID });
+
+    if (mItem && !vars.ytID) {
+      const nBookmarks = mItem.bookmarks.slice();
+      nBookmarks.push({ note: vars.note, time: vars.time });
+
+      mediaColl.current.update({ ...mItem, bookmarks: nBookmarks });
+    }
+
+    fetchGraphQL<AddBookmarkMutationData, AddBookmarkMutationVars>(addBookmarkMutation, vars)
+      .then((res) => {
+        if (res) mediaColl.current?.update({ ...mItem, ...res.addBookmark });
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: addBookmarkMutation,
+            vars
+          });
+        }
+      });
+  };
+  const removeBookmark = (vars: RemoveBookmarkMutationVars) => {
+    if (!mediaColl.current) return;
+
+    const mItem = mediaColl.current.findOne({ _id: vars.mediaID });
+
+    if (mItem) {
+      const nBookmarks = mItem.bookmarks.filter((b) => b.time !== vars.time);
+
+      mediaColl.current.update({ ...mItem, bookmarks: nBookmarks });
+    }
+
+    fetchGraphQL<RemoveBookmarkMutationData, RemoveBookmarkMutationVars>(
+      removeBookmarkMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) mediaColl.current?.update({ ...mItem, ...res.removeBookmark });
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: removeBookmarkMutation,
+            vars
+          });
+        }
+      });
+  };
+  const getUsers = () => {
+    if (!usersColl.current) return;
+    const uList = usersColl.current.find({});
+    setUsersList(uList);
+    if (isOnline) setLoading(true);
+    else return;
+
+    fetchGraphQL<GetUsersData, object>(getUsersQuery, {}).then((res) => {
+      if (res) {
+        usersColl.current?.findAndRemove({});
+
+        usersColl.current?.insert(res.getUsers);
+        setUsersList(res.getUsers);
+        setLoading(false);
+      }
+    });
+  };
+  const addCollection = (vars: AddToCollectionMutationVars) => {
+    if (!playlistsColl.current || !mediaColl.current) return;
+    let pList: LocalPlaylist | null = playlistsColl.current.findOne({
+      _id: vars.collectionID
+    });
+
+    vars.mediaID.forEach((mID) => {
+      if (!playlistsColl.current || !mediaColl.current) return;
+
+      const mItem = mediaColl.current.findOne({ _id: mID });
+
+      if (mItem) {
+        mediaColl.current.update({
+          ...mItem,
+          parents: mItem.parents.filter((p) => p.parent._id !== mID)
+        });
+      }
+    });
+
+    if (pList) {
+      if (vars.position === CollectionPositionType.Front) pList.items.unshift(...vars.mediaID);
+      else pList.items.push(...vars.mediaID);
+
+      playlistsColl.current.update(pList);
+    }
+
+    fetchGraphQL<AddToCollectionMutationData, AddToCollectionMutationVars>(
+      addToCollectionMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) {
+          res.addToCollection.forEach((m) => {
+            if (!mediaColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: m._id });
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+          });
+        }
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: addToCollectionMutation,
+            vars
+          });
+        }
+      });
+  };
+  const deleteCollection = (vars: DeleteCollectionMutationVars) => {
+    if (!playlistsColl.current) return;
+    let pList = playlistsColl.current?.findOne({
+      _id: vars.collectionID
+    });
+
+    if (pList) {
+      pList.items = pList.items.filter((itm) => !vars.mediaID.includes(itm));
+      playlistsColl.current.update(pList);
+    }
+
+    if (vars.collectionID === IDQuickPlay) return;
+
+    fetchGraphQL<DeleteCollectionMutationData, DeleteCollectionMutationVars>(
+      deleteCollectionMutation,
+      vars
+    )
+      .then((res) => {
+        if (res)
+          res.deleteCollection.forEach((m) => {
+            if (!mediaColl.current) return;
+
+            const mItem = mediaColl.current.findOne({ _id: m._id });
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+          });
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: deleteCollectionMutation,
+            vars
+          });
+        }
+      });
+  };
+  const updateMedia = (vars: UpdateMediaMutationVars) => {
+    const parseVal = (val: unknown) => {
+      const dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
+
+      if (val === "") return val;
+      else if (typeof val === "string") {
+        if (!isNaN(Number(val)) && !isNaN(parseFloat(val))) return parseInt(val);
+        else if (moment(val as MomentInput, dateFormats, true).isValid()) return new Date(val);
+      }
+
+      return val;
+    };
+
+    if (mediaColl.current) {
+      vars.mediaID.forEach((mID) => {
+        if (!mediaColl.current) return;
+
+        const mItem = mediaColl.current.findOne({ _id: mID });
+
+        if (!mItem) return;
+        const nameIdx = vars.updates.findIndex((d) => d.name === "name");
+        const tagsIdx = vars.updates.findIndex((d) => d.name === "tags");
+        const descIdx = vars.updates.findIndex((d) => d.name === "description");
+        const artIdx = vars.updates.findIndex((d) => d.name === "artwork");
+        let nMeta = mItem.metadata.slice();
+
+        for (let j = 0; j < vars.updates.length; j++) {
+          let metaVal = {
+            name: vars.updates[j].name,
+            value: vars.updates[j].value
+          };
+
+          if (
+            [
+              "name",
+              "tags",
+              "description",
+              "artwork",
+              "location",
+              "playDate",
+              "playCount",
+              "size",
+              "totalTime",
+              "kind"
+            ].includes(metaVal.name)
+          )
+            continue;
+
+          switch (vars.updates[j].edit) {
+            case MediaUpdateType.Add:
+            case MediaUpdateType.Edit:
+              const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
+              if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
+              else {
+                metaVal.value = parseVal(metaVal.value);
+
+                nMeta.unshift(metaVal);
+              }
+              break;
+            case MediaUpdateType.Delete:
+              nMeta = nMeta.filter((d) => d.name !== metaVal.name);
+              break;
+          }
+        }
+
+        mediaColl.current.update({
+          ...mItem,
+          name: nameIdx > -1 ? vars.updates[nameIdx].value : mItem.name,
+          tags: tagsIdx > -1 ? vars.updates[tagsIdx].value : mItem.tags,
+          description: descIdx > -1 ? vars.updates[descIdx].value : mItem.description,
+          artwork: artIdx > -1 ? vars.updates[artIdx].value : mItem.artwork,
+          metadata: nMeta
+        });
+      });
+
+      fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
+        .then((res) => {
+          if (res)
+            res.updateMedia.forEach((m) => {
+              if (!mediaColl.current) return;
+              const mItem = mediaColl.current.findOne({ _id: m._id });
+
+              mediaColl.current.update({ ...mItem, ...m });
+            });
+        })
+        .catch(() => {
+          if (mutationsColl.current) {
+            mutationsColl.current.insert({
+              _id: objectId(),
+              query: updateMediaMutation,
+              vars
+            });
+          }
+        });
+    }
+  };
+  const addQuickPlay = (vars: QuickAddVars) => {
+    if (!playlistsColl.current) return;
+    let pList = playlistsColl.current.findOne({
+      _id: IDQuickPlay
+    });
+
+    vars.mediaID.forEach((mID) => {
+      if (!mediaColl.current) return;
+      const mItem = mediaColl.current.findOne({ _id: mID });
+
+      if (mItem) {
+        mediaColl.current.update({
+          ...mItem,
+          parents: mItem.parents.filter((p) => p.parent._id !== mID)
+        });
+      }
+    });
+
+    if (pList) {
+      pList.items.unshift(...vars.mediaID);
+
+      playlistsColl.current.update(pList);
+    }
+  };
+  const addPlay = (vars: AddPlayMutationVars) => {
+    if (!mediaColl.current) return;
+    const mItem = mediaColl.current?.findOne({ _id: vars.mediaID });
+
+    if (mItem) {
+      let playCntIdx = mItem.metadata.findIndex((m) => m.name === "playCount");
+      let playDateIdx = mItem.metadata.findIndex((m) => m.name === "playDate");
+
+      let nMeta = mItem.metadata.slice();
+
+      if (playCntIdx > -1) nMeta[playCntIdx].value = nMeta[playCntIdx].value + 1;
+      else nMeta.push({ name: "playCount", value: 1 });
+      if (playDateIdx > -1) nMeta[playDateIdx].value = new Date();
+      else nMeta.push({ name: "playDate", value: new Date() });
+
+      mediaColl.current.update({
+        ...mItem,
+        metadata: nMeta
+      });
+    }
+
+    fetchGraphQL<AddPlayMutationData, AddPlayMutationVars>(addPlayMutation, vars)
+      .then((res) => {
+        if (res) mediaColl.current?.update({ ...mItem, ...res.addPlay });
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: addPlayMutation,
+            vars
+          });
+        }
+      });
+  };
+  const setPermissions = (vars: SetPermissionsMutationVars) => {
+    fetchGraphQL<SetPermissionsMutationData, SetPermissionsMutationVars>(
+      setPermissionsMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) {
+          res.setPermissions.forEach((m) => {
+            if (!mediaColl.current) return;
+            const mItem = mediaColl.current.findOne({ _id: m._id });
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+          });
+        }
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: setPermissionsMutation,
+            vars
+          });
+        }
+      });
+  };
+  const addPlaylist = (vars: AddPlaylistMutationVars) => {
+    fetchGraphQL<AddPlaylistMutationData, AddPlaylistMutationVars>(addPlaylistMutation, vars)
+      .then((res) => {
+        if (res) getCollections();
+      })
+      .catch(() => {
+        if (mutationsColl.current) {
+          mutationsColl.current.insert({
+            _id: objectId(),
+            query: addPlaylistMutation,
+            vars
+          });
+        }
+      });
+  };
+  const addMedia = (vars: AddMediaMutationVars) => {
+    fetchGraphQL<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars).then(
+      (_res) => {}
+    );
+  };
+  const searchMedia = (vars: GetSearchResultsQueryVars) => {
+    if (mediaColl.current) {
+      if (!vars.offset) {
+        const mItems = mediaColl.current.find({ name: vars.query });
+
+        setData(mItems);
+      }
+
+      setLoading(false);
+      fetchGraphQL<GetSearchResultsQueryData, GetSearchResultsQueryVars>(
+        getSearchResultsQuery,
+        vars
+      )
+        .then((res) => {
+          if (res) {
+            res.search.forEach((m) => {
+              if (!mediaColl.current) return;
+              const mItem = mediaColl.current.findOne({ _id: m._id });
+
+              if (mItem) mediaColl.current.update({ ...mItem, ...m });
+              else mediaColl.current.insert(m);
+            });
+
+            setData([...new Map([...data, ...res.search].map((m) => [m._id, m])).values()]);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          setLoading(false);
+        });
+    }
+  };
+  const getLocalMedia = (lID: string): MediaItemType | null => {
+    if (!localColl.current) return null;
+
+    const mItem = localColl.current.find({ _id: lID });
+    if (mItem.length > 0) return mItem[0];
+    else return null;
+  };
+  const addLocalMedia = (lMedia: MediaItemType) => {
+    if (!localColl.current) return null;
+
+    const mItem = localColl.current.find({ _id: lMedia._id });
+
+    if (mItem.length < 1) {
+      localColl.current.insert(lMedia);
+    }
+  };
+  const sendOfflineMutations = () => {
+    const processMutations = async () => {
+      const state = await NetInfo.fetch();
+
+      if (!state.isConnected || !state.isInternetReachable || !mutationsColl.current) return;
+
+      let mutations = mutationsColl.current.find({});
+
+      for (const mutation of mutations) {
+        const res = await fetchGraphQL(mutation.query, mutation.vars);
+
+        try {
+          if (res) mutationsColl.current?.remove(mutation);
+        } catch (e) {
+          console.log(e);
+          return;
+        }
+      }
+    };
+
+    processMutations();
+  };
+  const isLocal = (mid: string) => {
+    if (!mediaColl.current) return false;
+
+    const mItem = mediaColl.current.findOne({ _id: mid });
+
+    if (mItem) {
+      const mediaUri = mItem.metadata.find((m) => m.name === "location")?.value;
+
+      if (mItem.localLocation) return true;
+
+      if (mediaUri) {
+        const fileName = mediaUri.split("/").slice(-1)[0];
+      }
+    } else return false;
+  };
+  const getLocalFilename = (mid: string) => {
+    if (mediaColl.current) {
+      const mItem = mediaColl.current.findOne({ _id: mid });
+      if (mItem && mItem.localLocation) return mItem.localLocation;
+    }
+
+    return "";
+  };
+
+  return {
+    data,
+    usersList,
+    loading,
+    refreshing,
+    error: dataError,
+    finishedResults: finishedResults.current,
+    resetStore,
+    addStorageMedia,
+    getMedia,
+    getCollections,
+    getPlaylists,
+    refreshPlaylists,
+    getPlaylistMedia,
+    refreshPlaylistMedia,
+    reorderPlaylist,
+    reorderQuickPlay,
+    changeRating,
+    deleteMedia,
+    addBookmark,
+    removeBookmark,
+    getUsers,
+    addCollection,
+    deleteCollection,
+    updateMedia,
+    addQuickPlay,
+    addPlay,
+    setPermissions,
+    addPlaylist,
+    addMedia,
+    searchMedia,
+    getLocalMedia,
+    addLocalMedia,
+    sendOfflineMutations,
+    isLocal,
+    getLocalFilename
+  };
+};

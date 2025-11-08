@@ -4,7 +4,7 @@ Lumiere Player is a web and desktop based modern audio/video player. It supports
 
 ## Supported Platforms
 
-Lumiere Player uses Svelte, Capacitor and Electron. It supports Windows, macOS, Linux, iOS, and Android.
+Lumiere Player uses Svelte, React Native, Expo, and Electron. It supports Windows, macOS, Linux, iOS, and Android.
 
 ## Dependencies
 
@@ -57,20 +57,52 @@ cd frontend
 pnpm run make:electron
 ```
 
-To build final mobile app
+To make development build for mobile use expo doctor to check and make sure package are on the correct versions
 
 ```bash
-cd frontend
-pnpm run build
-pnpx cap copy
+pnpx expo-doctor
+pnpx expo install --check
 ```
 
-To run use any of the three commands depending on your platform
+To test mobile
 
 ```bash
-pnpx cap open ios
-pnpx cap open android
+cd expo
+pnpm start
 ```
+
+Then to build you can run iOS, Android or both on EAS with commands below
+
+```bash
+cd expo
+eas build --platform ios --profile development
+eas build --platform android --profile development
+eas build --profile development
+```
+
+To build final mobile app on EAS you can run iOS, Android or both with commands below
+
+```bash
+cd expo
+eas build --platform ios --profile production
+eas build --platform android --profile production
+eas build --profile production
+```
+
+To run/build the app app locally for Android or iOS you'll need Android Studio/XCode and you can run:
+
+```bash
+pnpm exec expo run:android
+pnpm exec expo run:ios
+```
+
+If you environment is not set on Windows then you may need to add to the Android line like so:
+
+```powershell
+$env:JAVA_HOME="C:\Program Files\Microsoft\jdk-17.0.15.6-hotspot"; $env:ANDROID_HOME="C:\Users\youruser\AppData\Local\Android\Sdk"; pnpm exec expo run:android
+```
+
+This will set the JAVA_HOME and ANDROID_HOME inline. Replace with your JDK location and Android SDK location.
 
 ### To deploy API to AWS with SST
 

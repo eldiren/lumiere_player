@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Capacitor } from "@capacitor/core";
   import AppCtrls from "./AppCtrls.svelte";
   import { isFullscreen, setFullscreen } from "../utils/fullScreen";
   import { MediaType } from "../interfaces/media";
@@ -73,7 +72,7 @@
 
   $effect(() => {
     if ($toggleFullscreen) {
-      setFullscreen(Capacitor.getPlatform() === "ios" ? videoPlayerContainer : videoRoot);
+      setFullscreen(videoRoot);
       fullscreen = isFullscreen();
 
       toggleFullscreen.set(false);

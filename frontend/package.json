@@ -1,6 +1,6 @@
 {
   "name": "lumiere-player",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Media manager and player",
   "homepage": "",
   "author": {
@@ -10,14 +10,8 @@
   "private": true,
   "main": "build-electron/main.js",
   "dependencies": {
-    "@awesome-cordova-plugins/file-transfer": "^6.16.0",
-    "@capacitor/core": "^7.4.3",
-    "@capacitor/filesystem": "^7.1.4",
-    "@capacitor/ios": "^7.4.3",
     "axios": "^1.12.2",
     "clsx": "^2.1.1",
-    "cordova-plugin-file": "^7.0.0",
-    "cordova-plugin-file-transfer": "^1.7.1",
     "electron-store": "^10.1.0",
     "graphql": "^16.11.0",
     "graphql-tag": "^2.12.6",
@@ -39,8 +33,7 @@
     "start:dev:prod": "env-cmd -e dev:prod vite",
     "start:prod": "env-cmd -e prod vite",
     "start:electron": "npm-run-all --parallel start dev:electron",
-    "build": "vite build && npx cap copy",
-    "build:ios": "env-cmd -e prod vite build && npx cap copy && npx cap sync ios && npx cap open ios",
+    "build": "vite build",
     "build:electron": "tsc --project electron/tsconfig.json",
     "dev:electron": "pnpm run build:electron && env-cmd -e dev electron .",
     "make:electron": "pnpm run build && pnpm run build:electron && electron-builder build -p always",
@@ -48,7 +41,6 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3",
     "@internationalized/date": "^3.9.0",
     "@lucide/svelte": "^0.515.0",
     "@material/typography": "^14.0.0",

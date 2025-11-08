@@ -14,8 +14,6 @@
   import { getUserInfoQuery } from "../graphql";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
-  import { Capacitor } from "@capacitor/core";
-  import { Filesystem, Directory } from "@capacitor/filesystem";
 
   import {
     apiUrl,
@@ -73,27 +71,6 @@
       (async () => {
         const mData = MediaListStore.getLocalFilename($currentMedia._id);
         if (mData) {
-          if (Capacitor.getPlatform() === "web") {
-            if ($player.video.src) URL.revokeObjectURL($player.video.src);
-
-            const lFile = await Filesystem.readFile({
-              path: mData,
-              directory: Directory.Documents
-            });
-
-            mediaUri = URL.createObjectURL(lFile.data as unknown as Blob);
-          } else {
-            try {
-              const lUri = await Filesystem.getUri({
-                path: mData,
-                directory: Directory.Documents
-              });
-
-              mediaUri = Capacitor.convertFileSrc(lUri.uri);
-            } catch (err) {
-              console.log(err);
-            }
-          }
         } else {
           mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
         }

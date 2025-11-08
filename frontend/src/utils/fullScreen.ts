@@ -1,5 +1,3 @@
-import { Capacitor } from "@capacitor/core";
-
 export const isFullscreen = () => {
   return (document as any)[getBrowserFullscreenElementProp()] != null;
 };
@@ -13,11 +11,7 @@ export const setFullscreen = (elRef: any) => {
     return;
   }
 
-  if (Capacitor.getPlatform() === "ios") {
-    elRef.webkitEnterFullscreen();
-  } else {
-    elRef.requestFullscreen();
-  }
+  elRef.requestFullscreen();
 };
 
 function getBrowserFullscreenElementProp() {
