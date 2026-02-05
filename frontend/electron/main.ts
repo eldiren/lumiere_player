@@ -145,12 +145,12 @@ app.on("ready", async () => {
           },
           ...(isMac()
             ? ([
-                { type: "separator" },
-                { role: "services" },
-                { type: "separator" },
-                { role: "hide" },
-                { role: "unhide" }
-              ] as any)
+              { type: "separator" },
+              { role: "services" },
+              { type: "separator" },
+              { role: "hide" },
+              { role: "unhide" }
+            ] as any)
             : []),
           { type: "separator" },
           { role: "quit" }
@@ -493,9 +493,19 @@ ipcMain.handle(
             });
           }
 
+          const stats = fs.statSync(mPath);
+
+          let dateAdded;
+
+          if (stats.birthtimeMs && stats.birthtimeMs > 1000 && stats.birthtimeMs <= stats.mtimeMs) {
+            dateAdded = stats.birthtime;
+          } else {
+            dateAdded = stats.mtime;
+          }
+
           media.push({
             dateModified: new Date(),
-            dateAdded: fs.statSync(mPath).birthtime,
+            dateAdded,
             mediaType: fExt.endsWith("mp4") ? MediaType.VideoTrack : MediaType.AudioTrack,
             rating: 0,
             name: (() => {
