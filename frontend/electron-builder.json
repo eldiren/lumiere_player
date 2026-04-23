@@ -5,10 +5,19 @@
   "directories": {
     "buildResources": "resources"
   },
-  "files": ["assets/**/*", "build/**/*", "build-electron/**/*"],
-  "extraResources": ["build-electron/preload.cjs"],
+  "files": [
+    "assets/**/*",
+    "build/**/*",
+    "build-electron/**/*"
+  ],
+  "extraResources": [
+    "build-electron/preload.cjs"
+  ],
   "linux": {
-    "target": "AppImage",
+    "target": [
+      "AppImage",
+      "flatpak"
+    ],
     "icon": "assets/appIcon.png",
     "category": "Utility"
   },
@@ -23,7 +32,10 @@
     "allowToChangeInstallationDirectory": true
   },
   "win": {
-    "target": ["nsis", "portable"],
+    "target": [
+      "nsis",
+      "portable"
+    ],
     "icon": "assets/appIcon.ico"
   }
 }

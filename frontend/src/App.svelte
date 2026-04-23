@@ -16,6 +16,7 @@
   import { overrideItemIdKeyNameBeforeInitialisingDndZones } from "svelte-dnd-action";
   import { on } from "./utils/eventBus.js";
   import { IDLibrary, MediaType } from "./interfaces/media";
+  import { Toaster } from "svelte-french-toast";
 
   import {
     collectionStack,
@@ -53,6 +54,7 @@
 </script>
 
 {#if $dbInitialized}
+  <Toaster />
   <AppNotificationProvider>
     <Tooltip.Provider delayDuration={200}>
       <main class="h-screen overflow-hidden bg-zinc-300 dark:bg-zinc-800">

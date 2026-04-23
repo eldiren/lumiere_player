@@ -89,11 +89,25 @@ eas build --platform android --profile production
 eas build --profile production
 ```
 
-To run/build the app app locally for Android or iOS you'll need Android Studio/XCode and you can run:
+To run/build the app locally for Android or iOS you'll need Android Studio/XCode and you can run:
 
 ```bash
 pnpm exec expo run:android
 pnpm exec expo run:ios
+```
+
+Or you can use EAS local with Android Studio/XCode, with variant for a production/dev build similar to above:
+```bash
+eas build --local --platform ios --profile development
+eas build --local --platform android --profile development
+eas build --local --profile development
+```
+
+For Android you then need to convert the aab to apk and deploy (Use wireless debugging on device to get IP:port to connect):
+```bash
+adb connect IP:port
+java -jar $ANDROID_HOME/bundletool.jar build-apks --bundle=/path/to/NameofEASaab.aab --output=lumiere_player.apks --connected-device
+java -jar $ANDROID_HOME/bundletool.jar install-apks --apks=lumiere_player.apks
 ```
 
 If you environment is not set on Windows then you may need to add to the Android line like so:

@@ -2,7 +2,7 @@
   import { apiUrl, mediaDir, storageUrl } from "./AppStore.svelte";
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
-  import toast, { Toaster } from "svelte-french-toast";
+  import toast from "svelte-french-toast";
 
   const pickLocalMediaFolder = async () => {
     if (typeof window.api !== "undefined") {
@@ -25,8 +25,6 @@
     toast.success("Storage URL saved");
   };
 </script>
-
-<Toaster />
 
 <div class="flex w-full flex-col gap-2 p-6">
   <div class="flex items-end gap-2">
