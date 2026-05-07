@@ -240,30 +240,30 @@ export class PlaylistsResolvers {
           ...flattenMetadataQuery,
           playlist.mediaType === MediaType.ALBUM
             ? {
-                $addFields: {
-                  order: {
-                    $ifNull: [
-                      {
-                        $concat: [{ $toString: "$diskNumber" }, "-", { $toString: "$mediaNumber" }]
-                      },
-                      { $ifNull: ["$mediaNumber", "$name"] }
-                    ]
-                  }
+              $addFields: {
+                order: {
+                  $ifNull: [
+                    {
+                      $concat: [{ $toString: "$diskNumber" }, "-", { $toString: "$mediaNumber" }]
+                    },
+                    { $ifNull: ["$mediaNumber", "$name"] }
+                  ]
                 }
               }
+            }
             : {
-                $addFields: {
-                  order: {
-                    $filter: {
-                      input: "$$ROOT.parents",
-                      as: "p",
-                      cond: {
-                        $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)]
-                      }
+              $addFields: {
+                order: {
+                  $filter: {
+                    input: "$$ROOT.parents",
+                    as: "p",
+                    cond: {
+                      $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)]
                     }
                   }
                 }
               }
+            }
         ]).allowDiskUse(true);
       }
 

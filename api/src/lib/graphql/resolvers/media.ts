@@ -1,5 +1,6 @@
 import { Media, Metadata, MediaModel } from "$lib/server/models/Media";
-import AWS from "aws-sdk";
+import { S3Client, CopyObjectCommand, DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { MeiliSearch } from "meilisearch";
 import moment, { type MomentInput } from "moment";
 import Anything from "../anytype";
@@ -11,6 +12,7 @@ import type { Context } from "$lib/server/models/User";
 import { addLocation, addAlbum, MediaUpdateType, MediaType } from "$lib/server/util/media";
 import { env } from "$env/dynamic/private";
 import { GraphQLError } from "graphql";
+import { ObjectId } from "mongodb";
 
 import {
   Resolver,
@@ -25,7 +27,6 @@ import {
   Authorized,
   Ctx
 } from "type-graphql";
-import { ObjectId } from "mongodb";
 
 const parseVal = (val: unknown) => {
   const dateFormats = [moment.ISO_8601, "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "YYYY.MM.DD"];
@@ -38,6 +39,91 @@ const parseVal = (val: unknown) => {
 
   return val;
 };
+
+const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
+  const nameIdx = updates.findIndex((d) => d.name === "name");
+  const nAlbumIdx = updates.findIndex((d) => d.name === "album");
+  const nDiskNumberIdx = updates.findIndex((d) => d.name === "diskNumber");
+  const nMediaNumberIdx = updates.findIndex((d) => d.name === "mediaNumber");
+  const nArtistIdx = updates.findIndex((d) => d.name === "artist");
+  const eAlbumDel = nAlbumIdx > -1 ? updates[nAlbumIdx].value === MediaUpdateType.DELETE : false;
+  const eDiskNumberDel = nDiskNumberIdx > -1 ? updates[nDiskNumberIdx].value === MediaUpdateType.DELETE : false;
+  const eMediaNumberDel = nMediaNumberIdx > -1 ? updates[nMediaNumberIdx].value === MediaUpdateType.DELETE : false;
+  const eArtistDel = nArtistIdx > -1 ? updates[nArtistIdx].value === MediaUpdateType.DELETE : false;
+
+  if (nAlbumIdx < 0 && nDiskNumberIdx < 0 && nMediaNumberIdx < 0 && nArtistIdx < 0) return ""
+
+
+  const albumIdx = media.metadata.findIndex((d) => d.name === "album");
+  const diskNumberIdx = media.metadata.findIndex((d) => d.name === "diskNumber");
+  const mediaNumberIdx = media.metadata.findIndex((d) => d.name === "mediaNumber");
+  const artistIdx = media.metadata.findIndex((d) => d.name === "artist");
+
+  let prefix = "/Music/";
+
+  if (!eArtistDel && (artistIdx > -1 || nArtistIdx > -1)) {
+    prefix += `${nArtistIdx > -1 ? updates[nArtistIdx].value : media.metadata[artistIdx].value}/`;
+  }
+  else {
+    prefix += "Unknown Artist/";
+  }
+
+  if (!eAlbumDel && (albumIdx > -1 || nAlbumIdx > -1)) {
+    prefix += `${nAlbumIdx > -1 ? updates[nAlbumIdx].value : media.metadata[albumIdx].value}/`;
+  }
+
+  if (!eDiskNumberDel && (diskNumberIdx > -1 || nDiskNumberIdx > -1)) {
+    prefix += `${nDiskNumberIdx > -1 ? updates[nDiskNumberIdx].value : media.metadata[diskNumberIdx].value}`;
+  }
+
+  if (!eMediaNumberDel && (mediaNumberIdx > -1 || nMediaNumberIdx > -1)) {
+    let mediaNum = nMediaNumberIdx > -1 ? updates[nMediaNumberIdx].value : media.metadata[mediaNumberIdx].value
+    prefix += `${String(mediaNum).padStart(2, "0")} `;
+  }
+
+  prefix += `${nameIdx > -1 ? updates[nameIdx].value : media.name}.mp3`;
+
+  return prefix;
+};
+
+const moveObject = async (oldKey: string, newKey: string) => {
+  if (oldKey === newKey) return;
+
+  const s3 = new S3Client({
+    region: "us-east-1",
+    endpoint: env.S3_ENDPOINT!,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
+    }
+  });
+
+  try {
+    await s3.send(new CopyObjectCommand({
+      Bucket: "media",
+      CopySource: `/media/${encodeURIComponent(oldKey.slice(1)).replace(/%2F/g, "/")}`,
+      Key: newKey.slice(1),
+      ACL: "public-read"
+    }));
+  } catch (err) {
+    console.log("Move: error on copy object", err);
+    return false;
+  }
+
+  try {
+    await s3.send(new DeleteObjectCommand({
+      Bucket: "media",
+      Key: oldKey.slice(1)
+    }))
+  } catch (err) {
+    console.log("Move: error on delete object", err);
+    return false;
+  }
+
+  return true;
+};
+
 
 @InputType()
 class MediaUpdateInput {
@@ -227,29 +313,26 @@ export class MediaResolvers {
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
     const pUrls: string[] = [];
-    const s3bucket = new AWS.S3({
+    const s3 = new S3Client({
+      region: "us-east-1",
       endpoint: env.S3_ENDPOINT!,
+      forcePathStyle: true,
       credentials: {
         accessKeyId: env.S3_ACCESS_KEY_ID!,
         secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-      },
-      s3ForcePathStyle: true,
-      signatureVersion: "v4",
-      params: {
-        Bucket: "media",
-        ACL: "public-read"
       }
     });
 
     for (const f of fileNames) {
-      pUrls.push(
-        s3bucket.getSignedUrl("putObject", {
-          Bucket: "media",
-          Key: "newfiles/" + f,
-          ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
-          Expires: 180
-        })
-      );
+      const cmd = new PutObjectCommand({
+        Bucket: "media",
+        Key: "newfiles/" + f,
+        ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4",
+      })
+
+      const pUrl = await getSignedUrl(s3, cmd, { expiresIn: 180 })
+
+      pUrls.push(pUrl);
     }
 
     return pUrls;
@@ -261,31 +344,28 @@ export class MediaResolvers {
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
     const pUrls: string[] = [];
-    const s3bucket = new AWS.S3({
+    const s3 = new S3Client({
+      region: "us-east-1",
       endpoint: env.S3_ENDPOINT!,
+      forcePathStyle: true,
       credentials: {
         accessKeyId: env.S3_ACCESS_KEY_ID!,
         secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-      },
-      s3ForcePathStyle: true,
-      signatureVersion: "v4",
-      params: {
-        Bucket: "media",
-        ACL: "public-read"
       }
     });
 
     for (const f of fileNames) {
       const ext = f.split(".").slice(-1);
 
-      pUrls.push(
-        s3bucket.getSignedUrl("putObject", {
-          Bucket: "media",
-          Key: "artwork/queue/" + f,
-          ContentType: `image/${ext}`,
-          Expires: 180
-        })
-      );
+      const cmd = new PutObjectCommand({
+        Bucket: "media",
+        Key: "artwork/queue/" + f,
+        ContentType: `image/${ext}`,
+      })
+
+      const pUrl = await getSignedUrl(s3, cmd, { expiresIn: 180 })
+
+      pUrls.push(pUrl);
     }
 
     return pUrls;
@@ -446,6 +526,18 @@ export class MediaResolvers {
 
     for (let i = 0; i < oMedia.length; i++) {
       let nMeta = oMedia[i].metadata.slice();
+
+      if (oMedia[i].mediaType === MediaType.TRACK) {
+        const nLocation = buildMediaPath(oMedia[i], updates)
+
+        if (nLocation) {
+          const mIdx = nMeta.findIndex((d) => d.name === "location");
+          if (mIdx > -1 && (nLocation !== nMeta[mIdx].value)) {
+            if (await moveObject(nMeta[mIdx].value, nLocation))
+              nMeta[mIdx].value = nLocation;
+          }
+        }
+      }
 
       for (let j = 0; j < updates.length; j++) {
         const metaVal = { name: updates[j].name, value: updates[j].value };

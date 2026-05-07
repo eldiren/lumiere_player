@@ -13,7 +13,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 
   if (fetchedSession) {
     event.locals.session = fetchedSession.session;
-    event.locals.user = fetchedSession.user;
+    event.locals.user = { ...fetchedSession.user, _id: fetchedSession.user.id };
   } else {
     event.locals.session = null;
     event.locals.user = null;
