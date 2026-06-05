@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { apiUrl, mediaDir, storageUrl } from "./AppStore.svelte";
+  import { apiUrl, mediaDir, storageUrl, listenBrainzToken } from "./AppStore.svelte";
   import { FormInput } from "./lumiere-ui";
   import { Button } from "bits-ui";
   import toast from "svelte-french-toast";
@@ -24,6 +24,13 @@
     localStorage.setItem("storageUrl", $storageUrl);
     toast.success("Storage URL saved");
   };
+  
+  const saveListenBrainzToken = async () => {
+    if (typeof window.api !== "undefined") window.api.invokeSaveListenBrainzToken($listenBrainzToken);
+
+    localStorage.setItem("listenBrainzToken", $listenBrainzToken);
+    toast.success("ListenBrainz Token saved");
+  };
 </script>
 
 <div class="flex w-full flex-col gap-2 p-6">
@@ -42,6 +49,12 @@
   <div class="flex items-end gap-2">
     <FormInput class="w-full" label="Storage Url" bind:value={$storageUrl} />
     <Button.Root class="h-fit" onclick={saveStorageUrl}>
+      <i class="material-icons text-zinc-800 dark:text-zinc-200">save</i>
+    </Button.Root>
+  </div>
+  <div class="flex items-end gap-2">
+    <FormInput class="w-full" label="ListenBrainz Token" bind:value={$listenBrainzToken} />
+    <Button.Root class="h-fit" onclick={saveListenBrainzToken}>
       <i class="material-icons text-zinc-800 dark:text-zinc-200">save</i>
     </Button.Root>
   </div>

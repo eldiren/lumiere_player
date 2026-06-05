@@ -102,6 +102,7 @@ export const isPlaylistEnd = writable(false);
 export const dbInitialized = writable(false);
 export const apiUrl = writable(localStorage.getItem("apiUrl") || "");
 export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
+export const listenBrainzToken = writable(localStorage.getItem("listenBrainzToken") || "");
 export const mediaDir = writable(localStorage.getItem("mediaDir") || "");
 
 export const createPlayer = () => {
@@ -169,7 +170,7 @@ export const createPlayer = () => {
       if (accumulatedTime > 60 || accumulatedTime > video.duration * 0.4) {
         addedPlay = true;
         accumulatedTime = 0;
-        emit("addPlay", { mediaID: get(currentMedia)._id });
+        emit("addPlay", { mediaID: get(currentMedia)._id, listenBrainzToken: get(listenBrainzToken) });
       }
     }
 

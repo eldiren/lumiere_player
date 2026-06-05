@@ -8,6 +8,7 @@ const storage = new MMKV({ id: "player-preferences" });
 export const useFetchGraphQL = () => {
   const [apiUrl, setApiUrl] = useMMKVString("apiUrl", storage);
   const [cookie, setCookie] = useMMKVObject<{ data: string[] }>("cookie", storage);
+  const [listenBrainzToken, setListenBrainzToken] = useMMKVString("listenBrainzToken", storage);
 
   const api = axios.create({
     baseURL: `${apiUrl}/api/v1/graphql`,
@@ -31,7 +32,7 @@ export const useFetchGraphQL = () => {
   );
 
   api.interceptors.request.use(async (config) => {
-    RCTNetworking.clearCookies(() => {});
+    RCTNetworking.clearCookies(() => { });
     if (cookie) config.headers.Cookie = cookie.data[0];
 
     return config;
@@ -40,17 +41,19 @@ export const useFetchGraphQL = () => {
   return {
     apiUrl,
     setApiUrl,
+    listenBrainzToken,
+    setListenBrainzToken,
     fetchGraphQL: async <TData, TVars>(query: DocumentNode, variables?: TVars): Promise<TData> => {
       if (!apiUrl) throw new Error(JSON.stringify({ general: "API URL not set" }, null, 2));
 
       let res:
         | AxiosResponse<
-            {
-              data: TData;
-              errors?: any[];
-            },
-            any
-          >
+          {
+            data: TData;
+            errors?: any[];
+          },
+          any
+        >
         | undefined;
 
       try {

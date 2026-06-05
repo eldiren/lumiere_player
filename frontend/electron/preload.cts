@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("api", {
   invokeLocalMediaPick: () => ipcRenderer.invoke("invokeLocalMediaPick"),
   invokeSaveApiUrl: (data) => ipcRenderer.invoke("invokeSaveApiUrl", data),
   invokeSaveStorageUrl: (data) => ipcRenderer.invoke("invokeSaveStorageUrl", data),
+  invokeSaveListenBrainzToken: (data) => ipcRenderer.invoke("invokeSaveListenBrainzToken", data),
   invokeAddMedia: (data) => ipcRenderer.invoke("invokeAddMedia", data),
   invokeYoutubeFetch: (data) => ipcRenderer.invoke("invokeYoutubeFetch", data),
   invokeSaveTestRun: (data) => ipcRenderer.invoke("invokeSaveTestRun", data),

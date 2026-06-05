@@ -139,7 +139,8 @@ app.on("ready", async () => {
               mainWindow.webContents.send("onPreferences", {
                 mediaDir: getLocalRoot(),
                 apiUrl: getApiUrl(),
-                storageUrl: getStorageUrl()
+                storageUrl: getStorageUrl(),
+                listenBrainzToken: getListenBrainzToken()
               });
             }
           },
@@ -307,6 +308,12 @@ const getStorageUrl = (): string => {
   return typeof storageUrl === "string" ? storageUrl : "";
 };
 
+const getListenBrainzToken = (): string => {
+  const listenBrainzToken = storage.get("listenBrainzToken");
+
+  return typeof listenBrainzToken === "string" ? listenBrainzToken : "";
+};
+
 ipcMain.handle("invokeLocalMediaPick", async () => {
   const res = await dialog.showOpenDialog({ properties: ["openDirectory"] });
 
@@ -324,6 +331,10 @@ ipcMain.handle("invokeSaveApiUrl", async (event, data) => {
 
 ipcMain.handle("invokeSaveStorageUrl", async (event, data) => {
   storage.set("storageUrl", data);
+});
+
+ipcMain.handle("invokeSaveListenBrainzToken", async (event, data) => {
+  storage.set("listenBrainzToken", data);
 });
 
 ipcMain.handle("invokeSaveScreenshot", async (event, data: string) => {

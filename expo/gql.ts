@@ -162,8 +162,8 @@ export const getMediaByTypeQuery = gql`
 `;
 
 export const addPlayMutation = gql`
-  mutation addPlay($mediaID: ID!) {
-    addPlay(mediaID: $mediaID) {
+  mutation addPlay($mediaID: ID!, $listenBrainzToken: String) {
+    addPlay(mediaID: $mediaID, listenBrainzToken: $listenBrainzToken) {
       _id
       parents {
         parent {

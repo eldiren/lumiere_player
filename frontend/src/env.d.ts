@@ -26,6 +26,7 @@ declare global {
       invokeLocalMediaPick: () => Promise<string>;
       invokeSaveApiUrl: (data: string) => void;
       invokeSaveStorageUrl: (data: string) => void;
+      invokeSaveListenBrainzToken: (data: string) => void;
       invokeAddMedia: (data: {
         processPath: string;
         addType: MediaAddType;

@@ -26,6 +26,14 @@ export const CollectionPositionType = {
   BACK: 1
 };
 
+export type ListenBrainzTrackDictType = {
+  track_name: string;
+  media_player?: string;
+  media_player_version?: string;
+  artist_name?: string;
+  release_name?: string;
+}
+
 export const flattenMetadataQuery = [
   {
     $addFields: {

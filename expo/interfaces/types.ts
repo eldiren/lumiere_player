@@ -279,6 +279,7 @@ export type AddPlayMutationData = {
 
 export type AddPlayMutationVars = {
   mediaID: string;
+  listenBrainzToken?: string;
 };
 
 export type RemoveBookmarkMutationData = {

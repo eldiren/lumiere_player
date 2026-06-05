@@ -7,10 +7,12 @@ import { useEffect, useRef } from "react";
 import { useEventListener } from "expo";
 import { useStore } from "./AppStore";
 import { colors } from "@/utils";
+import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
 
 const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
   const { displayedMedia, play, isPlaying, player, loadNextMedia } = useAppProvider();
   const { addPlay } = useStore();
+  const { listenBrainzToken } = useFetchGraphQL();
   const accumulatedTime = useRef(0);
   const addedPlay = useRef(false);
 
@@ -35,7 +37,7 @@ const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
       if (accumulatedTime.current > 60 || accumulatedTime.current > player.duration * 0.4) {
         addedPlay.current = true;
         accumulatedTime.current = 0;
-        addPlay({ mediaID: displayedMedia._id });
+        addPlay({ mediaID: displayedMedia._id, listenBrainzToken });
       }
     }
   });

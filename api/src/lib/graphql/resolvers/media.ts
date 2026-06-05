@@ -9,7 +9,7 @@ import axios from "axios";
 import mongoose, { MongooseError } from "mongoose";
 import ytdl from "@distube/ytdl-core";
 import type { Context } from "$lib/server/models/User";
-import { addLocation, addAlbum, MediaUpdateType, MediaType } from "$lib/server/util/media";
+import { addLocation, addAlbum, MediaUpdateType, MediaType, type ListenBrainzTrackDictType } from "$lib/server/util/media";
 import { env } from "$env/dynamic/private";
 import { GraphQLError } from "graphql";
 import { ObjectId } from "mongodb";
@@ -373,8 +373,48 @@ export class MediaResolvers {
 
   @Authorized()
   @Mutation(() => Media)
-  async addPlay(@Arg("mediaID", () => ID) mediaID: string) {
-    let media = await MediaModel.findOneAndUpdate(
+  async addPlay(
+    @Ctx() context: Context,
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("listenBrainzToken", () => String, { nullable: true }) listenBrainzToken?: string
+  ) {
+    const newTime = new Date()
+    let media = await MediaModel.findOne({
+      _id: mediaID,
+      acl: authCheck(context.locals.user)
+    })
+
+    if (media) {
+      let trackMetadata: ListenBrainzTrackDictType = {
+        track_name: media.name,
+        media_player: "Lumiere Player",
+        media_player_version: env.VERSION
+      }
+
+      const artistIdx = media.metadata.findIndex((d) => d.name === "artist");
+      if (artistIdx > -1) trackMetadata["artist_name"] = media.metadata[artistIdx].value
+
+      const albumIdx = media.metadata.findIndex((d) => d.name === "album");
+      if (albumIdx > -1) trackMetadata["release_name"] = media.metadata[albumIdx].value
+
+      if (listenBrainzToken && media.mediaType === MediaType.TRACK) {
+        try {
+          const res = await axios.post("https://api.listenbrainz.org/1/submit-listens", {
+            listen_type: "single",
+            payload: [{
+              listened_at: Math.floor(newTime.getTime() / 1000),
+              track_metadata: trackMetadata
+            }]
+          },
+            { headers: { Authorization: `Token ${listenBrainzToken}` } }
+          );
+        } catch (err) {
+          console.log("Scrobble error:", err)
+        }
+      }
+    }
+
+    media = await MediaModel.findOneAndUpdate(
       {
         _id: mediaID,
         "metadata.name": "playCount"
@@ -396,7 +436,7 @@ export class MediaResolvers {
         _id: mediaID,
         "metadata.name": "playDate"
       },
-      { "metadata.$.value": new Date() },
+      { "metadata.$.value": newTime },
       { new: true }
     ).populate({
       path: "parents.parent",
@@ -408,7 +448,7 @@ export class MediaResolvers {
         mediaID,
         {
           $push: {
-            metadata: { name: "playDate", value: new Date() }
+            metadata: { name: "playDate", value: newTime }
           }
         },
         { new: true }
@@ -533,8 +573,11 @@ export class MediaResolvers {
         if (nLocation) {
           const mIdx = nMeta.findIndex((d) => d.name === "location");
           if (mIdx > -1 && (nLocation !== nMeta[mIdx].value)) {
-            if (await moveObject(nMeta[mIdx].value, nLocation))
+            console.log("Moving", nMeta[mIdx].value, nLocation)
+            if (await moveObject(nMeta[mIdx].value, nLocation)) {
               nMeta[mIdx].value = nLocation;
+              console.log("Moved", nLocation)
+            }
           }
         }
       }
