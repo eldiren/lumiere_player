@@ -79,7 +79,6 @@ export const getMediaQuery = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -111,7 +110,6 @@ export const getPlaylistMediaQuery = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -143,7 +141,6 @@ export const getMediaByTypeQuery = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -249,7 +246,6 @@ export const getSearchResultsQuery = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -306,7 +302,6 @@ export const updateMediaMutation = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -391,7 +386,6 @@ export const addMediaMutation = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating
@@ -449,7 +443,6 @@ export const setPermissionsMutation = gql`
           mediaType
           name
         }
-        ancestors
         order
       }
       rating

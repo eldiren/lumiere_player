@@ -130,7 +130,6 @@ export const addAlbum = async (media: Media[]) => {
             $push: {
               parents: {
                 parent: nAlbum._id,
-                ancestors: [nAlbum._id],
                 order: ""
               }
             }
@@ -141,7 +140,6 @@ export const addAlbum = async (media: Media[]) => {
           $push: {
             parents: {
               parent: albumMedia._id,
-              ancestors: [albumMedia._id, ...albumMedia.parents.map((p) => p.parent)],
               order: ""
             }
           }

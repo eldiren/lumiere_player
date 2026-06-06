@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose, { type ObjectId } from "mongoose";
 import { User, UserModel, type Context } from "$lib/server/models/User";
 import { isAdmin } from "$lib/server/util/check-auth";
 import { Media, MediaModel } from "$lib/server/models/Media";
@@ -97,13 +97,13 @@ export class UserResolvers {
     try {
       const res = email
         ? await auth.api.signInEmail({
-            body: { email, password },
-            returnHeaders: true
-          })
+          body: { email, password },
+          returnHeaders: true
+        })
         : await auth.api.signInUsername({
-            body: { username, password },
-            returnHeaders: true
-          });
+          body: { username, password },
+          returnHeaders: true
+        });
 
       if (!res.response) throw new Error("Verify");
 
@@ -226,8 +226,8 @@ export class UserResolvers {
 
     if (!puser) throw new GraphQLError("User not found");
 
-    const updateACL = async (query: any): Promise<Media[] | null> => {
-      await MediaModel.updateMany(query, {
+    const updateACL = async (ids: mongoose.Types.ObjectId[]): Promise<Media[] | null> => {
+      await MediaModel.updateMany({ _id: { $in: ids } }, {
         $pull: {
           acl: {
             userID: new mongoose.Types.ObjectId(principleID)
@@ -236,7 +236,7 @@ export class UserResolvers {
       });
 
       if (roles.length) {
-        await MediaModel.updateMany(query, {
+        await MediaModel.updateMany({ _id: { $in: ids } }, {
           $push: {
             acl: {
               userID: new mongoose.Types.ObjectId(principleID),
@@ -246,7 +246,7 @@ export class UserResolvers {
         });
       }
 
-      return MediaModel.find(query).populate({
+      return MediaModel.find({ _id: { $in: ids } }).populate({
         path: "parents.parent",
         model: "Media"
       });
@@ -255,28 +255,53 @@ export class UserResolvers {
     const uMedia: Media[] = [];
 
     for (let i = 0; i < mediaID.length; i++) {
-      const cmedia = await updateACL({
-        _id: new mongoose.Types.ObjectId(mediaID[i])
-      });
+      const cmedia = await updateACL(
+        [new mongoose.Types.ObjectId(mediaID[i])]
+      );
 
       if (!cmedia) continue;
 
       uMedia.push(cmedia[0]);
 
       if (recursive) {
-        let recursiveQuery = {};
+        let mediaIDs: mongoose.Types.ObjectId[] = [];
 
         if ([MediaType.PLAYLIST, MediaType.COLLECTION].includes(cmedia[0].mediaType)) {
           if (!cmedia[0].smart) {
-            recursiveQuery = {
-              "parents.ancestors": new mongoose.Types.ObjectId(cmedia[0]._id)
-            };
+            const [smartMedia]: { _id: mongoose.Types.ObjectId, ids: mongoose.Types.ObjectId[] }[] = await MediaModel.aggregate([
+              {
+                $match: {
+                  _id: new mongoose.Types.ObjectId(cmedia[0]._id)
+                }
+              },
+              {
+                $graphLookup: {
+                  from: "media",
+                  startWith: "$_id",
+                  connectFromField: "_id",
+                  connectToField: "parents.parent",
+                  as: "descendants"
+                }
+              },
+              {
+                $project: {
+                  ids: {
+                    $concatArrays: [
+                      "$descendants._id"
+                    ]
+                  }
+                }
+              }
+            ]);
+
+            mediaIDs = smartMedia?.ids ?? []
           }
         } else if (cmedia[0].mediaType === MediaType.ALBUM) {
-          recursiveQuery = { album: cmedia[0].name };
+          const albumMedia = await MediaModel.find({ album: cmedia[0].name }).populate("parents.parent");
+          mediaIDs = albumMedia.map((m) => (m._id))
         }
 
-        const media = await updateACL(recursiveQuery);
+        const media = await updateACL(mediaIDs);
 
         if (media) uMedia.push(...media);
       }

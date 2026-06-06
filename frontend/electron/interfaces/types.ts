@@ -19,7 +19,6 @@ export type Media = {
   mediaType: MediaType;
   parents: {
     parent: Media;
-    ancestors: string[];
     order: string;
   }[];
   dateModified: Date;
@@ -124,12 +123,12 @@ export type ytdplVideoInfo = {
   subtitles: {};
   comment_count: number;
   chapters:
-    | {
-        start_time: number;
-        end_time: number;
-        title: string;
-      }[]
-    | null;
+  | {
+    start_time: number;
+    end_time: number;
+    title: string;
+  }[]
+  | null;
   heatmap: string | null;
   like_count: number;
   channel: string;

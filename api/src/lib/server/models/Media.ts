@@ -10,10 +10,6 @@ export class Parent {
   @prop({ ref: () => Media })
   parent!: Ref<Media>;
 
-  @Field(() => [ID], { nullable: "items" })
-  @prop({ type: [mongoose.Types.ObjectId] })
-  ancestors!: mongoose.Types.ObjectId[];
-
   @Field(() => String)
   @prop({ type: String })
   order!: string;
@@ -74,7 +70,7 @@ export class MediaACL {
   userID!: mongoose.Types.ObjectId;
 
   @prop({ type: [Number] })
-  role!: number[];
+  roles!: number[];
 }
 
 @modelOptions({ schemaOptions: { collection: "media" } })

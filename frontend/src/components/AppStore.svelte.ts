@@ -880,7 +880,6 @@ export class MediaListStore {
                 mediaType: MediaType.Collection
               } as Media,
               order: "",
-              ancestors: [cItem._id]
             }
           ]
         });

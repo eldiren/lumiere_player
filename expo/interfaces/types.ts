@@ -54,7 +54,6 @@ export type MediaItemType = {
   mediaType: MediaType;
   parents: {
     parent: MediaItemType;
-    ancestors: string[];
     order: string;
   }[];
   dateModified: Date;
