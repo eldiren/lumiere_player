@@ -9,7 +9,7 @@ import { Slider } from "react-native-awesome-slider";
 import { useSharedValue } from "react-native-reanimated";
 import { useEventListener } from "expo";
 import { useMemo, useState, useRef } from "react";
-import BottomSheet, { BottomSheetFlatList } from "@gorhom/bottom-sheet";
+import BottomSheet, { BottomSheetFlatList } from "@expo/ui/community/bottom-sheet";
 import { colors } from "@/utils";
 
 import {

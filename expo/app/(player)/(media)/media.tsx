@@ -36,59 +36,58 @@ const MediaList: React.FC = () => {
   }, [search, media]);
 
   return (
-    <View className="flex flex-1 justify-center bg-neutral-200 dark:bg-neutral-900">
-      <FlatList
-        contentInsetAdjustmentBehavior="automatic"
-        data={filteredMedia}
-        initialNumToRender={10}
-        renderItem={({ item }) => (
-          <MediaListItem
-            media={item}
-            onMediaPress={() => {
-              switch (item.mediaType) {
-                case MediaType.TRACK:
-                case MediaType.VIDEO:
-                  setPlayerMedia(item, IDLibrary, media);
-                  break;
-                case MediaType.PLAYLIST:
-                case MediaType.ALBUM:
-                case MediaType.COLLECTION:
-                  router.push({
-                    pathname: "/playlist",
-                    params: { name: item.name, playlistId: item._id }
-                  });
-                  break;
-              }
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View className="flex flex-1 items-center justify-center">
-            {loading ? null : (
-              <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
-            )}
-          </View>
-        }
-        ListFooterComponent={() => (
-          <View>
-            {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
-          </View>
-        )}
-        onEndReached={() => {
-          if (loading || !media.length) return;
+    <FlatList
+      className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
+      contentInsetAdjustmentBehavior="automatic"
+      data={filteredMedia}
+      initialNumToRender={10}
+      renderItem={({ item }) => (
+        <MediaListItem
+          media={item}
+          onMediaPress={() => {
+            switch (item.mediaType) {
+              case MediaType.TRACK:
+              case MediaType.VIDEO:
+                setPlayerMedia(item, IDLibrary, media);
+                break;
+              case MediaType.PLAYLIST:
+              case MediaType.ALBUM:
+              case MediaType.COLLECTION:
+                router.push({
+                  pathname: "/playlist",
+                  params: { name: item.name, playlistId: item._id }
+                });
+                break;
+            }
+          }}
+        />
+      )}
+      ListEmptyComponent={
+        <View className="flex flex-1 items-center justify-center">
+          {loading ? null : (
+            <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
+          )}
+        </View>
+      }
+      ListFooterComponent={() => (
+        <View>
+          {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
+        </View>
+      )}
+      onEndReached={() => {
+        if (loading || !media.length) return;
 
-          getPlaylistMedia({
-            playlist: {
-              id: IDLibrary,
-              name: "Library",
-              mediaType: MediaType.PLAYLIST
-            },
-            limit: 10,
-            mediaID: media.slice(-1)[0]._id
-          });
-        }}
-      />
-    </View>
+        getPlaylistMedia({
+          playlist: {
+            id: IDLibrary,
+            name: "Library",
+            mediaType: MediaType.PLAYLIST
+          },
+          limit: 10,
+          mediaID: media.slice(-1)[0]._id
+        });
+      }}
+    />
   );
 };
 

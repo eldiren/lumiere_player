@@ -25,12 +25,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.4.5",
+  version: "0.4.6",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",
   userInterfaceStyle: "automatic",
-  newArchEnabled: true,
   ios: {
     supportsTablet: true,
     bundleIdentifier: getUniqueIdentifier(),
@@ -62,6 +61,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     "expo-web-browser",
     "expo-font",
+    "expo-image",
+    "expo-status-bar",
     [
       "expo-splash-screen",
       {

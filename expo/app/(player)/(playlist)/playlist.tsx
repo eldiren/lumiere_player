@@ -37,71 +37,70 @@ const Playlist: React.FC = () => {
   }, [search, media]);
 
   return (
-    <View className="flex flex-1 justify-center bg-neutral-200 dark:bg-neutral-900">
-      <FlatList
-        contentInsetAdjustmentBehavior="automatic"
-        data={filteredMedia}
-        initialNumToRender={10}
-        renderItem={({ item }) => (
-          <MediaListItem
-            media={item}
-            onMediaPress={() => {
-              switch (item.mediaType) {
-                case MediaType.TRACK:
-                case MediaType.VIDEO:
-                  setPlayerMedia(item, params.playlistId, media);
-                  break;
-                case MediaType.PLAYLIST:
-                case MediaType.ALBUM:
-                case MediaType.COLLECTION:
-                  router.push({
-                    pathname: "/playlist",
-                    params: { name: item.name, playlistId: item._id }
-                  });
-                  break;
-              }
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View className="flex flex-1 items-center justify-center">
-            {loading ? null : (
-              <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
-            )}
-          </View>
-        }
-        ListFooterComponent={() => (
-          <View>
-            {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
-          </View>
-        )}
-        refreshing={refreshing}
-        onRefresh={() => {
-          refreshPlaylistMedia({
-            playlist: {
-              id: params.playlistId,
-              name: params.name,
-              mediaType: MediaType.PLAYLIST
-            },
-            limit: 10,
-            mediaID: ""
-          });
-        }}
-        onEndReached={() => {
-          if (loading || !media.length || refreshing) return;
+    <FlatList
+      className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
+      contentInsetAdjustmentBehavior="automatic"
+      data={filteredMedia}
+      initialNumToRender={10}
+      renderItem={({ item }) => (
+        <MediaListItem
+          media={item}
+          onMediaPress={() => {
+            switch (item.mediaType) {
+              case MediaType.TRACK:
+              case MediaType.VIDEO:
+                setPlayerMedia(item, params.playlistId, media);
+                break;
+              case MediaType.PLAYLIST:
+              case MediaType.ALBUM:
+              case MediaType.COLLECTION:
+                router.push({
+                  pathname: "/playlist",
+                  params: { name: item.name, playlistId: item._id }
+                });
+                break;
+            }
+          }}
+        />
+      )}
+      ListEmptyComponent={
+        <View className="flex flex-1 items-center justify-center">
+          {loading ? null : (
+            <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
+          )}
+        </View>
+      }
+      ListFooterComponent={() => (
+        <View>
+          {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
+        </View>
+      )}
+      refreshing={refreshing}
+      onRefresh={() => {
+        refreshPlaylistMedia({
+          playlist: {
+            id: params.playlistId,
+            name: params.name,
+            mediaType: MediaType.PLAYLIST
+          },
+          limit: 10,
+          mediaID: ""
+        });
+      }}
+      onEndReached={() => {
+        if (loading || !media.length || refreshing) return;
 
-          getPlaylistMedia({
-            playlist: {
-              id: params.playlistId,
-              name: params.name,
-              mediaType: MediaType.PLAYLIST
-            },
-            limit: 10,
-            mediaID: media.slice(-1)[0]._id
-          });
-        }}
-      />
-    </View>
+        getPlaylistMedia({
+          playlist: {
+            id: params.playlistId,
+            name: params.name,
+            mediaType: MediaType.PLAYLIST
+          },
+          limit: 10,
+          mediaID: media.slice(-1)[0]._id
+        });
+      }}
+    />
   );
 };
 

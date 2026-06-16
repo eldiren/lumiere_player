@@ -7,14 +7,14 @@ const PlaylistLayout = () => {
       <Stack.Screen
         name="playlists"
         options={{
-          headerTitle: "Playlists",
+          title: "Playlists",
           ...largeHeader
         }}
       />
       <Stack.Screen
         name="playlist"
         options={({ route }) => ({
-          headerTitle: route.params?.name ?? "Playlist",
+          title: route.params?.name ?? "Playlist",
           ...largeHeader
         })}
       />

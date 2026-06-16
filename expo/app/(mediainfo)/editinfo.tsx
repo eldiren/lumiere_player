@@ -10,7 +10,7 @@ import { useAuthStore } from "@/hooks/useAuthStore";
 import { Checkbox } from "expo-checkbox";
 import Tags from "@/components/Tags";
 import AppSlider from "@/components/AppSlider";
-import { Picker } from "@react-native-picker/picker";
+import { Picker } from "@expo/ui/community/picker";
 
 import {
   View,

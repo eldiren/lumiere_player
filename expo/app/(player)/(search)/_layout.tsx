@@ -7,7 +7,7 @@ const SearchLayout = () => {
       <Stack.Screen
         name="search"
         options={{
-          headerTitle: "Search",
+          title: "Search",
           ...largeHeader
         }}
       />

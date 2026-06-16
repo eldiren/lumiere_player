@@ -10,7 +10,7 @@ const MediaLayout = () => {
       <Stack.Screen
         name="media"
         options={{
-          headerTitle: "Media",
+          title: "Media",
           ...largeHeader
         }}
       />
