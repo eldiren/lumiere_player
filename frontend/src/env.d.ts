@@ -2,6 +2,24 @@
 
 import type { Media, MediaAddType, MediaInput } from "./interfaces/media";
 
+export type RemoteCommand =
+  | { type: "playMedia"; mediaID: string }
+  | { type: "playPause" }
+  | { type: "next" }
+  | { type: "prev" }
+  | { type: "seek"; time: number }
+  | { type: "setVolume"; value: number }
+  | { type: "getStatus" };
+
+export type RemoteStatus = {
+  type: "status";
+  media: { _id: string; name: string; artist: string; album: string; artwork: string } | null;
+  isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  volume: number;
+};
+
 interface ImportMetaEnv {
   // more env variables...
 }
@@ -15,7 +33,13 @@ declare global {
     api: {
       onOpenFile: (callback: (data: Media) => void) => void;
       onPreferences: (
-        callback: (data: { mediaDir: string; apiUrl: string; storageUrl: string }) => void
+        callback: (data: {
+          mediaDir: string;
+          apiUrl: string;
+          storageUrl: string;
+          listenBrainzToken?: string;
+          remoteAddress?: string;
+        }) => void
       ) => void;
       onSyncMedia: (
         callback: (data: { processPath: string; addType: MediaAddType; files: string[] }) => void
@@ -44,6 +68,8 @@ declare global {
       invokeSaveTestRun: (data: Media[]) => Promise<void>;
       onAddMediaProgress: (callback: (data: { progress: number; file: string }) => void) => void;
       onYoutubeProgress: (callback: (data: { vID: string; progress: number }) => void) => void;
+      onRemoteCommand: (callback: (command: RemoteCommand) => void) => void;
+      sendRemoteStatus: (data: RemoteStatus) => void;
     };
   }
 }

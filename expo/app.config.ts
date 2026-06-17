@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.4.6",
+  version: "0.4.7",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",
@@ -35,7 +35,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: getUniqueIdentifier(),
     associatedDomains: ["webcredentials:player.example.com"],
     infoPlist: {
-      ITSAppUsesNonExemptEncryption: false
+      ITSAppUsesNonExemptEncryption: false,
+      NSLocalNetworkUsageDescription:
+        "Lumiere Player uses the local network to discover and control desktop players.",
+      NSBonjourServices: ["_lumiereplayer._tcp"]
     }
   },
   android: {
@@ -44,7 +47,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: "./assets/images/adaptive-icon.png",
       backgroundColor: "#ffffff"
     },
-    predictiveBackGestureEnabled: true
+    predictiveBackGestureEnabled: true,
+    permissions: [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_WIFI_STATE",
+      "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+    ]
   },
   web: {
     bundler: "metro",

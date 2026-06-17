@@ -41,7 +41,7 @@
     <i class="material-icons text-zinc-800 dark:text-zinc-200">settings</i>
   </Button.Root>
   <div class="flex h-full flex-col items-center justify-center gap-4 overflow-hidden">
-    <img src={LumiereLogo} class="w-[170px]" alt="Lumiere Player Logo" />
+    <img src={LumiereLogo} class="w-42.5" alt="Lumiere Player Logo" />
     <FormInput
       class="w-8/10 max-w-52"
       error={!!validationErrors.username}

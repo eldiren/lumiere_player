@@ -104,6 +104,7 @@ export const apiUrl = writable(localStorage.getItem("apiUrl") || "");
 export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
 export const listenBrainzToken = writable(localStorage.getItem("listenBrainzToken") || "");
 export const mediaDir = writable(localStorage.getItem("mediaDir") || "");
+export const remoteAddress = writable("");
 
 export const createPlayer = () => {
   let accumulatedTime = 0;

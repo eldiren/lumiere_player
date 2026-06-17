@@ -34,6 +34,10 @@ const MainLayout = () => {
           <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="search" />} />
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="(remote)">
+          <NativeTabs.Trigger.Label>Remote</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="settings-remote" />} />
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(settings)">
           <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="settings" />} />

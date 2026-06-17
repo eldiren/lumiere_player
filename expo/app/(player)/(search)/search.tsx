@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { View, FlatList, Text, ActivityIndicator } from "react-native";
 import MediaListItem from "@/components/MediaListItem";
 import { useAppProvider } from "@/components/AppProvider";
+import { useRemote } from "@/components/RemoteProvider";
 import { debounce } from "lodash";
 import { useStore } from "@/components/AppStore";
 import { colors } from "@/utils";
@@ -11,6 +12,7 @@ import { router } from "expo-router";
 
 const Search: React.FC = () => {
   const { setPlayerMedia } = useAppProvider();
+  const { isRemoteActive, playOnRemote } = useRemote();
   const searchOffset = useRef(0);
   const { data: media, searchMedia, loading, finishedResults } = useStore();
   const search = useNavigationSearch({
@@ -49,7 +51,8 @@ const Search: React.FC = () => {
             switch (item.mediaType) {
               case MediaType.TRACK:
               case MediaType.VIDEO:
-                setPlayerMedia(item, "", media);
+                if (isRemoteActive) playOnRemote(item._id);
+                else setPlayerMedia(item, "", media);
                 break;
               case MediaType.PLAYLIST:
               case MediaType.ALBUM:

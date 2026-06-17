@@ -31,5 +31,8 @@ contextBridge.exposeInMainWorld("api", {
       callback(args);
     }),
   onYoutubeProgress: (callback) =>
-    ipcRenderer.on("onYoutubeProgress", (_event, args) => callback(args))
+    ipcRenderer.on("onYoutubeProgress", (_event, args) => callback(args)),
+  onRemoteCommand: (callback) =>
+    ipcRenderer.on("onRemoteCommand", (_event, args) => callback(args)),
+  sendRemoteStatus: (data) => ipcRenderer.send("remoteStatus", data)
 } satisfies Window["api"]);

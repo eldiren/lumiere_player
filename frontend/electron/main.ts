@@ -8,6 +8,9 @@ import * as mime from "mime-types";
 import { IAudioMetadata, parseFile } from "music-metadata";
 import { randomUUID } from "crypto";
 import axios from "axios";
+import Bonjour from "bonjour-service";
+import os from "node:os";
+import { WebSocketServer, WebSocket } from "ws";
 
 import {
   isDev,
@@ -20,6 +23,22 @@ import {
 } from "./utils.js";
 
 const storage = new Store();
+const bonjour = new Bonjour();
+
+// Remote-play control server: mobile clients connect over the LAN and send
+// playback commands; we forward them to the renderer and broadcast playback
+// status back. The port matches the Bonjour advertisement below.
+const REMOTE_PORT = 4555;
+const remoteClients = new Set<WebSocket>();
+let remoteServer: WebSocketServer | null = null;
+let lastRemoteStatus: unknown = null;
+
+const broadcastRemoteStatus = (status: unknown) => {
+  const payload = JSON.stringify(status);
+  for (const client of remoteClients) {
+    if (client.readyState === WebSocket.OPEN) client.send(payload);
+  }
+};
 
 app.on("ready", async () => {
   const mainWindow = new BrowserWindow({
@@ -61,6 +80,51 @@ app.on("ready", async () => {
     mainWindow.show();
     if (isDev()) mainWindow.webContents.openDevTools();
     splashWindow.close();
+
+    bonjour.publish({
+      name: `${os.hostname()} Lumiere Player`,
+      type: "lumiereplayer",
+      port: REMOTE_PORT
+    });
+
+    if (!remoteServer) {
+      remoteServer = new WebSocketServer({ port: REMOTE_PORT });
+
+      remoteServer.on("connection", (socket) => {
+        remoteClients.add(socket);
+
+        // Bring a freshly connected remote up to date, then ask the renderer
+        // to re-emit so we capture anything that changed since the last push.
+        if (lastRemoteStatus) socket.send(JSON.stringify(lastRemoteStatus));
+        mainWindow.webContents.send("onRemoteCommand", { type: "getStatus" });
+
+        socket.on("message", (raw) => {
+          let command: unknown;
+          try {
+            command = JSON.parse(raw.toString());
+          } catch {
+            return;
+          }
+          mainWindow.webContents.send("onRemoteCommand", command);
+        });
+
+        socket.on("close", () => remoteClients.delete(socket));
+        socket.on("error", () => remoteClients.delete(socket));
+      });
+
+      remoteServer.on("error", (err) => console.error("Remote server error:", err));
+
+      // The renderer pushes playback status here; relay it to every remote.
+      ipcMain.on("remoteStatus", (_event, status) => {
+        lastRemoteStatus = status;
+        broadcastRemoteStatus(status);
+      });
+    }
+  });
+
+  app.on("before-quit", () => {
+    for (const client of remoteClients) client.close();
+    remoteServer?.close();
   });
 
   // Right click and spellcheck
@@ -140,18 +204,19 @@ app.on("ready", async () => {
                 mediaDir: getLocalRoot(),
                 apiUrl: getApiUrl(),
                 storageUrl: getStorageUrl(),
-                listenBrainzToken: getListenBrainzToken()
+                listenBrainzToken: getListenBrainzToken(),
+                remoteAddress: getRemoteAddress()
               });
             }
           },
           ...(isMac()
             ? ([
-              { type: "separator" },
-              { role: "services" },
-              { type: "separator" },
-              { role: "hide" },
-              { role: "unhide" }
-            ] as any)
+                { type: "separator" },
+                { role: "services" },
+                { type: "separator" },
+                { role: "hide" },
+                { role: "unhide" }
+              ] as any)
             : []),
           { type: "separator" },
           { role: "quit" }
@@ -312,6 +377,20 @@ const getListenBrainzToken = (): string => {
   const listenBrainzToken = storage.get("listenBrainzToken");
 
   return typeof listenBrainzToken === "string" ? listenBrainzToken : "";
+};
+
+// The LAN address mobile devices use to connect for remote play. We surface the
+// first non-internal IPv4 interface; falls back to the hostname if none found.
+const getRemoteAddress = (): string => {
+  const interfaces = os.networkInterfaces();
+
+  for (const name of Object.keys(interfaces)) {
+    for (const iface of interfaces[name] ?? []) {
+      if (iface.family === "IPv4" && !iface.internal) return `${iface.address}:${REMOTE_PORT}`;
+    }
+  }
+
+  return `${os.hostname()}:${REMOTE_PORT}`;
 };
 
 ipcMain.handle("invokeLocalMediaPick", async () => {

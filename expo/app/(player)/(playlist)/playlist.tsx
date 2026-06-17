@@ -4,12 +4,14 @@ import { View, FlatList, Text, ActivityIndicator } from "react-native";
 import { MediaType } from "@/interfaces/types";
 import MediaListItem from "@/components/MediaListItem";
 import { useAppProvider } from "@/components/AppProvider";
+import { useRemote } from "@/components/RemoteProvider";
 import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/components/AppStore";
 import { colors } from "@/utils";
 
 const Playlist: React.FC = () => {
   const { setPlayerMedia } = useAppProvider();
+  const { isRemoteActive, playOnRemote } = useRemote();
   const params = useLocalSearchParams<{ name: string; playlistId: string }>();
   const { data: media, getPlaylistMedia, refreshPlaylistMedia, loading, refreshing } = useStore();
   const search = useNavigationSearch({
@@ -49,7 +51,8 @@ const Playlist: React.FC = () => {
             switch (item.mediaType) {
               case MediaType.TRACK:
               case MediaType.VIDEO:
-                setPlayerMedia(item, params.playlistId, media);
+                if (isRemoteActive) playOnRemote(item._id);
+                else setPlayerMedia(item, params.playlistId, media);
                 break;
               case MediaType.PLAYLIST:
               case MediaType.ALBUM:

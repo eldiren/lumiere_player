@@ -1,5 +1,6 @@
 import "@/global.css";
 import { AppProvider } from "@/components/AppProvider";
+import { RemoteProvider } from "@/components/RemoteProvider";
 import { Stack } from "expo-router";
 import Toast from "react-native-toast-message";
 import { useAuthStore } from "@/hooks/useAuthStore";
@@ -52,8 +53,10 @@ const LayoutStacks = () => {
 const MainLayout = () => {
   return (
     <AppProvider>
-      <LayoutStacks />
-      <Toast />
+      <RemoteProvider>
+        <LayoutStacks />
+        <Toast />
+      </RemoteProvider>
     </AppProvider>
   );
 };

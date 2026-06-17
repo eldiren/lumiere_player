@@ -14,6 +14,7 @@
   import { getUserInfoQuery } from "../graphql";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import { get } from "svelte/store";
 
   import {
     apiUrl,
@@ -25,7 +26,10 @@
     notificationDrawerOpen,
     openPreferences,
     player,
-    storageUrl
+    remoteAddress,
+    storageUrl,
+    toggleNextMedia,
+    togglePrevMedia
   } from "./AppStore.svelte";
 
   let lastID = $state("");
@@ -59,10 +63,75 @@
       mediaDir.set(data.mediaDir);
       apiUrl.set(data.apiUrl);
       storageUrl.set(data.storageUrl);
+      if (data.remoteAddress) remoteAddress.set(data.remoteAddress);
 
       openPreferences.set(true);
     });
+
+    // Remote play: act on commands sent by a mobile device over the LAN.
+    window.api.onRemoteCommand((command) => {
+      switch (command.type) {
+        case "playMedia":
+          // Loading the media swaps the player source; flip to playing so the
+          // freshly loaded track auto-plays via the video's onloadeddata.
+          MediaListStore.getMedia(command.mediaID, true);
+          if (!get(player).isPlaying) player.play();
+          break;
+        case "playPause":
+          player.play();
+          break;
+        case "next":
+          toggleNextMedia.set(true);
+          break;
+        case "prev":
+          togglePrevMedia.set(true);
+          break;
+        case "seek":
+          player.seek(command.time);
+          break;
+        case "setVolume":
+          player.setVolume(command.value);
+          break;
+        case "getStatus":
+          pushRemoteStatus();
+          break;
+      }
+    });
   }
+
+  // Mirror the current playback state to any connected remotes.
+  const pushRemoteStatus = () => {
+    if (typeof window.api === "undefined") return;
+
+    const m = get(currentMedia);
+    const p = get(player);
+    const meta = (name: string) => m.metadata?.find((e: any) => e.name === name)?.value;
+    const artwork = meta("artwork");
+
+    window.api.sendRemoteStatus({
+      type: "status",
+      media: m._id
+        ? {
+            _id: m._id,
+            name: m.name,
+            artist: meta("artist") || "",
+            album: meta("album") || "",
+            artwork: (Array.isArray(artwork) ? artwork[0] : artwork) || m.artwork?.[0] || ""
+          }
+        : null,
+      isPlaying: p.isPlaying,
+      currentTime: p.currentTime,
+      duration: p.duration,
+      volume: p.volume
+    });
+  };
+
+  $effect(() => {
+    // Re-run whenever playback state changes so the remote stays in sync.
+    void $currentMedia;
+    void $player;
+    pushRemoteStatus();
+  });
 
   $effect(() => {
     let mediaUri = "";
