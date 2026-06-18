@@ -267,6 +267,27 @@ export type QuickAddVars = {
   mediaID: string[];
 };
 
+export type RecommendationItem = {
+  media: Media;
+  inLibrary: boolean;
+  source: string;
+};
+
+export type Recommendations = {
+  albums: RecommendationItem[];
+  artists: RecommendationItem[];
+  songs: RecommendationItem[];
+};
+
+export type GetRecommendationsData = {
+  getRecommendations: Recommendations;
+};
+
+export type GetRecommendationsVars = {
+  listenBrainzToken?: string;
+  limit?: number;
+};
+
 export type LocalPlaylist = {
   _id: string;
   name: string;

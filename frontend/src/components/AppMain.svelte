@@ -2,6 +2,7 @@
   import Nav from "./Nav.svelte";
   import AppPlayer from "./AppPlayer.svelte";
   import AppMediaList from "./AppMediaList.svelte";
+  import AppRecommendations from "./AppRecommendations.svelte";
   import AppPlaylist from "./AppPlaylist.svelte";
   import AppPreferences from "./AppPreferences.svelte";
   import AppSearch from "./AppSearch.svelte";
@@ -17,6 +18,7 @@
   import { get } from "svelte/store";
 
   import {
+    activeView,
     apiUrl,
     appDrawerOpen,
     currentMedia,
@@ -43,6 +45,12 @@
   ];
 
   let selectedTab = $state(tabs[0]);
+
+  $effect(() => {
+    // On mobile the recommendations view lives in the Media tab area, so focus
+    // that tab when the user opens recommendations from the Playlist tab.
+    if ($activeView === "recommendations") selectedTab = tabs[0];
+  });
 
   $effect(() => {
     if ($currentUser._id) {
@@ -196,7 +204,11 @@
             style={`display: ${selectedTab.label === "Media" ? "grid" : "none"}`}
             id="mobileMedia"
             class="flex-1 overflow-hidden">
-            <AppMediaList class="overflow-y-scroll" />
+            {#if $activeView === "recommendations"}
+              <AppRecommendations class="overflow-y-scroll" />
+            {:else}
+              <AppMediaList class="overflow-y-scroll" />
+            {/if}
             <AppCtrls />
           </div>
           <div
@@ -248,7 +260,11 @@
             id="rightSection"
             class="grid h-full overflow-hidden"
             style="grid-template-rows: 1fr auto;">
-            <AppMediaList class="overflow-y-scroll" />
+            {#if $activeView === "recommendations"}
+              <AppRecommendations class="overflow-y-scroll" />
+            {:else}
+              <AppMediaList class="overflow-y-scroll" />
+            {/if}
             <div><AppCtrls /></div>
           </section>
         </div>

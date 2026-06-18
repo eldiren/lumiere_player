@@ -4,12 +4,19 @@
   import Dropzone from "svelte-file-dropzone";
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
-  import { navNotifications, isDarkMode, MediaListStore, collectionStack } from "./AppStore.svelte";
+  import {
+    navNotifications,
+    isDarkMode,
+    MediaListStore,
+    collectionStack,
+    activeView
+  } from "./AppStore.svelte";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
     type CreateMediaUrlsMutationData,
     type CreateMediaUrlsMutationVars,
+    type PlaylistClient,
     MediaType,
     IDAlbums,
     IDLibrary,
@@ -26,6 +33,12 @@
   let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
   let database = new MediaListStore();
+
+  // Switch the right-hand pane back to the media list and open a playlist.
+  const goToPlaylist = (playlist: PlaylistClient) => {
+    activeView.set("media");
+    collectionStack.reset(playlist);
+  };
 
   $effect(() => {
     database.getPlaylists();
@@ -92,7 +105,7 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            collectionStack.reset({
+            goToPlaylist({
               id: IDLibrary,
               name: "Library",
               mediaType: MediaType.Playlist,
@@ -104,7 +117,7 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            collectionStack.reset({
+            goToPlaylist({
               id: IDAlbums,
               name: "Albums",
               mediaType: MediaType.Playlist,
@@ -116,12 +129,18 @@
         <Button.Root
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() =>
-            collectionStack.reset({
+            goToPlaylist({
               id: IDQuickPlay,
               name: "Quick Play",
               mediaType: MediaType.Playlist,
               offsetID: ""
             })}>Quick Play</Button.Root>
+      </li>
+      <Separator.Root class="w-full border-b-2 border-zinc-600" />
+      <li class="w-full">
+        <Button.Root
+          class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+          onclick={() => activeView.set("recommendations")}>Recommendations</Button.Root>
       </li>
     </Dropzone>
     <div class="mt-4 flex flex-row items-center">
@@ -147,7 +166,7 @@
           <Button.Root
             class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
             onclick={() =>
-              collectionStack.reset({
+              goToPlaylist({
                 id: p._id,
                 name: p.name,
                 mediaType: p.mediaType,

@@ -1,4 +1,6 @@
 import { Media, Metadata, MediaModel } from "$lib/server/models/Media";
+import type { Context } from "$lib/server/models/User";
+import { PlayDataModel } from "$lib/server/models/PlayData";
 import { S3Client, CopyObjectCommand, DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { MeiliSearch } from "meilisearch";
@@ -8,7 +10,6 @@ import { authCheck } from "$lib/server/util/check-auth";
 import axios from "axios";
 import mongoose, { MongooseError } from "mongoose";
 import ytdl from "@distube/ytdl-core";
-import type { Context } from "$lib/server/models/User";
 import { addLocation, addAlbum, MediaUpdateType, MediaType, type ListenBrainzTrackDictType } from "$lib/server/util/media";
 import { env } from "$env/dynamic/private";
 import { GraphQLError } from "graphql";
@@ -457,6 +458,12 @@ export class MediaResolvers {
         model: "Media"
       });
     }
+
+    await PlayDataModel.collection.insertOne({
+      mediaID: new ObjectId(mediaID),
+      userID: new ObjectId(context.locals.user._id),
+      playDate: new Date()
+    });
 
     if (media) return addLocation([media])[0];
     else throw new Error("Media not found.");

@@ -178,6 +178,74 @@ export const addPlayMutation = gql`
   }
 `;
 
+export const getRecommendationsQuery = gql`
+  query getRecommendations($listenBrainzToken: String, $limit: Int) {
+    getRecommendations(listenBrainzToken: $listenBrainzToken, limit: $limit) {
+      albums {
+        inLibrary
+        source
+        media {
+          _id
+          name
+          mediaType
+          rating
+          parents {
+            parent {
+              _id
+              mediaType
+              name
+            }
+            order
+          }
+          metadata {
+            name
+            value
+          }
+          artwork
+        }
+      }
+      artists {
+        inLibrary
+        source
+        media {
+          _id
+          name
+          mediaType
+          rating
+          metadata {
+            name
+            value
+          }
+          artwork
+        }
+      }
+      songs {
+        inLibrary
+        source
+        media {
+          _id
+          name
+          mediaType
+          rating
+          parents {
+            parent {
+              _id
+              mediaType
+              name
+            }
+            order
+          }
+          metadata {
+            name
+            value
+          }
+          artwork
+        }
+      }
+    }
+  }
+`;
+
 export const createMediaUrlsMutation = gql`
   mutation createMediaUrls($fileNames: [String]!) {
     createMediaUrls(fileNames: $fileNames)

@@ -13,7 +13,7 @@ services:
     build:
       context: .
       target: api
-    image: registry.example.com/lolumi/lumiere_player_api:0.4.7
+    image: registry.example.com/lolumi/lumiere_player_api:0.4.8
     environment:
       - MONGODB=${PLAYER_MONGODB_URI}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
