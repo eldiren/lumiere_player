@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.4.8",
+  version: "0.4.9",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",

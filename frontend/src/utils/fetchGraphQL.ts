@@ -16,12 +16,12 @@ export const fetchGraphQL = async <TData, TVars>(
 
   let res:
     | AxiosResponse<
-        {
-          data: TData;
-          errors?: any[];
-        },
-        any
-      >
+      {
+        data: TData;
+        errors?: any[];
+      },
+      any
+    >
     | undefined;
 
   try {
@@ -39,7 +39,6 @@ export const fetchGraphQL = async <TData, TVars>(
   }
 
   if (!res) throw new Error(JSON.stringify({ general: "Unknown" }, null, 2));
-
   if (res.data.errors) {
     if (res.data.errors[0].extensions?.code === "UNAUTHENTICATED") {
       currentUser.set(emptyUser);

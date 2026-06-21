@@ -172,7 +172,10 @@ export const createPlayer = () => {
       if (accumulatedTime > 60 || accumulatedTime > video.duration * 0.4) {
         addedPlay = true;
         accumulatedTime = 0;
-        emit("addPlay", { mediaID: get(currentMedia)._id, listenBrainzToken: get(listenBrainzToken) });
+        emit("addPlay", {
+          mediaID: get(currentMedia)._id,
+          listenBrainzToken: get(listenBrainzToken)
+        });
       }
     }
 
@@ -424,22 +427,39 @@ export class MediaListStore {
 
       editMedia.update((eMedia) => eMedia.map((m) => (m._id === updatedDoc._id ? updatedDoc : m)));
       if (updatedDoc._id === cMedia._id) currentMedia.set({ ...cMedia, ...updatedDoc });
-      this.data = this.data.map((m) => (m._id === updatedDoc._id ? updatedDoc : m));
+
+      const protectedView =
+        [IDLibrary, IDAlbums].includes(this.playlist.id) ||
+        this.playlist.mediaType === MediaType.Album;
+
+      // Quick Play (and other client-side lists) track membership in the playlists collection,
+      // not in the media's parents — so check both sources before dropping the item.
+      const localList = MediaListStore.playlistsColl?.findOne({ _id: this.playlist.id });
+      const isMember =
+        updatedDoc.parents.some((p) => p.parent._id === this.playlist.id) ||
+        (localList?.items.includes(updatedDoc._id) ?? false);
+
+      if (protectedView || isMember)
+        this.data = this.data.map((m) => (m._id === updatedDoc._id ? updatedDoc : m));
+      else this.data = this.data.filter((m) => m._id !== updatedDoc._id);
 
       MediaListStore.lokidb.saveDatabase();
     });
 
     MediaListStore.mediaColl.on("delete", (updatedDoc: Media) => {
-      console.log("Media deleted:", updatedDoc);
-      //const cMedia = get(currentMedia);
-      //if (updatedDoc._id === cMedia._id) currentMedia.set({ ...cMedia, ...updatedDoc });
-      //this.data.map((m) => (m._id === updatedDoc._id ? updatedDoc : m));
-      //MediaListStore.lokidb.saveDatabase();
+      const cMedia = get(currentMedia);
+      if (updatedDoc._id === cMedia._id) currentMedia.set({ ...emptyMedia });
+      const mIdx = this.data.findIndex((m) => m._id === updatedDoc._id);
+      if (mIdx > -1) this.data.splice(mIdx, 1);
+
+      MediaListStore.lokidb.saveDatabase();
     });
 
     MediaListStore.playlistsColl.on("update", (updatedList: LocalPlaylist) => {
-      if (this.playlist.id === updatedList._id)
-        this.data = [...this.data, ...this.resolveMedia(updatedList._id)];
+      if (this.playlist.id === updatedList._id) {
+        const nMedia = [...this.data, ...this.resolveMedia(updatedList._id)];
+        this.data = this.getUniqueEntries(nMedia);
+      }
 
       MediaListStore.lokidb.saveDatabase();
     });
@@ -478,6 +498,19 @@ export class MediaListStore {
     }
   }
 
+  getUniqueEntries(items: Media[]) {
+    const uniqueItms = new Set();
+
+    items = items.filter((itm) => {
+      if (uniqueItms.has(itm._id)) return false;
+
+      uniqueItms.add(itm._id);
+      return true;
+    });
+
+    return items;
+  }
+
   resolveMedia(pID: string) {
     let mItems: Media[] = [];
 
@@ -492,7 +525,7 @@ export class MediaListStore {
         mItem && mItems.push(mItem);
       });
 
-    return mItems;
+    return this.getUniqueEntries(mItems);
   }
 
   static addStorageMedia(mID: string, loc: string) {
@@ -603,6 +636,15 @@ export class MediaListStore {
       }
     });
   }
+  inQuickPlay(mediaID: string) {
+    let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
+      _id: IDQuickPlay
+    });
+
+    if (pList) return pList.items.includes(mediaID);
+
+    return false;
+  }
   getPlaylistMedia(vars: GetPlaylistMediaVars) {
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
       _id: vars.playlist.id
@@ -621,7 +663,7 @@ export class MediaListStore {
       this.data = this.resolveMedia(vars.playlist.id);
       this.fetching = !changeListExists;
 
-      if (changeListExists) return;
+      //if (changeListExists) return;
     } else {
       pList =
         MediaListStore.playlistsColl.insert({
@@ -801,7 +843,7 @@ export class MediaListStore {
     });
 
     fetchGraphQL<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
-      .then(() => {})
+      .then(() => { })
       .catch(() => {
         if (MediaListStore.mutationsColl) {
           MediaListStore.mutationsColl.insert({
@@ -881,7 +923,7 @@ export class MediaListStore {
                 name: cItem.name,
                 mediaType: MediaType.Collection
               } as Media,
-              order: "",
+              order: ""
             }
           ]
         });
@@ -923,6 +965,14 @@ export class MediaListStore {
       _id: vars.collectionID
     });
 
+    // Drop the local membership first so the mediaColl update handler below sees up-to-date
+    // membership — Quick Play and other client-side lists are tracked here, not in parents.
+    if (pList) {
+      pList.items = pList.items.filter((itm) => !vars.mediaID.includes(itm));
+
+      MediaListStore.playlistsColl.update(pList);
+    }
+
     vars.mediaID.forEach((mID) => {
       const mItem = MediaListStore.mediaColl.findOne({ _id: mID });
 
@@ -933,12 +983,6 @@ export class MediaListStore {
         });
       }
     });
-
-    if (pList) {
-      pList.items = pList.items.filter((itm) => !vars.mediaID.includes(itm));
-
-      MediaListStore.playlistsColl.update(pList);
-    }
 
     if (vars.collectionID === IDQuickPlay) return;
 

@@ -107,7 +107,7 @@
     <div id="Meta" class="flex items-center">
       <i class="material-icons text-zinc-800 dark:text-zinc-200"
         >{MediaListStore.isLocal(media._id) ? "storage" : ""}</i>
-      {#if $collectionStack.currentScreen.playlist.id !== IDQuickPlay}
+      {#if !$collectionStack.currentScreen.inQuickPlay(media._id)}
         <Tooltip.Root>
           <Tooltip.Trigger
             onclick={(e: MouseEvent) => {
