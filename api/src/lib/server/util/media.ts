@@ -5,6 +5,7 @@ import https from "https";
 import { type IncomingHttpHeaders } from "http";
 import { S3Client } from "@aws-sdk/client-s3";
 import { makeTokenizer, type IS3Options } from "@tokenizer/s3";
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 
 export enum MediaType {
   TRACK = 0,
@@ -32,7 +33,7 @@ export type ListenBrainzTrackDictType = {
   media_player_version?: string;
   artist_name?: string;
   release_name?: string;
-}
+};
 
 export const flattenMetadataQuery = [
   {
@@ -149,43 +150,29 @@ export const addAlbum = async (media: Media[]) => {
   }
 };
 
-export const generateOrder = (prev: string, next: string) => {
-  let p: number = 0,
-    n: number = 0,
-    pos: number,
-    str: string;
+// `parents[].order` is a fractional index (https://www.npmjs.com/package/fractional-indexing):
+// a sortable key placed strictly between two neighbours so an insert or reorder only ever
+// writes a single document. "" denotes an open boundary (start or end of the list).
+//
+// Keys can only grow when items are repeatedly inserted into the same gap; when one crosses
+// ORDER_KEY_MAX_LEN the collection is rebalanced (see rebalanceCollection in playlists.ts).
+export const ORDER_KEY_MAX_LEN = 12;
 
-  for (pos = 0; p == n; pos++) {
-    // find leftmost non-matching character
-    p = pos < prev.length ? prev.charCodeAt(pos) : 96;
-    n = pos < next.length ? next.charCodeAt(pos) : 123;
+export const generateOrder = (prev: string, next: string) =>
+  generateKeyBetween(prev || null, next || null);
+
+// `count` evenly spaced keys spanning the whole range — used to recompact a collection.
+export const generateOrderKeys = (count: number) => generateNKeysBetween(null, null, count);
+
+// Pre-fractional-indexing keys were bare a–z strings and aren't valid library keys, so they
+// make generateKeyBetween throw. Detect them so the collection can be migrated on first write.
+export const isValidOrderKey = (key: string) => {
+  try {
+    generateKeyBetween(key || null, null);
+    return true;
+  } catch {
+    return false;
   }
-
-  str = prev.slice(0, pos - 1); // copy identical part of string
-
-  if (p == 96) {
-    // prev string equals beginning of next
-    while (n == 97) {
-      // next character is 'a'
-      n = pos < next.length ? next.charCodeAt(pos++) : 123; // get char from next
-      str += "a"; // insert an 'a' to match the 'a'
-    }
-    if (n == 98) {
-      // next character is 'b'
-      str += "a"; // insert an 'a' to match the 'b'
-      n = 123; // set to end of alphabet
-    }
-  } else if (p + 1 == n) {
-    // found consecutive characters
-    str += String.fromCharCode(p); // insert character from prev
-    n = 123; // set to end of alphabet
-    while ((p = pos < prev.length ? prev.charCodeAt(pos++) : 96) == 122) {
-      // p='z'
-      str += "z"; // insert 'z' to match 'z'
-    }
-  }
-
-  return str + String.fromCharCode(Math.ceil((p + n) / 2)); // append middle character
 };
 
 const makeS3TestDataTokenizer = async (key: string, options: IS3Options) => {

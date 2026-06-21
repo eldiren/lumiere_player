@@ -12,7 +12,8 @@ import { colors } from "@/utils";
 const Playlist: React.FC = () => {
   const { setPlayerMedia } = useAppProvider();
   const { isRemoteActive, playOnRemote } = useRemote();
-  const params = useLocalSearchParams<{ name: string; playlistId: string }>();
+  const params = useLocalSearchParams<{ name: string; playlistId: string; mediaType?: string }>();
+  const inAlbum = Number(params.mediaType) === MediaType.ALBUM;
   const { data: media, getPlaylistMedia, refreshPlaylistMedia, loading, refreshing } = useStore();
   const search = useNavigationSearch({
     searchBarOptions: {
@@ -47,6 +48,7 @@ const Playlist: React.FC = () => {
       renderItem={({ item }) => (
         <MediaListItem
           media={item}
+          inAlbum={inAlbum}
           onMediaPress={() => {
             switch (item.mediaType) {
               case MediaType.TRACK:
@@ -59,7 +61,7 @@ const Playlist: React.FC = () => {
               case MediaType.COLLECTION:
                 router.push({
                   pathname: "/playlist",
-                  params: { name: item.name, playlistId: item._id }
+                  params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
                 });
                 break;
             }

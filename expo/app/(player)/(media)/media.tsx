@@ -58,7 +58,7 @@ const MediaList: React.FC = () => {
               case MediaType.COLLECTION:
                 router.push({
                   pathname: "/playlist",
-                  params: { name: item.name, playlistId: item._id }
+                  params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
                 });
                 break;
             }

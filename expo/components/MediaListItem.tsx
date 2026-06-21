@@ -18,8 +18,14 @@ const mediaIcon = (mediaType: number) =>
 const MediaListItem: React.FC<{
   media: MediaItemType;
   onMediaPress?: () => void;
-}> = ({ media, onMediaPress }) => {
+  inAlbum?: boolean;
+}> = ({ media, onMediaPress, inAlbum = false }) => {
   const context = useAppProvider();
+
+  // Track number, shown only while viewing an album.
+  const trackNumber = inAlbum
+    ? media.metadata.find((e) => e.name === "mediaNumber")?.value
+    : undefined;
 
   return (
     <TouchableHighlight onPress={onMediaPress}>
@@ -39,6 +45,9 @@ const MediaListItem: React.FC<{
                 size={16}
                 color={colors.iconsZinc500}
               />
+              {trackNumber != null && (
+                <Text className="text-sm text-zinc-400 dark:text-zinc-400">{trackNumber}</Text>
+              )}
               <Text className="text-zinc-800 dark:text-zinc-200" numberOfLines={1}>
                 {media.name}
               </Text>

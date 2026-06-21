@@ -21,6 +21,9 @@ import {
   addLocation,
   MediaType,
   generateOrder,
+  generateOrderKeys,
+  isValidOrderKey,
+  ORDER_KEY_MAX_LEN,
   flattenMetadataQuery,
   CollectionPositionType
 } from "$lib/server/util/media";
@@ -141,6 +144,47 @@ const processSmartQuery = async (
   return [finalQuery, finalSort, finalMatch, finalLimit];
 };
 
+// Members of a (non-smart) collection, each with an `order` field holding that collection's
+// parent entry, sorted by its fractional-index key.
+const collectionMembers = (collectionID: mongoose.Types.ObjectId) =>
+  MediaModel.aggregate([
+    ...flattenMetadataQuery,
+    { $match: { "parents.parent": collectionID } },
+    {
+      $addFields: {
+        order: {
+          $filter: {
+            input: "$$ROOT.parents",
+            as: "p",
+            cond: { $eq: ["$$p.parent", collectionID] }
+          }
+        }
+      }
+    },
+    { $sort: { "order.order": 1 } }
+  ]).allowDiskUse(true);
+
+// Reassign every member of a collection an evenly spaced fresh key. Used to migrate legacy
+// keys and as the safety valve when a key grows past ORDER_KEY_MAX_LEN. One bulk write,
+// triggered rarely — not on every reorder. Returns the recompacted, re-sorted members.
+const rebalanceCollection = async (collectionID: mongoose.Types.ObjectId) => {
+  const members = await collectionMembers(collectionID);
+
+  if (members.length) {
+    const keys = generateOrderKeys(members.length);
+    await MediaModel.bulkWrite(
+      members.map((m, i) => ({
+        updateOne: {
+          filter: { _id: m._id, "parents.parent": collectionID },
+          update: { $set: { "parents.$.order": keys[i] } }
+        }
+      }))
+    );
+  }
+
+  return collectionMembers(collectionID);
+};
+
 @Resolver()
 export class PlaylistsResolvers {
   @Authorized()
@@ -206,30 +250,33 @@ export class PlaylistsResolvers {
           ...flattenMetadataQuery,
           playlist.mediaType === MediaType.ALBUM
             ? {
-              $addFields: {
-                order: {
-                  $ifNull: [
-                    {
-                      $concat: [{ $toString: "$diskNumber" }, "-", { $toString: "$mediaNumber" }]
-                    },
-                    { $ifNull: ["$mediaNumber", "$name"] }
-                  ]
+                $addFields: {
+                  order: {
+                    $add: [
+                      {
+                        $multiply: [
+                          { $convert: { input: "$diskNumber", to: "int", onError: 1, onNull: 1 } },
+                          1000
+                        ]
+                      },
+                      { $convert: { input: "$mediaNumber", to: "int", onError: 0, onNull: 0 } }
+                    ]
+                  }
                 }
               }
-            }
             : {
-              $addFields: {
-                order: {
-                  $filter: {
-                    input: "$$ROOT.parents",
-                    as: "p",
-                    cond: {
-                      $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)]
+                $addFields: {
+                  order: {
+                    $filter: {
+                      input: "$$ROOT.parents",
+                      as: "p",
+                      cond: {
+                        $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)]
+                      }
                     }
                   }
                 }
               }
-            }
         ]).allowDiskUse(true);
       }
 
@@ -318,11 +365,14 @@ export class PlaylistsResolvers {
         finalQuery.push({
           $addFields: {
             order: {
-              $ifNull: [
+              $add: [
                 {
-                  $concat: [{ $toString: "$diskNumber" }, "-", { $toString: "$mediaNumber" }]
+                  $multiply: [
+                    { $convert: { input: "$diskNumber", to: "int", onError: 1, onNull: 1 } },
+                    1000
+                  ]
                 },
-                { $ifNull: ["$mediaNumber", "$name"] }
+                { $convert: { input: "$mediaNumber", to: "int", onError: 0, onNull: 0 } }
               ]
             }
           }
@@ -397,66 +447,50 @@ export class PlaylistsResolvers {
     @Arg("after", () => Boolean) after: boolean
   ) {
     mediaID = new mongoose.Types.ObjectId(mediaID);
-    const plistType = await MediaModel.findById(playlist.id);
-
-    let finalQuery: any[] = [];
-    let finalSort: any[] = [];
+    const collectionID = new mongoose.Types.ObjectId(playlist.id);
+    const plistType = await MediaModel.findById(collectionID);
 
     if (plistType?.smart) {
       return [];
-    } else {
-      finalQuery.push({
-        $match: {
-          "parents.parent": new mongoose.Types.ObjectId(playlist.id)
-        }
-      });
-
-      finalQuery.push({
-        $addFields: {
-          order: {
-            $filter: {
-              input: "$$ROOT.parents",
-              as: "p",
-              cond: {
-                $eq: ["$$p.parent", new mongoose.Types.ObjectId(playlist.id)]
-              }
-            }
-          }
-        }
-      });
-
-      finalSort.push({
-        $sort: {
-          "order.order": 1
-        }
-      });
     }
 
-    const plist = await MediaModel.aggregate([
-      ...flattenMetadataQuery,
-      ...finalQuery,
-      ...finalSort
-    ]).allowDiskUse(true);
+    let plist = await collectionMembers(collectionID);
 
-    const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+    // Recompact the collection and re-anchor `destinationOrder` (a key, now stale) to the
+    // drop target's position in the freshly keyed list.
+    const reindex = async () => {
+      const targetIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+      plist = await rebalanceCollection(collectionID);
+      destinationOrder = targetIdx > -1 ? plist[targetIdx].order[0].order : "";
+    };
 
-    const prevOrder = after
-      ? destinationOrder
-      : nIdx - 1 > -1
-        ? plist[nIdx - 1].order[0].order
-        : "";
-    const nextOrder = after
-      ? nIdx + 1 < plist.length
-        ? plist[nIdx + 1].order[0].order
-        : ""
-      : destinationOrder;
+    const orderForDestination = () => {
+      const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+      const prevOrder = after ? destinationOrder : nIdx > 0 ? plist[nIdx - 1].order[0].order : "";
+      const nextOrder = after
+        ? nIdx > -1 && nIdx + 1 < plist.length
+          ? plist[nIdx + 1].order[0].order
+          : ""
+        : destinationOrder;
 
-    const nOrder = generateOrder(prevOrder, nextOrder);
+      return generateOrder(prevOrder, nextOrder);
+    };
+
+    // Migrate legacy keys before they reach generateOrder (which would otherwise throw).
+    if (plist.some((media) => !isValidOrderKey(media.order[0].order))) await reindex();
+
+    let nOrder = orderForDestination();
+
+    // Safety valve: the key grew too long (many inserts into the same gap) — recompact and retry.
+    if (nOrder.length > ORDER_KEY_MAX_LEN) {
+      await reindex();
+      nOrder = orderForDestination();
+    }
 
     const uMedia = await MediaModel.findOneAndUpdate(
       {
         _id: mediaID,
-        "parents.parent": new mongoose.Types.ObjectId(playlist.id)
+        "parents.parent": collectionID
       },
       { $set: { "parents.$.order": nOrder } },
       { new: true, populate: { path: "parents.parent", model: "Media" } }
@@ -479,48 +513,20 @@ export class PlaylistsResolvers {
     let nOrder = "";
     let lastOrder = "";
     let firstOrder = "";
-    let finalQuery: mongoose.PipelineStage[] = [];
-    let finalSort: mongoose.PipelineStage[] = [];
 
     collectionID = new mongoose.Types.ObjectId(collectionID);
 
     const plistType = await MediaModel.findById(collectionID);
 
-    if (!plistType?.smart) {
-      finalQuery.push({
-        $match: {
-          "parents.parent": collectionID
-        }
-      });
-
-      finalQuery.push({
-        $addFields: {
-          order: {
-            $filter: {
-              input: "$$ROOT.parents",
-              as: "p",
-              cond: {
-                $eq: ["$$p.parent", collectionID]
-              }
-            }
-          }
-        }
-      });
-
-      finalSort.push({
-        $sort: {
-          "order.order": 1
-        }
-      });
-    } else {
+    if (plistType?.smart) {
       return [];
     }
 
-    const plist = await MediaModel.aggregate([
-      ...flattenMetadataQuery,
-      ...finalQuery,
-      ...finalSort
-    ]).allowDiskUse(true);
+    let plist = await collectionMembers(collectionID);
+
+    // Migrate legacy keys before they reach generateOrder (which would otherwise throw).
+    if (plist.some((media) => !isValidOrderKey(media.order[0].order)))
+      plist = await rebalanceCollection(collectionID);
 
     if (plist.length) {
       firstOrder = plist[0].order[0].order;

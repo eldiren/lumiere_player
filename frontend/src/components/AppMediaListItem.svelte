@@ -34,6 +34,12 @@
     }[media.mediaType]
   );
 
+  let trackNumber: number | undefined = $derived(
+    $collectionStack.currentScreen.playlist.mediaType === MediaType.Album
+      ? media.metadata.find((e) => e.name === "mediaNumber")?.value
+      : undefined
+  );
+
   const getCoverArt = () => {
     if (media.artwork.length) return media.artwork[0];
     else if (media.mediaType === MediaType.AudioTrack) return UnknownMusic;
@@ -86,9 +92,12 @@
         <img class="h-full object-contain" src={getCoverArt()} alt="Collection Art" />
       </div>
     </div>
-    <div class="flex-grow pl-2 text-left">
+    <div class="grow pl-2 text-left">
       <div id="PrimaryText" class="flex flex-row items-center gap-2">
         <i class="material-icons text-zinc-800 dark:text-zinc-200">{mediaIcon}</i>
+        {#if trackNumber != null}
+          <p class="text-sm tabular-nums text-zinc-400">{trackNumber}</p>
+        {/if}
         <p class="text-zinc-800 dark:text-zinc-200">{media.name}</p>
       </div>
       <p id="SecondaryText" class="text-xs text-zinc-400">
