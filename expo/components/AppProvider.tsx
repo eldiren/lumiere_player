@@ -1,7 +1,14 @@
 import { useVideoPlayer, VideoPlayer } from "expo-video";
 import { useEvent } from "expo";
 import { signal } from "@preact/signals-react";
-import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState
+} from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useNotifications } from "@/hooks/useNotifications";
 import Loki from "lokijs";
@@ -38,11 +45,30 @@ type AppContextType = {
   notificationManager: ReturnType<typeof useNotifications>;
   lokidb: Loki | null;
   isOnline: boolean;
+  clearDatabase: () => void;
 };
 
 const AppContext = createContext<AppContextType | null>(null);
 
 export const volume = signal(0.5);
+
+const defaultPlaylists = [
+  {
+    _id: IDLibrary,
+    name: "Library",
+    items: []
+  },
+  {
+    _id: IDAlbums,
+    name: "Albums",
+    items: []
+  },
+  {
+    _id: IDQuickPlay,
+    name: "Quick Play",
+    items: []
+  }
+];
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [editMedia, setEditMedia] = useState<MediaItemType[]>([]);
@@ -73,23 +99,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         if (db.getCollection("users") === null) db.addCollection("users", { unique: ["_id"] });
         if (db.getCollection("playlists") === null) {
           let pLists = db.addCollection("playlists");
-          pLists.insert([
-            {
-              _id: IDLibrary,
-              name: "Library",
-              items: []
-            },
-            {
-              _id: IDAlbums,
-              name: "Albums",
-              items: []
-            },
-            {
-              _id: IDQuickPlay,
-              name: "Quick Play",
-              items: []
-            }
-          ]);
+          pLists.insert(defaultPlaylists.map((p) => ({ ...p, items: [] })));
         }
 
         setLokidb(db);
@@ -168,6 +178,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const play = () => (isPlaying ? player.pause() : player.play());
 
+  const clearDatabase = useCallback(() => {
+    if (!lokidb) return;
+
+    ["media", "local", "mutations", "users"].forEach((name) => {
+      lokidb.getCollection(name)?.clear();
+    });
+
+    const playlists = lokidb.getCollection("playlists");
+    if (playlists) {
+      playlists.clear();
+      playlists.insert(defaultPlaylists.map((p) => ({ ...p, items: [] })));
+    }
+
+    lokidb.saveDatabase();
+  }, [lokidb]);
+
   return (
     <AppContext.Provider
       value={{
@@ -189,7 +215,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsOpenNotificationDrawer,
         notificationManager,
         lokidb,
-        isOnline
+        isOnline,
+        clearDatabase
       }}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         {lokidb ? children : <ActivityIndicator size="large" color={colors.iconsZinc500} />}

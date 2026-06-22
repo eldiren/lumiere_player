@@ -54,12 +54,18 @@ export const useAuthStore = () => {
     logout: async () => {
       try {
         await fetchGraphQL(logoutMutation);
-
-        setUser({ _id: "" } as UserType);
-        storage.set("cookie", "");
       } catch (err) {
+        // Best effort: even if the server call fails (offline / expired
+        // session) we still clear local auth below so the user is logged out.
         console.error("Error logging out:", err);
       }
+
+      // Deleting (not writing "") avoids leaving an invalid value that
+      // useMMKVObject would try to JSON.parse and crash on. Removing "user"
+      // flips the navigation guard back to the auth stack. The local LokiJS
+      // store is cleared by the logged-out effect in the root layout.
+      storage.delete("user");
+      storage.delete("cookie");
     }
   };
 };

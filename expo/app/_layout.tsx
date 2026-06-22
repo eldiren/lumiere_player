@@ -1,12 +1,20 @@
 import "@/global.css";
-import { AppProvider } from "@/components/AppProvider";
+import { AppProvider, useAppProvider } from "@/components/AppProvider";
 import { RemoteProvider } from "@/components/RemoteProvider";
 import { Stack } from "expo-router";
+import { useEffect, useRef } from "react";
 import Toast from "react-native-toast-message";
 import { useAuthStore } from "@/hooks/useAuthStore";
 
 const LayoutStacks = () => {
   const { user } = useAuthStore();
+  const { clearDatabase } = useAppProvider();
+  const wasLoggedIn = useRef(!!user);
+
+  useEffect(() => {
+    if (wasLoggedIn.current && !user) clearDatabase();
+    wasLoggedIn.current = !!user;
+  }, [user, clearDatabase]);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

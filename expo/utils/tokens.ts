@@ -1,5 +1,6 @@
 const colors = {
   iconsZinc500: "#71717A",
+  iconsRed400: "#F87171",
   iconsRed800: "#991B1B",
   textLightZinc800: "#27272A",
   textDarkZinc200: "#E4E4E7",

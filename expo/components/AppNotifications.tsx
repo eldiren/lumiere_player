@@ -2,7 +2,7 @@ import axios, { type AxiosProgressEvent } from "axios";
 import { NotificationOperationType } from "@/interfaces/types";
 import { View, FlatList, Text } from "react-native";
 import { useEffect, useRef } from "react";
-import * as FileSystem from "expo-file-system/legacy";
+import { File, Paths } from "expo-file-system";
 import { useAppProvider } from "./AppProvider";
 import { useStore } from "@/components/AppStore";
 import NotificationItem from "./AppNotificationItem";
@@ -54,24 +54,30 @@ const AppNotification: React.FC = () => {
             if (newNotitifications[0].extraInfo?.id) {
               const extension = newNotitifications[0].url.split(".").pop()?.split(/\#|\?/)[0];
 
-              const fileName =
-                FileSystem.documentDirectory + newNotitifications[0].extraInfo.id + "." + extension;
-              const downloadResumable = FileSystem.createDownloadResumable(
+              const destination = new File(
+                Paths.document,
+                newNotitifications[0].extraInfo.id + "." + extension
+              );
+              // createDownloadTask is not idempotent; clear any prior download first.
+              if (destination.exists) destination.delete();
+
+              const downloadTask = File.createDownloadTask(
                 newNotitifications[0].url,
-                fileName,
-                {},
-                (progress) => {
-                  editNotification(activeID.current, {
-                    loaded: progress.totalBytesWritten,
-                    total: progress.totalBytesExpectedToWrite
-                  });
+                destination,
+                {
+                  onProgress: ({ bytesWritten, totalBytes }) => {
+                    editNotification(activeID.current, {
+                      loaded: bytesWritten,
+                      total: totalBytes
+                    });
+                  }
                 }
               );
 
-              downloadResumable
+              downloadTask
                 .downloadAsync()
-                .then(() => {
-                  addStorageMedia(newNotitifications[0].extraInfo.id, fileName);
+                .then((file) => {
+                  addStorageMedia(newNotitifications[0].extraInfo.id, file?.uri ?? destination.uri);
 
                   editNotification(activeID.current, {
                     completed: true
