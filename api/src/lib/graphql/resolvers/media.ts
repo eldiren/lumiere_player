@@ -3,7 +3,6 @@ import type { Context } from "$lib/server/models/User";
 import { PlayDataModel } from "$lib/server/models/PlayData";
 import { S3Client, CopyObjectCommand, DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { MeiliSearch } from "meilisearch";
 import moment, { type MomentInput } from "moment";
 import Anything from "../anytype";
 import { authCheck } from "$lib/server/util/check-auth";
@@ -39,6 +38,49 @@ const parseVal = (val: unknown) => {
   }
 
   return val;
+};
+
+const FUZZY_ALPHABET = "abcdefghijklmnopqrstuvwxyz".split("");
+// Only words this long or longer get expanded — short tokens generate mostly
+// noise and few real typos.
+const FUZZY_MIN_LEN = 4;
+
+// Every string within edit distance 1 of `term`: deletions, transpositions,
+// single-character replacements and insertions. Mongo's $text search has no
+// native typo tolerance, so we approximate it by OR-ing these into the query.
+const editVariants = (term: string): string[] => {
+  const variants = new Set<string>();
+
+  for (let i = 0; i <= term.length; i++) {
+    const left = term.slice(0, i);
+    const right = term.slice(i);
+
+    if (right) variants.add(left + right.slice(1)); // deletion
+    if (right.length > 1) variants.add(left + right[1] + right[0] + right.slice(2)); // transposition
+
+    for (const c of FUZZY_ALPHABET) {
+      if (right) variants.add(left + c + right.slice(1)); // replacement
+      variants.add(left + c + right); // insertion
+    }
+  }
+
+  variants.delete(term);
+  return [...variants];
+};
+
+// Expand a raw query into a typo-tolerant $text search string: each term is
+// OR-ed together with its edit-distance-1 variants. Exact matches still rank
+// highest via textScore, so the variants only surface results when nothing
+// better exists.
+const buildFuzzyQuery = (query: string): string => {
+  const out = new Set<string>();
+
+  for (const term of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    out.add(term);
+    if (term.length >= FUZZY_MIN_LEN) for (const v of editVariants(term)) out.add(v);
+  }
+
+  return [...out].join(" ");
 };
 
 const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
@@ -228,25 +270,39 @@ export class MediaResolvers {
 
     const ytMedia: Media[] = [];
 
-    const meiliSearch = new MeiliSearch({
-      host: env.MEILISEARCH_HOST!,
-      apiKey: env.MEILISEARCH_API_KEY!
-    });
+    const trimmedQuery = query.trim();
+    const aclQuery = authCheck(context.locals.user);
 
-    const searchRes = await meiliSearch.index(env.MEILISEARCH_INDEX!).search(query, {
-      offset,
-      limit,
-      attributesToRetrieve: ["_id"]
-    });
+    // Full-document text search against the wildcard text index ($** -> "text"
+    // on the Media model): every string field in the document is considered,
+    // and we project + sort by the computed relevance score so the closest
+    // matches are returned first.
+    const runTextSearch = (search: string) =>
+      MediaModel.find(
+        { $text: { $search: search }, acl: aclQuery },
+        { score: { $meta: "textScore" } }
+      )
+        .sort({ score: { $meta: "textScore" } })
+        .skip(offset)
+        .limit(limit)
+        .populate("parents.parent");
 
-    const res = searchRes.hits.map((hit) => {
-      return hit._id;
-    });
+    // First pass uses the exact terms (precise, fast). If that returns fewer
+    // than a full page, retry with typo-tolerant edit-distance variants so
+    // misspellings still match — exact hits stay on top via textScore.
+    let media = trimmedQuery
+      ? await runTextSearch(trimmedQuery)
+      : await MediaModel.find({ acl: aclQuery })
+          .skip(offset)
+          .limit(limit)
+          .populate("parents.parent");
 
-    const media = await MediaModel.find({
-      _id: { $in: res },
-      acl: authCheck(context.locals.user)
-    }).populate("parents.parent");
+    if (trimmedQuery && media.length < limit) {
+      const fuzzyQuery = buildFuzzyQuery(trimmedQuery);
+      const exactTerms = trimmedQuery.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+
+      if (fuzzyQuery !== exactTerms) media = await runTextSearch(fuzzyQuery);
+    }
 
     if (youtube) {
       const ytSearch = await axios.get(

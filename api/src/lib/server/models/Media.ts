@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { ObjectType, Field, ID, Int, Float, GraphQLISODateTime } from "type-graphql";
 import Anything from "$lib/graphql/anytype";
 import type { MediaType } from "$lib/server/util/media";
-import { prop, type Ref, getModelForClass, modelOptions, Severity } from "@typegoose/typegoose";
+import { prop, type Ref, getModelForClass, modelOptions, Severity, index } from "@typegoose/typegoose";
 
 @ObjectType()
 export class Parent {
@@ -73,6 +73,10 @@ export class MediaACL {
   roles!: number[];
 }
 
+// Wildcard text index: every string field in the document is indexed so a
+// text search considers the whole document, and results can be sorted by the
+// computed relevance ("textScore").
+@index({ "$**": "text" })
 @modelOptions({ schemaOptions: { collection: "media" } })
 @ObjectType()
 export class Media {

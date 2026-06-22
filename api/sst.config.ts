@@ -43,9 +43,6 @@ export default $config({
       environment: {
         MONGODB: process.env.MONGODB!,
         SECRET_KEY: process.env.SECRET_KEY!,
-        MEILISEARCH_API_KEY: process.env.MEILISEARCH_API_KEY!,
-        MEILISEARCH_HOST: process.env.MEILISEARCH_HOST!,
-        MEILISEARCH_INDEX: process.env.MEILISEARCH_INDEX!,
         S3_ENDPOINT: process.env.S3_ENDPOINT!,
         S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID!,
         S3_ACCESS_SECRET_KEY: process.env.S3_ACCESS_SECRET_KEY!,
