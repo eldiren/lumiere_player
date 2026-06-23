@@ -10,16 +10,10 @@ import { useSharedValue } from "react-native-reanimated";
 import { useEventListener } from "expo";
 import { useMemo, useState, useRef } from "react";
 import BottomSheet, { BottomSheetFlatList } from "@expo/ui/community/bottom-sheet";
+import { Image } from "@/components/Image";
 import { colors } from "@/utils";
 
-import {
-  View,
-  Image,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  TouchableHighlight
-} from "react-native";
+import { View, Text, TouchableOpacity, useColorScheme, TouchableHighlight } from "react-native";
 
 const millisecondsToTime = (time: number) => {
   if (!time) return "00:00:00";
@@ -87,12 +81,10 @@ const Player: React.FC = () => {
         ) : displayedMedia?.artwork.length ? (
           <Image
             className="h-full w-full rounded"
-            style={{
-              resizeMode: "contain"
-            }}
-            source={{
-              uri: `${displayedMedia.artwork[0]}`
-            }}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            recyclingKey={displayedMedia._id}
+            source={{ uri: `${displayedMedia.artwork[0]}` }}
           />
         ) : (
           <MaterialIcons name="help" size={64} color={colors.iconsZinc500} />

@@ -1,4 +1,5 @@
-import { TouchableOpacity, Image, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
+import { Image } from "@/components/Image";
 import { MovingText } from "./MovingText";
 import { useAppProvider } from "./AppProvider";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
@@ -56,10 +57,11 @@ const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
       <>
         {displayedMedia?.artwork.length ? (
           <Image
-            source={{
-              uri: `${displayedMedia.artwork[0]}`
-            }}
-            className="h-10 w-10 object-contain"
+            source={{ uri: `${displayedMedia.artwork[0]}` }}
+            className="h-10 w-10"
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            recyclingKey={displayedMedia._id}
           />
         ) : (
           <MaterialIcons name="help" size={64} color={colors.iconsZinc500} />

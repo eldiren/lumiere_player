@@ -3,6 +3,7 @@
   import { editMedia, appDrawerOpen, MediaListStore, collectionStack } from "./AppStore.svelte";
   import { Button, Separator, Tooltip } from "bits-ui";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import CachedImage from "./CachedImage.svelte";
   import UnknownMusic from "../assets/img/unknown_music.png";
   import UnknownVideo from "../assets/img/unknown_video.png";
   import UnknownCollection from "../assets/img/unknown_collection.png";
@@ -11,14 +12,16 @@
     media: Media;
     selected: boolean;
     showSelect: boolean;
+    onselect?: (value: boolean) => void;
     onstartdrag?: (event: any) => void;
     onstopdrag?: (event: any) => void;
   }
 
   let {
     media,
-    selected = $bindable(),
+    selected = false,
     showSelect,
+    onselect = (value: boolean) => {},
     onstartdrag = (event: any) => {},
     onstopdrag = (event: any) => {}
   }: Props = $props();
@@ -40,16 +43,13 @@
       : undefined
   );
 
-  const getCoverArt = () => {
+  let coverArt: string = $derived.by(() => {
     if (media.artwork.length) return media.artwork[0];
     else if (media.mediaType === MediaType.AudioTrack) return UnknownMusic;
     else if (media.mediaType === MediaType.VideoTrack) return UnknownVideo;
     else return UnknownCollection;
-  };
-
-  $effect(() => {
-    !showSelect && (selected = false);
   });
+
 </script>
 
 <li
@@ -85,11 +85,12 @@
         <Checkbox
           class="m-2"
           id="select"
-          bind:checked={selected}
+          checked={selected}
+          onCheckedChange={(value) => onselect(value)}
           onclick={(e) => e.stopPropagation()} />
       {/if}
       <div class="flex h-14 w-14 items-center justify-center" role="presentation">
-        <img class="h-full object-contain" src={getCoverArt()} alt="Collection Art" />
+        <CachedImage class="h-full object-contain" src={coverArt} alt="Collection Art" />
       </div>
     </div>
     <div class="grow pl-2 text-left">

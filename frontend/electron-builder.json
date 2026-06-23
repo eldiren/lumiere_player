@@ -13,6 +13,9 @@
   "extraResources": [
     "build-electron/preload.cjs"
   ],
+  "asarUnpack": [
+    "assets/appIcon.png"
+  ],
   "linux": {
     "target": [
       "AppImage",

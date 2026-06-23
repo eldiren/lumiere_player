@@ -1,20 +1,31 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
 import { useEffect, useMemo } from "react";
-import { View, FlatList, Text, ActivityIndicator } from "react-native";
-import { MediaType } from "@/interfaces/types";
+import { View, FlatList, Text, ActivityIndicator, TouchableOpacity } from "react-native";
+import MaterialIcons from "@react-native-vector-icons/material-icons";
+import { MediaType, NotificationOperationType } from "@/interfaces/types";
 import MediaListItem from "@/components/MediaListItem";
 import { useAppProvider } from "@/components/AppProvider";
 import { useRemote } from "@/components/RemoteProvider";
-import { router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/components/AppStore";
-import { colors } from "@/utils";
+import { colors, objectId } from "@/utils";
 
 const Playlist: React.FC = () => {
   const { setPlayerMedia } = useAppProvider();
+  const {
+    notificationManager: { addNotification }
+  } = useAppProvider();
   const { isRemoteActive, playOnRemote } = useRemote();
   const params = useLocalSearchParams<{ name: string; playlistId: string; mediaType?: string }>();
   const inAlbum = Number(params.mediaType) === MediaType.ALBUM;
-  const { data: media, getPlaylistMedia, refreshPlaylistMedia, loading, refreshing } = useStore();
+  const {
+    data: media,
+    getPlaylistMedia,
+    refreshPlaylistMedia,
+    loading,
+    refreshing,
+    syncing
+  } = useStore();
   const search = useNavigationSearch({
     searchBarOptions: {
       placeholder: `Search in ${params.name}`
@@ -33,6 +44,45 @@ const Playlist: React.FC = () => {
     });
   }, []);
 
+  // Fetch the whole playlist/collection in a single request (mirrors the web cloud_sync button).
+  const handleSyncAll = () => {
+    getPlaylistMedia({
+      playlist: {
+        id: params.playlistId,
+        name: params.name,
+        mediaType: MediaType.PLAYLIST
+      },
+      limit: 0,
+      mediaID: ""
+    });
+  };
+
+  // Queue a download for every playable, not-yet-downloaded item currently loaded in the playlist.
+  const handleDownloadAll = () => {
+    media.forEach((item) => {
+      if (![MediaType.TRACK, MediaType.VIDEO].includes(item.mediaType)) return;
+      if (item.localLocation) return;
+
+      const mediaUri = item.metadata.find((e) => e.name === "location")?.value;
+      if (!mediaUri) return;
+
+      addNotification({
+        id: objectId(),
+        file: null,
+        note: `Downloading ${item.name}`,
+        operation: NotificationOperationType.Download,
+        url: mediaUri,
+        extraInfo: {
+          id: item._id
+        },
+        completed: false,
+        loaded: 0,
+        total: 0,
+        failed: false
+      });
+    });
+  };
+
   const filteredMedia = useMemo(() => {
     if (!search) return media;
 
@@ -40,72 +90,92 @@ const Playlist: React.FC = () => {
   }, [search, media]);
 
   return (
-    <FlatList
-      className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
-      contentInsetAdjustmentBehavior="automatic"
-      data={filteredMedia}
-      initialNumToRender={10}
-      renderItem={({ item }) => (
-        <MediaListItem
-          media={item}
-          inAlbum={inAlbum}
-          onMediaPress={() => {
-            switch (item.mediaType) {
-              case MediaType.TRACK:
-              case MediaType.VIDEO:
-                if (isRemoteActive) playOnRemote(item._id);
-                else setPlayerMedia(item, params.playlistId, media);
-                break;
-              case MediaType.PLAYLIST:
-              case MediaType.ALBUM:
-              case MediaType.COLLECTION:
-                router.push({
-                  pathname: "/playlist",
-                  params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
-                });
-                break;
-            }
-          }}
-        />
-      )}
-      ListEmptyComponent={
-        <View className="flex flex-1 items-center justify-center">
-          {loading ? null : (
-            <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
-          )}
-        </View>
-      }
-      ListFooterComponent={() => (
-        <View>
-          {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
-        </View>
-      )}
-      refreshing={refreshing}
-      onRefresh={() => {
-        refreshPlaylistMedia({
-          playlist: {
-            id: params.playlistId,
-            name: params.name,
-            mediaType: MediaType.PLAYLIST
-          },
-          limit: 10,
-          mediaID: ""
-        });
-      }}
-      onEndReached={() => {
-        if (loading || !media.length || refreshing) return;
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View className="flex flex-row items-center gap-4">
+              {syncing ? (
+                <ActivityIndicator size="small" color={colors.iconsZinc500} />
+              ) : (
+                <TouchableOpacity onPress={handleSyncAll}>
+                  <MaterialIcons name="cloud-sync" size={24} color={colors.iconsZinc500} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={handleDownloadAll}>
+                <MaterialIcons name="download-for-offline" size={24} color={colors.iconsZinc500} />
+              </TouchableOpacity>
+            </View>
+          )
+        }}
+      />
+      <FlatList
+        className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
+        contentInsetAdjustmentBehavior="automatic"
+        data={filteredMedia}
+        initialNumToRender={10}
+        renderItem={({ item }) => (
+          <MediaListItem
+            media={item}
+            inAlbum={inAlbum}
+            onMediaPress={() => {
+              switch (item.mediaType) {
+                case MediaType.TRACK:
+                case MediaType.VIDEO:
+                  if (isRemoteActive) playOnRemote(item._id);
+                  else setPlayerMedia(item, params.playlistId, media);
+                  break;
+                case MediaType.PLAYLIST:
+                case MediaType.ALBUM:
+                case MediaType.COLLECTION:
+                  router.push({
+                    pathname: "/playlist",
+                    params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
+                  });
+                  break;
+              }
+            }}
+          />
+        )}
+        ListEmptyComponent={
+          <View className="flex flex-1 items-center justify-center">
+            {loading ? null : (
+              <Text className=" text-2xl text-zinc-800 dark:text-zinc-200">No Media Found</Text>
+            )}
+          </View>
+        }
+        ListFooterComponent={() => (
+          <View>
+            {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
+          </View>
+        )}
+        refreshing={refreshing}
+        onRefresh={() => {
+          refreshPlaylistMedia({
+            playlist: {
+              id: params.playlistId,
+              name: params.name,
+              mediaType: MediaType.PLAYLIST
+            },
+            limit: 10,
+            mediaID: ""
+          });
+        }}
+        onEndReached={() => {
+          if (loading || !media.length || refreshing) return;
 
-        getPlaylistMedia({
-          playlist: {
-            id: params.playlistId,
-            name: params.name,
-            mediaType: MediaType.PLAYLIST
-          },
-          limit: 10,
-          mediaID: media.slice(-1)[0]._id
-        });
-      }}
-    />
+          getPlaylistMedia({
+            playlist: {
+              id: params.playlistId,
+              name: params.name,
+              mediaType: MediaType.PLAYLIST
+            },
+            limit: 10,
+            mediaID: media.slice(-1)[0]._id
+          });
+        }}
+      />
+    </>
   );
 };
 

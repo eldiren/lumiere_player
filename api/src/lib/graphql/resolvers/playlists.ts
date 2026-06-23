@@ -399,9 +399,8 @@ export class PlaylistsResolvers {
         ...finalSort,
         ...finalMatch,
         ...finalLimit,
-        {
-          $limit: limit
-        }
+        // limit <= 0 means "fetch the whole collection/playlist" (MongoDB $limit must be positive).
+        ...(limit > 0 ? [{ $limit: limit }] : [])
       ]).allowDiskUse(true);
 
       const media = await MediaModel.populate(plist, {

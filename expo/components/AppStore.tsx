@@ -78,6 +78,8 @@ export const useStore = () => {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // true while grabbing the whole playlist/collection at once (limit === 0), distinct from paging.
+  const [syncing, setSyncing] = useState(false);
   const [dataError, setDataError] = useState("");
   const finishedResults = useRef(false);
   const { fetchGraphQL } = useFetchGraphQL();
@@ -262,6 +264,9 @@ export const useStore = () => {
       _id: vars.playlist.id
     });
 
+    // limit === 0 grabs the whole playlist/collection at once; show a dedicated sync indicator.
+    if (vars.limit === 0) setSyncing(true);
+
     if (!vars.mediaID) {
       setData([]);
       setLoading(true);
@@ -270,7 +275,8 @@ export const useStore = () => {
     }
 
     if (pList) {
-      const changeListExists = pList.items.length && vars.mediaID === "";
+      // limit === 0 forces a full re-fetch of the whole playlist, so never short-circuit on cache.
+      const changeListExists = pList.items.length && vars.mediaID === "" && vars.limit !== 0;
       setData(resolveMedia(vars.playlist.id));
       setLoading(!changeListExists);
 
@@ -285,12 +291,16 @@ export const useStore = () => {
 
       setData([]);
       if (isOnline) setLoading(true);
-      else return;
+      else {
+        setSyncing(false);
+        return;
+      }
     }
 
     if ([IDQuickPlay].includes(vars.playlist.id)) {
       setData(resolveMedia(vars.playlist.id));
       setLoading(false);
+      setSyncing(false);
 
       return;
     }
@@ -298,7 +308,8 @@ export const useStore = () => {
     fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars)
       .then((res) => {
         if (res && mediaColl.current && playlistsColl.current) {
-          finishedResults.current = res.getPlaylistMedia.length === 0;
+          // limit === 0 fetched the whole playlist, so there is nothing left to page in.
+          finishedResults.current = vars.limit === 0 || res.getPlaylistMedia.length === 0;
 
           res.getPlaylistMedia.forEach((m) => {
             if (!mediaColl.current || !playlistsColl.current) return;
@@ -310,6 +321,12 @@ export const useStore = () => {
             pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
           });
 
+          // A full sync (limit === 0) returns the whole playlist in server order, so rebuild the
+          // item list from the response instead of only appending new ids. This reflects items
+          // added, removed, or reordered on the server rather than stacking new ones at the
+          // bottom and leaving deleted ones behind.
+          if (pList && vars.limit === 0) pList.items = res.getPlaylistMedia.map((m) => m._id);
+
           pList && playlistsColl.current.update(pList);
 
           setData(resolveMedia(vars.playlist.id));
@@ -318,7 +335,8 @@ export const useStore = () => {
       })
       .catch(() => {
         setLoading(false);
-      });
+      })
+      .finally(() => setSyncing(false));
   };
   const refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
     if (!mediaColl.current || !playlistsColl.current) return;
@@ -922,6 +940,7 @@ export const useStore = () => {
     usersList,
     loading,
     refreshing,
+    syncing,
     error: dataError,
     finishedResults: finishedResults.current,
     resetStore,

@@ -224,6 +224,31 @@
         }}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200"> menu </i>
       </Button.Root>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        disabled={$collectionStack.currentScreen.syncing}
+        onclick={() => {
+          $collectionStack.currentScreen.getPlaylistMedia({
+            playlist: {
+              id: $collectionStack.currentScreen.playlist.id,
+              name: $collectionStack.currentScreen.playlist.name,
+              mediaType: $collectionStack.currentScreen.playlist.mediaType
+            },
+            mediaID: "",
+            limit: 0
+          });
+        }}>
+        {#if $collectionStack.currentScreen.syncing}
+          <CircularProgress
+            size={20}
+            strokeWidth={3}
+            color="#e4e4e7"
+            bgColor="#00000000"
+            indeterminate />
+        {:else}
+          <i class="material-icons text-zinc-800 dark:text-zinc-200"> cloud_sync </i>
+        {/if}
+      </Button.Root>
       {#if $collectionStack.currentScreen.fetching}
         <CircularProgress
           size={32}
@@ -258,27 +283,47 @@
       {/if}
     </div>
   </div>
+  {#snippet itemRow(media: Media, idx: number)}
+    {#if diskHead(idx)}
+      <p class="text-zinc-800 dark:text-zinc-200">{diskHead(idx)}</p>
+    {/if}
+    <AppMediaListItem
+      {media}
+      selected={selected[media._id] ?? false}
+      onselect={(value) => (selected[media._id] = value)}
+      {showSelect} />
+  {/snippet}
   <ul>
     {#if $collectionStack.currentScreen.data.length}
-      <div
-        id="mediaList"
-        data-id="mediaList"
-        use:dndzone={{
-          items: listItems,
-          dragDisabled,
-          flipDurationMs
-        }}
-        onconsider={handleConsider}
-        onfinalize={handleOnDragEnd}>
-        {#each listItems as media, idx (media._id)}
-          <div animate:flip={{ duration: flipDurationMs }}>
-            {#if diskHead(idx)}
-              <p class="text-zinc-800 dark:text-zinc-200">{diskHead(idx)}</p>
-            {/if}
-            <AppMediaListItem {media} bind:selected={selected[media._id]} {showSelect} />
-          </div>
-        {/each}
-      </div>
+      {#if dragDisabled}
+        <!-- Reordering is disabled for these lists (Library, Albums, smart playlists), which are also
+             the largest. Skip svelte-dnd-action entirely and let the browser skip layout/paint for
+             off-screen rows via content-visibility, so huge lists stay responsive. -->
+        <div id="mediaList" data-id="mediaList">
+          {#each listItems as media, idx (media._id)}
+            <div class="cv-row">
+              {@render itemRow(media, idx)}
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div
+          id="mediaList"
+          data-id="mediaList"
+          use:dndzone={{
+            items: listItems,
+            dragDisabled,
+            flipDurationMs
+          }}
+          onconsider={handleConsider}
+          onfinalize={handleOnDragEnd}>
+          {#each listItems as media, idx (media._id)}
+            <div animate:flip={{ duration: flipDurationMs }}>
+              {@render itemRow(media, idx)}
+            </div>
+          {/each}
+        </div>
+      {/if}
       {#if $collectionStack.currentScreen.data.length && !$collectionStack.currentScreen.fetching && !$isPlaylistEnd}
         <div
           use:viewport
@@ -300,3 +345,12 @@
     {/if}
   </ul>
 </section>
+
+<style>
+  /* Browser-native virtualization: off-screen rows skip layout/paint. The intrinsic size reserves
+     each row's height so the scrollbar stays accurate before a row has been rendered. */
+  .cv-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 74px;
+  }
+</style>

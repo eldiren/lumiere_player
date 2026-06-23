@@ -2,7 +2,8 @@ import { MediaItemType, MediaType } from "@/interfaces/types";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { useAppProvider } from "@/components/AppProvider";
 import { router } from "expo-router";
-import { TouchableHighlight, View, Image, TouchableOpacity, Text } from "react-native";
+import { TouchableHighlight, View, TouchableOpacity, Text } from "react-native";
+import { Image } from "@/components/Image";
 import { colors, getCoverArt } from "@/utils";
 import Separator from "@/components/Separator";
 
@@ -33,10 +34,10 @@ const MediaListItem: React.FC<{
         <View className="flex flex-row items-center gap-4 p-2">
           <Image
             className="h-16 w-16"
-            source={{
-              uri: getCoverArt(media)
-            }}
-            resizeMode="contain"
+            source={{ uri: getCoverArt(media) }}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            recyclingKey={media._id}
           />
           <View className="flex w-3/5 gap-2">
             <View className="flex flex-row items-center gap-2">

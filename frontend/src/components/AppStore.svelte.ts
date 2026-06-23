@@ -412,6 +412,8 @@ export class MediaListStore {
   }
 
   fetching = $state(false);
+  // true while fetching the whole playlist/collection at once (cloud_sync), distinct from paging.
+  syncing = $state(false);
   data: Media[] = $state([]);
   playlist: PlaylistClient = {
     id: IDLibrary,
@@ -650,6 +652,9 @@ export class MediaListStore {
       _id: vars.playlist.id
     });
 
+    // limit === 0 grabs the whole playlist/collection at once; show a dedicated sync indicator.
+    if (vars.limit === 0) this.syncing = true;
+
     if (!vars.mediaID) {
       this.data = [];
       this.fetching = true;
@@ -679,6 +684,7 @@ export class MediaListStore {
     if ([IDQuickPlay].includes(vars.playlist.id)) {
       this.data = this.resolveMedia(vars.playlist.id);
       this.fetching = false;
+      this.syncing = false;
 
       return;
     }
@@ -688,7 +694,8 @@ export class MediaListStore {
         if (res) {
           const mHead = get(mediaListHead);
 
-          isPlaylistEnd.set(res.getPlaylistMedia.length === 0);
+          // limit === 0 fetched the whole playlist, so there is nothing left to page in.
+          isPlaylistEnd.set(vars.limit === 0 || res.getPlaylistMedia.length === 0);
 
           res.getPlaylistMedia.forEach((m) => {
             const mItem = MediaListStore.mediaColl.findOne({ _id: m._id });
@@ -700,16 +707,20 @@ export class MediaListStore {
             pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
           });
 
+          if (pList && vars.limit === 0) pList.items = res.getPlaylistMedia.map((m) => m._id);
+
           pList && MediaListStore.playlistsColl.update(pList);
 
           this.data = this.resolveMedia(
             [IDAlbums, IDLibrary].includes(vars.playlist.id) ? vars.playlist.id : mHead._id
           );
           this.fetching = false;
+          this.syncing = false;
         }
       })
       .catch(() => {
         this.fetching = false;
+        this.syncing = false;
       });
   }
   refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {

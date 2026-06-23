@@ -178,6 +178,24 @@ app.on("ready", async () => {
     }
   });
 
+  // The Help > About menu uses role: "about", which on Linux/Windows shows a
+  // native panel populated ONLY from these options (macOS reads them from the
+  // app bundle instead). Without this call the panel shows just name + version.
+  // The about-panel icon is loaded by Electron's native code, which can't read
+  // out of app.asar — so in packaged builds it lives in app.asar.unpacked (see
+  // asarUnpack in electron-builder.json). In dev there is no asar.
+  const aboutIconPath = isDev()
+    ? path.join(app.getAppPath(), "/assets/appIcon.png")
+    : path.join(process.resourcesPath, "app.asar.unpacked/assets/appIcon.png");
+
+  app.setAboutPanelOptions({
+    applicationName: "Lumiere Player",
+    applicationVersion: app.getVersion(),
+    copyright: "Copyright © 2026 Logiciel Lumiere",
+    iconPath: aboutIconPath,
+    website: "https://player.example.com"
+  });
+
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
@@ -333,7 +351,7 @@ app.on("ready", async () => {
       responseHeaders: {
         ...details.responseHeaders,
         "Content-Security-Policy": [
-          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: lofile:; connect-src * 'unsafe-inline' data: lofile:;`
+          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: blob: lofile:; connect-src * 'unsafe-inline' data: blob: lofile:;`
         ]
       }
     });
