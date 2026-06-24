@@ -16,6 +16,9 @@ const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
   const { listenBrainzToken } = useFetchGraphQL();
   const accumulatedTime = useRef(0);
   const addedPlay = useRef(false);
+  // The track plays to its end, so `isPlaying` flips to false before the next source
+  // loads. Capture the intent to keep playing so statusChange resumes the next track.
+  const shouldAutoPlay = useRef(false);
 
   useEffect(() => {
     if (displayedMedia) {
@@ -25,11 +28,15 @@ const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
   }, [displayedMedia]);
 
   useEventListener(player, "playToEnd", () => {
+    shouldAutoPlay.current = true;
     loadNextMedia();
   });
 
   useEventListener(player, "statusChange", () => {
-    if (player.status === "readyToPlay" && isPlaying) player.play();
+    if (player.status === "readyToPlay" && (isPlaying || shouldAutoPlay.current)) {
+      shouldAutoPlay.current = false;
+      player.play();
+    }
   });
 
   useEventListener(player, "timeUpdate", () => {

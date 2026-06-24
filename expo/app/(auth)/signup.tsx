@@ -80,6 +80,8 @@ const SignUp: React.FC = () => {
                 placeholderTextColor={colors.iconsZinc500}
                 value={username}
                 onChangeText={setUserName}
+                textContentType="username"
+                autoComplete="username"
                 autoCapitalize="none"></TextInput>
             </View>
             <View className="relative">
@@ -90,6 +92,8 @@ const SignUp: React.FC = () => {
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
                 autoCapitalize="none"></TextInput>
             </View>
             <View className="relative">
@@ -99,7 +103,9 @@ const SignUp: React.FC = () => {
                 placeholderTextColor={colors.iconsZinc500}
                 secureTextEntry={!showPasword}
                 value={password}
-                onChangeText={setPassword}></TextInput>
+                onChangeText={setPassword}
+                textContentType="newPassword"
+                autoComplete="new-password"></TextInput>
               <TouchableOpacity
                 className="absolute right-4 top-4 p-1"
                 onPress={() => setShowPasword(!showPasword)}>
@@ -117,7 +123,9 @@ const SignUp: React.FC = () => {
                 placeholderTextColor={colors.iconsZinc500}
                 secureTextEntry={!showConfirmPasword}
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}></TextInput>
+                onChangeText={setConfirmPassword}
+                textContentType="newPassword"
+                autoComplete="new-password"></TextInput>
               <TouchableOpacity
                 className="absolute right-4 top-4 p-1"
                 onPress={() => setShowConfirmPasword(!showConfirmPasword)}>

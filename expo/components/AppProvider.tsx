@@ -143,13 +143,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     collectionId: string,
     queue: MediaItemType[]
   ) => {
-    if (mediaQueue?.collectionId !== collectionId) {
-      const mIdx = queue.findIndex((m) => m.id === mediaItem.id);
-      setMediaQueue({ mediaItems: queue, mediaIdx: mIdx, collectionId });
-    } else {
-      const mIdx = queue.findIndex((m) => m.id === mediaItem.id);
-      setMediaQueue({ ...mediaQueue, mediaIdx: mIdx });
-    }
+    // Always refresh the queue with the latest items so pagination and playlist
+    // changes are reflected
+    const mIdx = queue.findIndex((m) => m._id === mediaItem._id);
+    setMediaQueue({ mediaItems: queue, mediaIdx: mIdx, collectionId });
 
     setActiveMedia(mediaItem);
     setDisplayedMedia(mediaItem);
@@ -157,9 +154,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loadPrevMedia = () => {
     if (!mediaQueue) return;
-    if (mediaQueue.mediaIdx - 1 > -1)
+
+    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
+    if (curIdx - 1 > -1)
       setPlayerMedia(
-        mediaQueue.mediaItems[mediaQueue.mediaIdx - 1],
+        mediaQueue.mediaItems[curIdx - 1],
         mediaQueue.collectionId,
         mediaQueue.mediaItems
       );
@@ -168,9 +167,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const loadNextMedia = () => {
     if (!mediaQueue) return;
 
-    if (mediaQueue.mediaIdx + 1 < mediaQueue.mediaItems.length)
+    // When the queue has been switched to a new playlist the currently-playing item
+    // is no longer present, so findIndex returns -1 and we start from the first song.
+    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
+    const nextIdx = curIdx + 1;
+    if (nextIdx < mediaQueue.mediaItems.length)
       setPlayerMedia(
-        mediaQueue.mediaItems[mediaQueue.mediaIdx + 1],
+        mediaQueue.mediaItems[nextIdx],
         mediaQueue.collectionId,
         mediaQueue.mediaItems
       );

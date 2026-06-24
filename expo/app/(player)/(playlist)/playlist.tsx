@@ -11,7 +11,7 @@ import { useStore } from "@/components/AppStore";
 import { colors, objectId } from "@/utils";
 
 const Playlist: React.FC = () => {
-  const { setPlayerMedia } = useAppProvider();
+  const { setPlayerMedia, setMediaQueue, activeMedia } = useAppProvider();
   const {
     notificationManager: { addNotification }
   } = useAppProvider();
@@ -43,6 +43,21 @@ const Playlist: React.FC = () => {
       mediaID: ""
     });
   }, []);
+
+  // Keep the active play queue in sync with the playlist currently on screen so that
+  // auto-advance follows it. When the user switches to a different playlist, the song
+  // playing from the previous one is no longer in `media`, so loadNextMedia() falls
+  // through to the first song of this playlist. Also keeps the queue fresh as more
+  // items page in for the playlist that is already playing.
+  useEffect(() => {
+    if (!media.length) return;
+
+    setMediaQueue({
+      collectionId: params.playlistId,
+      mediaItems: media,
+      mediaIdx: media.findIndex((m) => m._id === activeMedia?._id)
+    });
+  }, [media]);
 
   // Fetch the whole playlist/collection in a single request (mirrors the web cloud_sync button).
   const handleSyncAll = () => {

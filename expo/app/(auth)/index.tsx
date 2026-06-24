@@ -83,6 +83,8 @@ const Login: React.FC = () => {
                 value={username}
                 onChangeText={setUserName}
                 keyboardType="email-address"
+                textContentType="username"
+                autoComplete="username"
                 autoCapitalize="none"></TextInput>
             </View>
             <View className="relative">
@@ -92,7 +94,9 @@ const Login: React.FC = () => {
                 placeholderTextColor={colors.iconsZinc500}
                 secureTextEntry={!showPasword}
                 value={password}
-                onChangeText={setPassword}></TextInput>
+                onChangeText={setPassword}
+                textContentType="password"
+                autoComplete="password"></TextInput>
               <TouchableOpacity
                 className="absolute right-4 top-4 p-1"
                 onPress={() => setShowPasword(!showPasword)}>

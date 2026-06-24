@@ -4,6 +4,30 @@ import { auth } from "$lib/server/auth";
 import { sequence } from "@sveltejs/kit/hooks";
 import { env } from "$env/dynamic/private";
 
+// Apple Password AutoFill / Associated Domains association file.
+// Served directly here because the node adapter (sirv) won't serve a
+// `.well-known` dotfile out of `static/`. Includes all bundle id variants so
+// dev/preview builds can autofill too. Replace TEAMID with your Apple Team ID.
+const APPLE_APP_SITE_ASSOCIATION = JSON.stringify({
+  webcredentials: {
+    apps: [
+      "WC8443Q8X5.com.lumiere.player",
+      "WC8443Q8X5.com.lumiere.player.dev",
+      "WC8443Q8X5.com.lumiere.player.preview"
+    ]
+  }
+});
+
+const wellKnownHandle: Handle = async ({ event, resolve }) => {
+  if (event.url.pathname === "/.well-known/apple-app-site-association") {
+    return new Response(APPLE_APP_SITE_ASSOCIATION, {
+      headers: { "Content-Type": "application/json" }
+    });
+  }
+
+  return resolve(event);
+};
+
 const authHandle: Handle = async ({ event, resolve }) => {
   if (event.getClientAddress && typeof event.getClientAddress === "function") {
     event.request.headers.set("x-client-ip", event.getClientAddress());
@@ -48,4 +72,4 @@ export const corsHandle: Handle = async ({ resolve, event }) => {
   return response;
 };
 
-export const handle = sequence(authHandle, contentHandle, corsHandle);
+export const handle = sequence(wellKnownHandle, authHandle, contentHandle, corsHandle);
