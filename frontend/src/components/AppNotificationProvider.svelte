@@ -12,6 +12,15 @@
   let { children }: Props = $props();
   let activeID = $state("");
 
+  if (typeof window.api !== "undefined") {
+    window.api.onDownloadProgress((data) => {
+      navNotifications.editNotification(data.id, {
+        loaded: data.loaded,
+        total: data.total
+      });
+    });
+  }
+
   $effect(() => {
     if ($navNotifications.length > 0) {
       if ($navNotifications.find((n) => n.id === activeID)?.completed) activeID = "";
@@ -75,14 +84,46 @@
                 });
             }
           } else if (newNotitifications[0].operation == NavOperationType.Download) {
-            if (newNotitifications[0].extraInfo?.id) {
-              // decoding here because cordova file transfer double encodes encoded filenames
-              // breaking ability to load them later, can remove later if using different library
-              const fileName = decodeURI(newNotitifications[0].url.split("/").slice(-1)[0]);
+            // `location` is the raw relative path used for the on-disk target;
+            // `fetchUrl` is its URL-encoded form used to request the file.
+            const location = newNotitifications[0].url.replace($storageUrl, "");
 
-              let downloadUrl = newNotitifications[0].url.replace($storageUrl, "");
+            let encodedLocation = location;
+            if (encodedLocation === decodeURI(encodedLocation))
+              encodedLocation = encodeURI(encodedLocation);
 
-              if (downloadUrl === decodeURI(downloadUrl)) downloadUrl = encodeURI(downloadUrl);
+            const fetchUrl = $storageUrl + encodedLocation;
+
+            if (typeof window.api !== "undefined") {
+              const mediaID = newNotitifications[0].extraInfo?.id;
+
+              window.api
+                .invokeDownloadMedia({ id: activeID, url: fetchUrl, location })
+                .then((localPath) => {
+                  // Point the media at its local copy so playback uses the file
+                  // on disk via the lofile protocol instead of the remote URL.
+                  if (mediaID && localPath) MediaListStore.addStorageMedia(mediaID, localPath);
+
+                  navNotifications.editNotification(activeID, { completed: true });
+                  activeID = "";
+                })
+                .catch(() => {
+                  navNotifications.editNotification(activeID, {
+                    note: "Failed: " + newNotitifications[0].note,
+                    failed: true
+                  });
+                  activeID = "";
+                });
+            } else {
+              // Web has no local media directory; fall back to a browser download.
+              const link = document.createElement("a");
+              link.href = fetchUrl;
+              link.download = newNotitifications[0].url.split("/").slice(-1)[0];
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              navNotifications.editNotification(activeID, { completed: true });
+              activeID = "";
             }
           }
         }

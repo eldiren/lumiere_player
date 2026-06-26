@@ -261,6 +261,14 @@
           <i class="material-icons text-zinc-800 dark:text-zinc-200"> cloud_sync </i>
         {/if}
       </Button.Root>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        onclick={() => {
+          editMedia.set($mediaListHead ? [$mediaListHead] : []);
+          appDrawerOpen.set(true);
+        }}>
+        <i class="material-icons text-zinc-800 dark:text-zinc-200">download_for_offline </i>
+      </Button.Root>
       {#if $collectionStack.currentScreen.fetching}
         <CircularProgress
           size={32}

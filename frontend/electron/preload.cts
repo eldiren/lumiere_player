@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld("api", {
   invokeSaveListenBrainzToken: (data) => ipcRenderer.invoke("invokeSaveListenBrainzToken", data),
   invokeAddMedia: (data) => ipcRenderer.invoke("invokeAddMedia", data),
   invokeYoutubeFetch: (data) => ipcRenderer.invoke("invokeYoutubeFetch", data),
+  invokeDownloadMedia: (data) => ipcRenderer.invoke("invokeDownloadMedia", data),
   invokeSaveTestRun: (data) => ipcRenderer.invoke("invokeSaveTestRun", data),
   onAddMediaProgress: (callback) =>
     ipcRenderer.on("onAddMediaProgress", (_event, args) => {
@@ -32,6 +33,8 @@ contextBridge.exposeInMainWorld("api", {
     }),
   onYoutubeProgress: (callback) =>
     ipcRenderer.on("onYoutubeProgress", (_event, args) => callback(args)),
+  onDownloadProgress: (callback) =>
+    ipcRenderer.on("onDownloadProgress", (_event, args) => callback(args)),
   onRemoteCommand: (callback) =>
     ipcRenderer.on("onRemoteCommand", (_event, args) => callback(args)),
   sendRemoteStatus: (data) => ipcRenderer.send("remoteStatus", data)

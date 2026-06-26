@@ -445,6 +445,42 @@ ipcMain.handle("invokeSaveScreenshot", async (event, data: string) => {
 });
 
 ipcMain.handle(
+  "invokeDownloadMedia",
+  async (event, data: { id: string; url: string; location: string }) => {
+    const { id, url, location } = data;
+    const localRoot = getLocalRoot();
+
+    if (!localRoot) throw new Error("Local media directory is not set");
+
+    // `location` is the raw relative path stored on the server; mirror it under
+    // the local media directory so downloaded files match the remote layout.
+    const targetPath = path.join(localRoot, location);
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+
+    const res = await axios({ url, method: "GET", responseType: "stream" });
+
+    const total = Number(res.headers["content-length"]) || 0;
+    let loaded = 0;
+
+    res.data.on("data", (chunk: Buffer) => {
+      loaded += chunk.length;
+      event.sender.send("onDownloadProgress", { id, loaded, total });
+    });
+
+    const writer = fs.createWriteStream(targetPath);
+    res.data.pipe(writer);
+
+    await new Promise<void>((resolve, reject) => {
+      writer.on("finish", resolve);
+      writer.on("error", reject);
+      res.data.on("error", reject);
+    });
+
+    return targetPath;
+  }
+);
+
+ipcMain.handle(
   "invokeAddMedia",
   async (
     event,

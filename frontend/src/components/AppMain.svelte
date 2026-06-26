@@ -147,7 +147,9 @@
     if (lastID !== $currentMedia._id) {
       (async () => {
         const mData = MediaListStore.getLocalFilename($currentMedia._id);
-        if (mData) {
+        if (mData && typeof window.api !== "undefined") {
+          // Play the downloaded copy from disk via the custom lofile protocol.
+          mediaUri = "lofile://" + mData;
         } else {
           mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
         }

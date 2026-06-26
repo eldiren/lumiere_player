@@ -65,9 +65,17 @@ declare global {
         isPlaylist: boolean;
         downloadMedia?: MediaInput[];
       }) => Promise<MediaInput[]>;
+      invokeDownloadMedia: (data: {
+        id: string;
+        url: string;
+        location: string;
+      }) => Promise<string>;
       invokeSaveTestRun: (data: Media[]) => Promise<void>;
       onAddMediaProgress: (callback: (data: { progress: number; file: string }) => void) => void;
       onYoutubeProgress: (callback: (data: { vID: string; progress: number }) => void) => void;
+      onDownloadProgress: (
+        callback: (data: { id: string; loaded: number; total: number }) => void
+      ) => void;
       onRemoteCommand: (callback: (command: RemoteCommand) => void) => void;
       sendRemoteStatus: (data: RemoteStatus) => void;
     };
