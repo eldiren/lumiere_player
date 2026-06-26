@@ -33,8 +33,13 @@ import {
   addPlayMutation,
   addPlaylistMutation,
   addMediaMutation,
-  getSearchResultsQuery
+  getSearchResultsQuery,
+  getDeletedMediaQuery,
+  restoreMediaMutation,
+  emptyTrashMutation
 } from "../graphql";
+
+import toast from "svelte-french-toast";
 
 import {
   type GetMediaByTypeQueryData,
@@ -77,9 +82,14 @@ import {
   IDLibrary,
   CollectionPositionType,
   IDQuickPlay,
+  IDTrash,
   type QuickAddVars,
   type ReorderQuickPlayVars,
-  type MediaMutationItem
+  type MediaMutationItem,
+  type GetDeletedMediaData,
+  type RestoreMediaVars,
+  type RestoreMediaData,
+  type EmptyTrashData
 } from "../interfaces/media";
 
 export const signup = writable(false);
@@ -397,6 +407,11 @@ export class MediaListStore {
               _id: IDQuickPlay,
               name: "Quick Play",
               items: []
+            },
+            {
+              _id: IDTrash,
+              name: "Recently Deleted",
+              items: []
             }
           ]);
         }
@@ -648,6 +663,13 @@ export class MediaListStore {
     return false;
   }
   getPlaylistMedia(vars: GetPlaylistMediaVars) {
+    // The recycle bin lives in its own collection on the server and isn't paginated,
+    // so it bypasses the normal playlist/media-collection plumbing entirely.
+    if (vars.playlist.id === IDTrash) {
+      if (!vars.mediaID) this.getDeletedMedia();
+      return;
+    }
+
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
       _id: vars.playlist.id
     });
@@ -724,6 +746,11 @@ export class MediaListStore {
       });
   }
   refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
+    if (vars.playlist.id === IDTrash) {
+      this.getDeletedMedia();
+      return;
+    }
+
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
       _id: vars.playlist.id
     });
@@ -842,6 +869,52 @@ export class MediaListStore {
         }
       });
   };
+  // Loads the recycle bin ("Recently Deleted"). These items live in a separate
+  // server collection and are never written into the local media/playlists store.
+  getDeletedMedia() {
+    this.data = [];
+    this.fetching = true;
+    this.syncing = false;
+    isPlaylistEnd.set(true);
+
+    fetchGraphQL<GetDeletedMediaData, {}>(getDeletedMediaQuery, {})
+      .then((res) => {
+        if (res) this.data = res.getDeletedMedia;
+        this.fetching = false;
+      })
+      .catch(() => {
+        this.fetching = false;
+      });
+  }
+
+  restoreMedia(mediaID: string[]) {
+    // Drop the restored rows from the trash view immediately; they reappear in the
+    // library on its next load (the server re-inserts them with their original parents).
+    this.data = this.data.filter((m) => !mediaID.includes(m._id));
+
+    fetchGraphQL<RestoreMediaData, RestoreMediaVars>(restoreMediaMutation, { mediaID })
+      .then((res) => {
+        if (res)
+          toast.success(
+            `Restored ${res.restoreMedia.length} item${res.restoreMedia.length === 1 ? "" : "s"}`
+          );
+      })
+      .catch(() => toast.error("Restore failed"));
+  }
+
+  emptyTrash() {
+    this.data = [];
+
+    fetchGraphQL<EmptyTrashData, {}>(emptyTrashMutation, {})
+      .then((res) => {
+        if (res)
+          toast.success(
+            `Emptied Recently Deleted (${res.emptyTrash} item${res.emptyTrash === 1 ? "" : "s"})`
+          );
+      })
+      .catch(() => toast.error("Failed to empty trash"));
+  }
+
   static deleteMedia = (vars: DeleteMediaMutationVars) => {
     let pLists: LocalPlaylist[] | null = MediaListStore.playlistsColl?.find({});
 
@@ -854,7 +927,25 @@ export class MediaListStore {
     });
 
     fetchGraphQL<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
-      .then(() => { })
+      .then((res) => {
+        // With deleteChildren the server cascades the delete to nested items; mirror
+        // that by dropping any extra ids it reports from the local store too.
+        if (res) {
+          const extra = res.deleteMedia
+            .map((m) => m._id)
+            .filter((id) => !vars.mediaID.includes(id));
+
+          if (extra.length) {
+            extra.forEach((id) => MediaListStore.mediaColl?.findAndRemove({ _id: id }));
+            MediaListStore.playlistsColl?.find({}).forEach((pList) => {
+              pList.items = pList.items.filter((itm) => !extra.includes(itm));
+              MediaListStore.playlistsColl.update(pList);
+            });
+          }
+        }
+
+        toast.success("Moved to Recently Deleted");
+      })
       .catch(() => {
         if (MediaListStore.mutationsColl) {
           MediaListStore.mutationsColl.insert({

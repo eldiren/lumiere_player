@@ -1,8 +1,8 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
 import { useEffect, useMemo } from "react";
-import { View, FlatList, Text, ActivityIndicator, TouchableOpacity } from "react-native";
+import { View, FlatList, Text, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
-import { MediaType, NotificationOperationType } from "@/interfaces/types";
+import { MediaType, NotificationOperationType, IDTrash } from "@/interfaces/types";
 import MediaListItem from "@/components/MediaListItem";
 import { useAppProvider } from "@/components/AppProvider";
 import { useRemote } from "@/components/RemoteProvider";
@@ -22,10 +22,13 @@ const Playlist: React.FC = () => {
     data: media,
     getPlaylistMedia,
     refreshPlaylistMedia,
+    restoreMedia,
+    emptyTrash,
     loading,
     refreshing,
     syncing
   } = useStore();
+  const isTrash = params.playlistId === IDTrash;
   const search = useNavigationSearch({
     searchBarOptions: {
       placeholder: `Search in ${params.name}`
@@ -98,6 +101,22 @@ const Playlist: React.FC = () => {
     });
   };
 
+  const handleEmptyTrash = () => {
+    if (!media.length) return;
+
+    Alert.alert("Empty Recently Deleted", "Permanently delete everything in the recycle bin?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Empty Trash", style: "destructive", onPress: () => emptyTrash() }
+    ]);
+  };
+
+  const handleRestore = (id: string, name: string) => {
+    Alert.alert("Restore", `Restore "${name}"?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Restore", onPress: () => restoreMedia([id]) }
+    ]);
+  };
+
   const filteredMedia = useMemo(() => {
     if (!search) return media;
 
@@ -108,20 +127,29 @@ const Playlist: React.FC = () => {
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <View className="flex flex-row items-center gap-4">
-              {syncing ? (
-                <ActivityIndicator size="small" color={colors.iconsZinc500} />
-              ) : (
-                <TouchableOpacity onPress={handleSyncAll}>
-                  <MaterialIcons name="cloud-sync" size={24} color={colors.iconsZinc500} />
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity onPress={handleDownloadAll}>
-                <MaterialIcons name="download-for-offline" size={24} color={colors.iconsZinc500} />
+          headerRight: () =>
+            isTrash ? (
+              <TouchableOpacity onPress={handleEmptyTrash} disabled={!media.length}>
+                <MaterialIcons name="delete-sweep" size={24} color={colors.iconsZinc500} />
               </TouchableOpacity>
-            </View>
-          )
+            ) : (
+              <View className="flex flex-row items-center gap-4">
+                {syncing ? (
+                  <ActivityIndicator size="small" color={colors.iconsZinc500} />
+                ) : (
+                  <TouchableOpacity onPress={handleSyncAll}>
+                    <MaterialIcons name="cloud-sync" size={24} color={colors.iconsZinc500} />
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={handleDownloadAll}>
+                  <MaterialIcons
+                    name="download-for-offline"
+                    size={24}
+                    color={colors.iconsZinc500}
+                  />
+                </TouchableOpacity>
+              </View>
+            )
         }}
       />
       <FlatList
@@ -134,6 +162,11 @@ const Playlist: React.FC = () => {
             media={item}
             inAlbum={inAlbum}
             onMediaPress={() => {
+              if (isTrash) {
+                handleRestore(item._id, item.name);
+                return;
+              }
+
               switch (item.mediaType) {
                 case MediaType.TRACK:
                 case MediaType.VIDEO:

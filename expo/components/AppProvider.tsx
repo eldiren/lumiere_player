@@ -21,6 +21,7 @@ import {
   IDAlbums,
   IDLibrary,
   IDQuickPlay,
+  IDTrash,
   MediaItemType,
   MediaQueueType
 } from "@/interfaces/types";
@@ -66,6 +67,11 @@ const defaultPlaylists = [
   {
     _id: IDQuickPlay,
     name: "Quick Play",
+    items: []
+  },
+  {
+    _id: IDTrash,
+    name: "Recently Deleted",
     items: []
   }
 ];

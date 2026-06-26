@@ -3,7 +3,7 @@
   import { CircularProgress } from "./lumiere-ui";
   import { Button } from "bits-ui";
   import { flip } from "svelte/animate";
-  import { MediaType, type Media, IDQuickPlay } from "../interfaces/media";
+  import { MediaType, type Media, IDQuickPlay, IDTrash } from "../interfaces/media";
   import { viewport } from "../utils/useViewportAction";
   import { untrack } from "svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
@@ -18,7 +18,8 @@
     mediaListHead,
     isPlaylistEnd,
     collectionStack,
-    MediaListStore
+    MediaListStore,
+    currentUser
   } from "./AppStore.svelte";
 
   interface Props {
@@ -124,6 +125,17 @@
 
   const handleSelectAll = () => {
     listItems.map((m) => (selected[m._id] = true));
+  };
+
+  // The "Recently Deleted" recycle bin — admin only — gets bespoke Restore / Empty actions.
+  let isTrash = $derived($collectionStack.currentScreen.playlist.id === IDTrash);
+
+  const selectedIds = () => Object.keys(selected).filter((key) => selected[key]);
+
+  const handleRestore = () => {
+    const ids = selectedIds();
+    if (ids.length) $collectionStack.currentScreen.restoreMedia(ids);
+    showSelect = false;
   };
 
   const diskHead = (idx: number): string => {
@@ -266,6 +278,21 @@
       {/if}
     </div>
     <div class="flex items-center gap-2">
+      {#if isTrash && showSelect}
+        <Button.Root
+          class="rounded-sm bg-green-600 px-4 py-1 text-white hover:bg-green-600/85"
+          onclick={handleRestore}>
+          <p>Restore</p>
+        </Button.Root>
+      {/if}
+      {#if isTrash && $currentUser.isAdmin}
+        <Button.Root
+          class="rounded-sm bg-red-600 px-4 py-1 text-white hover:bg-red-600/85"
+          disabled={!$collectionStack.currentScreen.data.length}
+          onclick={() => $collectionStack.currentScreen.emptyTrash()}>
+          <p>Empty Trash</p>
+        </Button.Root>
+      {/if}
       <Button.Root
         class="rounded-sm bg-zinc-400 px-4 py-1 hover:bg-zinc-400/85"
         onclick={() => (showSelect = !showSelect)}>
@@ -275,7 +302,7 @@
           <p class="text-zinc-800 dark:text-zinc-200">Select</p>
         {/if}
       </Button.Root>
-      {#if showSelect}
+      {#if showSelect && !isTrash}
         <Button.Root
           class="flex items-center rounded-full hover:bg-zinc-400"
           onclick={handleOpenInfo}

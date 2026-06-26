@@ -11,11 +11,35 @@
     navNotifications,
     appDrawerOpen,
     MediaListStore,
-    collectionStack
+    collectionStack,
+    currentUser
   } from "./AppStore.svelte";
 
   let collectionPanelOpen = $state(false);
   let rating: number = $state(0);
+  let deleteConfirmOpen = $state(false);
+
+  // Albums/playlists/collections own other media, so deleting one prompts whether to
+  // also delete its contents; leaves delete straight away.
+  const isContainer = (m: { mediaType: MediaType }) =>
+    ([MediaType.Album, MediaType.Playlist, MediaType.Collection] as MediaType[]).includes(
+      m.mediaType
+    );
+
+  const handleDelete = () => {
+    if (isContainer($editMedia[0])) {
+      deleteConfirmOpen = true;
+    } else {
+      MediaListStore.deleteMedia({ mediaID: [$editMedia[0]._id] });
+      appDrawerOpen.set(false);
+    }
+  };
+
+  const confirmDelete = (deleteChildren: boolean) => {
+    MediaListStore.deleteMedia({ mediaID: [$editMedia[0]._id], deleteChildren });
+    deleteConfirmOpen = false;
+    appDrawerOpen.set(false);
+  };
 
   const handleRatingChange = () => {
     MediaListStore.changeRating({
@@ -51,6 +75,36 @@
     $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5);
   });
 </script>
+
+{#if deleteConfirmOpen && $editMedia.length}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+    role="presentation"
+    onclick={() => (deleteConfirmOpen = false)}>
+    <div
+      class="m-4 flex max-w-sm flex-col gap-4 rounded-md bg-zinc-100 p-6 shadow-lg dark:bg-zinc-800"
+      role="dialog"
+      tabindex="-1"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={() => {}}>
+      <p class="text-zinc-800 dark:text-zinc-200">
+        Delete <span class="font-semibold">{$editMedia[0].name}</span>. Also delete everything
+        inside it?
+      </p>
+      <div class="flex flex-col gap-2">
+        <Button.Root
+          class="rounded-sm bg-red-600 px-4 py-2 text-white hover:bg-red-600/85"
+          onclick={() => confirmDelete(true)}>Delete it and its contents</Button.Root>
+        <Button.Root
+          class="rounded-sm bg-zinc-400 px-4 py-2 text-zinc-800 hover:bg-zinc-400/85"
+          onclick={() => confirmDelete(false)}>Delete it only (keep contents)</Button.Root>
+        <Button.Root
+          class="rounded-sm px-4 py-2 text-zinc-800 hover:bg-zinc-300 dark:text-zinc-200 dark:hover:bg-zinc-600"
+          onclick={() => (deleteConfirmOpen = false)}>Cancel</Button.Root>
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#if $editMedia.length && $editMedia[0]._id}
   <section class="flex min-h-0 flex-1 flex-col">
@@ -127,14 +181,13 @@
           </Accordion.Item>
         </Accordion.Root>
       </li>
-      <li>
-        <Button.Root
-          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          onclick={() => {
-            MediaListStore.deleteMedia({ mediaID: [$editMedia[0]._id] });
-            appDrawerOpen.set(false);
-          }}>Delete</Button.Root>
-      </li>
+      {#if $currentUser.isAdmin}
+        <li>
+          <Button.Root
+            class="w-full p-4 text-left text-red-500 hover:bg-red-600"
+            onclick={handleDelete}>Delete</Button.Root>
+        </li>
+      {/if}
     </ul>
     <div class="m-4 flex min-h-0 flex-1 flex-col gap-2">
       <div>

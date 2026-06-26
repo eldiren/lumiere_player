@@ -1,20 +1,56 @@
 import { useAppProvider } from "@/components/AppProvider";
 import DismissPlayerSymbol from "@/components/DismissPlayerSymbol";
 import { MediaType, NotificationOperationType } from "@/interfaces/types";
-import { View, Text, TouchableHighlight, ScrollView } from "react-native";
+import { View, Text, TouchableHighlight, ScrollView, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import StarRating from "@/components/StarRating";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import AppSlider from "@/components/AppSlider";
 import { useStore } from "@/components/AppStore";
+import { useAuthStore } from "@/hooks/useAuthStore";
 import { objectId } from "@/utils";
 import Separator from "@/components/Separator";
 
 const MediaInfoMenu: React.FC = () => {
   const [rating, setRating] = useState(0);
   const { editMedia } = useAppProvider();
-  const { changeRating } = useStore();
+  const { changeRating, deleteMedia } = useStore();
+  const { user } = useAuthStore();
+
+  // Albums/playlists/collections own other media, so deleting one asks whether to
+  // also delete its contents; leaves delete straight away.
+  const handleDelete = () => {
+    const media = editMedia[0];
+    const isContainer = (
+      [MediaType.ALBUM, MediaType.PLAYLIST, MediaType.COLLECTION] as number[]
+    ).includes(media.mediaType);
+
+    if (!isContainer) {
+      deleteMedia({ mediaID: [media._id] });
+      router.back();
+      return;
+    }
+
+    Alert.alert(`Delete ${media.name}`, "Also delete everything inside it?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete it only",
+        onPress: () => {
+          deleteMedia({ mediaID: [media._id], deleteChildren: false });
+          router.back();
+        }
+      },
+      {
+        text: "Delete contents too",
+        style: "destructive",
+        onPress: () => {
+          deleteMedia({ mediaID: [media._id], deleteChildren: true });
+          router.back();
+        }
+      }
+    ]);
+  };
   const insets = useSafeAreaInsets();
   const {
     notificationManager: { addNotification }
@@ -113,16 +149,16 @@ const MediaInfoMenu: React.FC = () => {
           </TouchableHighlight>
           <Separator />
 
-          <TouchableHighlight
-            onPress={() => {
-              //database.deleteMedia(client, { mediaID: [$editMedia[0]._id] });
-              router.back();
-            }}>
-            <View className="flex gap-2 p-4">
-              <Text className="text-zinc-800 dark:text-zinc-200">Delete</Text>
-            </View>
-          </TouchableHighlight>
-          <Separator />
+          {user?.isAdmin && (
+            <>
+              <TouchableHighlight onPress={handleDelete}>
+                <View className="flex gap-2 p-4">
+                  <Text className="text-red-500">Delete</Text>
+                </View>
+              </TouchableHighlight>
+              <Separator />
+            </>
+          )}
         </View>
         <View className="flex flex-1 p-4">
           <AppSlider className="mt-4 flex items-center" data={editMedia[0].artwork} />

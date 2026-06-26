@@ -404,10 +404,55 @@ export const addMediaMutation = gql`
 `;
 
 export const deleteMediaMutation = gql`
-  mutation deleteMedia($mediaID: [ID]!) {
-    deleteMedia(mediaID: $mediaID) {
+  mutation deleteMedia($mediaID: [ID]!, $deleteChildren: Boolean) {
+    deleteMedia(mediaID: $mediaID, deleteChildren: $deleteChildren) {
       _id
     }
+  }
+`;
+
+export const getDeletedMediaQuery = gql`
+  query getDeletedMedia {
+    getDeletedMedia {
+      _id
+      name
+      mediaType
+      smart
+      tags
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+      bookmarks {
+        time
+        note
+      }
+      artwork
+      description
+    }
+  }
+`;
+
+export const restoreMediaMutation = gql`
+  mutation restoreMedia($mediaID: [ID]!) {
+    restoreMedia(mediaID: $mediaID) {
+      _id
+    }
+  }
+`;
+
+export const emptyTrashMutation = gql`
+  mutation emptyTrash {
+    emptyTrash
   }
 `;
 

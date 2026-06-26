@@ -4,6 +4,7 @@ export const IDUnknown = "000000000000000000000000";
 export const IDLibrary = "000000000000000000000001";
 export const IDAlbums = "000000000000000000000002";
 export const IDQuickPlay = "000000000000000000000003";
+export const IDTrash = "000000000000000000000004";
 
 export const Role = {
   ADMIN: 0,
@@ -358,6 +359,25 @@ export type DeleteMediaMutationData = {
 
 export type DeleteMediaMutationVars = {
   mediaID: string[];
+  // When true the server also deletes everything nested under any selected
+  // album/collection/playlist, rather than only detaching it.
+  deleteChildren?: boolean;
+};
+
+export type GetDeletedMediaData = {
+  getDeletedMedia: MediaItemType[];
+};
+
+export type RestoreMediaVars = {
+  mediaID: string[];
+};
+
+export type RestoreMediaData = {
+  restoreMedia: MediaItemType[];
+};
+
+export type EmptyTrashData = {
+  emptyTrash: number;
 };
 
 export type QuickAddVars = {

@@ -22,16 +22,26 @@ import {
   removeBookmarkMutation,
   reorderPlaylistMutation,
   setPermissionsMutation,
-  updateMediaMutation
+  updateMediaMutation,
+  getDeletedMediaQuery,
+  restoreMediaMutation,
+  emptyTrashMutation
 } from "@/gql";
+
+import Toast from "react-native-toast-message";
 
 import {
   IDAlbums,
   IDLibrary,
   IDQuickPlay,
+  IDTrash,
   MediaItemType,
   GetPlaylistMediaData,
   GetPlaylistMediaVars,
+  GetDeletedMediaData,
+  RestoreMediaVars,
+  RestoreMediaData,
+  EmptyTrashData,
   GetMediaByTypeQueryData,
   GetMediaByTypeQueryVars,
   AddPlayMutationData,
@@ -260,6 +270,13 @@ export const useStore = () => {
   const getPlaylistMedia = (vars: GetPlaylistMediaVars) => {
     if (!mediaColl.current || !playlistsColl.current) return;
 
+    // The recycle bin lives in its own server collection and isn't paginated, so it
+    // bypasses the normal playlist/media-collection plumbing entirely.
+    if (vars.playlist.id === IDTrash) {
+      if (!vars.mediaID) getDeletedMedia();
+      return;
+    }
+
     let pList = playlistsColl.current.findOne({
       _id: vars.playlist.id
     });
@@ -340,6 +357,12 @@ export const useStore = () => {
   };
   const refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
     if (!mediaColl.current || !playlistsColl.current) return;
+
+    if (vars.playlist.id === IDTrash) {
+      getDeletedMedia();
+      return;
+    }
+
     let pList = playlistsColl.current.findOne({
       _id: vars.playlist.id
     });
@@ -474,7 +497,25 @@ export const useStore = () => {
     });
 
     fetchGraphQL<DeleteMediaMutationData, DeleteMediaMutationVars>(deleteMediaMutation, vars)
-      .then(() => {})
+      .then((res) => {
+        // With deleteChildren the server cascades the delete to nested items; mirror
+        // that by dropping any extra ids it reports from the local store too.
+        if (res) {
+          const extra = res.deleteMedia
+            .map((m) => m._id)
+            .filter((id) => !vars.mediaID.includes(id));
+
+          if (extra.length) {
+            extra.forEach((id) => mediaColl.current?.findAndRemove({ _id: id }));
+            playlistsColl.current?.find({}).forEach((pList) => {
+              pList.items = pList.items.filter((itm) => !extra.includes(itm));
+              playlistsColl.current?.update(pList);
+            });
+          }
+        }
+
+        Toast.show({ type: "success", text1: "Moved to Recently Deleted", topOffset: 160 });
+      })
       .catch(() => {
         if (mutationsColl.current) {
           mutationsColl.current.insert({
@@ -484,6 +525,57 @@ export const useStore = () => {
           });
         }
       });
+  };
+
+  // Loads the recycle bin ("Recently Deleted"). These items live in a separate server
+  // collection and are never written into the local media/playlists store.
+  const getDeletedMedia = () => {
+    setData([]);
+    setLoading(true);
+    finishedResults.current = true;
+
+    fetchGraphQL<GetDeletedMediaData, {}>(getDeletedMediaQuery, {})
+      .then((res) => {
+        if (res) setData(res.getDeletedMedia);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  };
+
+  const restoreMedia = (mediaID: string[]) => {
+    // Drop the restored rows from the trash view immediately; they reappear in the
+    // library on its next load (the server re-inserts them with their original parents).
+    setData((existing) => existing.filter((m) => !mediaID.includes(m._id)));
+
+    fetchGraphQL<RestoreMediaData, RestoreMediaVars>(restoreMediaMutation, { mediaID })
+      .then((res) => {
+        if (res)
+          Toast.show({
+            type: "success",
+            text1: `Restored ${res.restoreMedia.length} item${
+              res.restoreMedia.length === 1 ? "" : "s"
+            }`,
+            topOffset: 160
+          });
+      })
+      .catch(() => Toast.show({ type: "error", text1: "Restore failed", topOffset: 160 }));
+  };
+
+  const emptyTrash = () => {
+    setData([]);
+
+    fetchGraphQL<EmptyTrashData, {}>(emptyTrashMutation, {})
+      .then((res) => {
+        if (res)
+          Toast.show({
+            type: "success",
+            text1: `Emptied Recently Deleted (${res.emptyTrash} item${
+              res.emptyTrash === 1 ? "" : "s"
+            })`,
+            topOffset: 160
+          });
+      })
+      .catch(() => Toast.show({ type: "error", text1: "Failed to empty trash", topOffset: 160 }));
   };
   const addBookmark = (vars: AddBookmarkMutationVars) => {
     if (!mediaColl.current) return;
@@ -955,6 +1047,9 @@ export const useStore = () => {
     reorderQuickPlay,
     changeRating,
     deleteMedia,
+    getDeletedMedia,
+    restoreMedia,
+    emptyTrash,
     addBookmark,
     removeBookmark,
     getUsers,

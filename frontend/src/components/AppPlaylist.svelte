@@ -9,7 +9,8 @@
     isDarkMode,
     MediaListStore,
     collectionStack,
-    activeView
+    activeView,
+    currentUser
   } from "./AppStore.svelte";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
 
@@ -20,7 +21,8 @@
     MediaType,
     IDAlbums,
     IDLibrary,
-    IDQuickPlay
+    IDQuickPlay,
+    IDTrash
   } from "../interfaces/media";
 
   interface Props {
@@ -142,6 +144,20 @@
           class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
           onclick={() => activeView.set("recommendations")}>Recommendations</Button.Root>
       </li>
+      {#if $currentUser.isAdmin}
+        <Separator.Root class="w-full border-b-2 border-zinc-600" />
+        <li class="w-full">
+          <Button.Root
+            class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+            onclick={() =>
+              goToPlaylist({
+                id: IDTrash,
+                name: "Recently Deleted",
+                mediaType: MediaType.Playlist,
+                offsetID: ""
+              })}>Recently Deleted</Button.Root>
+        </li>
+      {/if}
     </Dropzone>
     <div class="mt-4 flex flex-row items-center">
       <h2 class="py-2.5 pl-5 text-xl font-bold text-zinc-800 dark:text-zinc-200">Playlists</h2>
