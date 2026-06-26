@@ -63,6 +63,7 @@
         max={$player.duration || 1}
         bind:value={$player.currentTime}
         onclick={(v) => player.seek(v)}
+        format={millisecondsToTime}
         ticks={!!$currentMedia.bookmarks.length}
         tickData={$currentMedia.bookmarks} />
     </div>
@@ -90,7 +91,7 @@
 
     <div
       id="timesContainer"
-      class="flex w-[109px] whitespace-nowrap text-xs"
+      class="flex w-27.25 whitespace-nowrap text-xs"
       style="grid-area: time;">
       <p class="text-zinc-800 dark:text-zinc-200">{millisecondsToTime($player.currentTime)}</p>
       <p class="mx-1.5 text-zinc-800 dark:text-zinc-200">/</p>
@@ -140,7 +141,7 @@
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            class="m-4 flex h-96 max-w-screen-md flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md">
+            class="m-4 flex h-96 max-w-3xl flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md">
             <div class="h-fit">
               <FormInput type="textarea" name="note" bind:value={noteValue} />
               <div class="flex items-center gap-2 p-2">

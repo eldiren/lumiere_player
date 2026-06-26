@@ -121,6 +121,13 @@ export const createPlayer = () => {
   let accumulatedTime = 0;
   let addedPlay = false;
   let isPlaying = false;
+  // Playback-resilience state: where we were before a stall/error, whether the
+  // element is currently in an error state, a position to restore after a
+  // recovery reload, and a debounce timer so transient buffering doesn't toast.
+  let lastTime = 0;
+  let errored = false;
+  let pendingSeek: number | null = null;
+  let stallTimer: ReturnType<typeof setTimeout> | null = null;
 
   const { subscribe, set, update } = writable({
     video: document.createElement("video"),
@@ -151,9 +158,42 @@ export const createPlayer = () => {
   subtitle.default = true;
   video.appendChild(subtitle);
 
+  // video.play() returns a promise that rejects on autoplay/network failures;
+  // swallow it so it never bubbles up as an uncaught rejection.
+  const safePlay = () => {
+    const p = video.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  };
+
+  const clearStallTimer = () => {
+    if (stallTimer) {
+      clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+  };
+
+  // Reload the current source and resume at `time`. This is how we recover from
+  // a network drop / decode error — the element won't resume from an error
+  // state, so we have to re-fetch the source and seek back to where we were.
+  const recover = (time: number) => {
+    pendingSeek = time;
+    errored = false;
+    clearStallTimer();
+    video.load();
+  };
+
   const handlePlay = () => {
+    // If the stream errored out (e.g. the network blipped), the normal
+    // play()/pause() toggle won't restart it — reload and resume in place.
+    if (errored || video.error) {
+      isPlaying = true;
+      recover(lastTime);
+      update((v) => ({ ...v, isPlaying }));
+      return;
+    }
+
     isPlaying = !isPlaying;
-    isPlaying ? video.play() : video.pause();
+    isPlaying ? safePlay() : video.pause();
 
     update((v) => ({
       ...v,
@@ -164,8 +204,19 @@ export const createPlayer = () => {
   video.onloadeddata = () => {
     accumulatedTime = 0;
     addedPlay = false;
+    errored = false;
 
-    if (isPlaying) video.play();
+    // Restore the playhead after a recovery reload (see `recover`).
+    if (pendingSeek != null) {
+      try {
+        video.currentTime = pendingSeek;
+      } catch {
+        /* seekable range not ready yet; ignore */
+      }
+      pendingSeek = null;
+    }
+
+    if (isPlaying) safePlay();
 
     update((v) => ({
       ...v,
@@ -177,6 +228,7 @@ export const createPlayer = () => {
   };
 
   video.ontimeupdate = () => {
+    lastTime = video.currentTime;
     accumulatedTime = accumulatedTime + 0.2;
     if (!addedPlay && video.duration) {
       if (accumulatedTime > 60 || accumulatedTime > video.duration * 0.4) {
@@ -214,6 +266,38 @@ export const createPlayer = () => {
     handlePlay();
   };
 
+  // Hard error (network drop, decode failure, unsupported source). The element
+  // is now stuck — surface it and let the user resume via the bar or play.
+  video.onerror = () => {
+    errored = true;
+    clearStallTimer();
+    toast.error("Playback issue — click the progress bar or press play to resume");
+  };
+
+  // Buffering: playback stopped waiting for data. Only complain if it drags on,
+  // so brief hiccups don't spam toasts.
+  video.onwaiting = () => {
+    clearStallTimer();
+    stallTimer = setTimeout(() => {
+      stallTimer = null;
+      if (isPlaying && !errored)
+        toast.error("Playback stalled — click the progress bar or press play to resume");
+    }, 5000);
+  };
+
+  // Data is flowing again.
+  video.onplaying = () => {
+    clearStallTimer();
+    if (errored) {
+      errored = false;
+      toast.success("Playback resumed");
+    }
+  };
+
+  video.onpause = () => {
+    clearStallTimer();
+  };
+
   set({
     video,
     subtitle,
@@ -229,6 +313,10 @@ export const createPlayer = () => {
     subscribe,
     play: handlePlay,
     setSrc(mediaUri: string, subsUri?: string) {
+      // New media — clear any leftover recovery state from the previous track.
+      errored = false;
+      pendingSeek = null;
+      clearStallTimer();
       video.src = mediaUri;
       subtitle.src = subsUri || "";
 
@@ -240,6 +328,12 @@ export const createPlayer = () => {
       video.muted = !video.muted;
     },
     seek: (time: number) => {
+      // If the stream errored, a plain currentTime set is a no-op — reload the
+      // source and resume at the clicked position instead.
+      if (errored || video.error || video.readyState === 0) {
+        recover(time);
+        return;
+      }
       video.currentTime = time;
     },
     setVolume: (value: number) => {
