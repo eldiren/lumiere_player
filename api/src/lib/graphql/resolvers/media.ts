@@ -2,12 +2,6 @@ import { Media, Metadata, MediaModel } from "$lib/server/models/Media";
 import { DeletedMediaModel } from "$lib/server/models/RecycleBin";
 import type { Context } from "$lib/server/models/User";
 import { PlayDataModel } from "$lib/server/models/PlayData";
-import {
-  S3Client,
-  CopyObjectCommand,
-  DeleteObjectCommand,
-  PutObjectCommand
-} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import moment, { type MomentInput } from "moment";
 import Anything from "../anytype";
@@ -15,6 +9,19 @@ import { authCheck, isAdmin } from "$lib/server/util/check-auth";
 import axios from "axios";
 import mongoose, { MongooseError } from "mongoose";
 import ytdl from "@distube/ytdl-core";
+import NodeID3 from "node-id3";
+import { env } from "$env/dynamic/private";
+import { GraphQLError } from "graphql";
+import { ObjectId } from "mongodb";
+
+import {
+  S3Client,
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand
+} from "@aws-sdk/client-s3";
+
 import {
   addLocation,
   addAlbum,
@@ -22,9 +29,6 @@ import {
   MediaType,
   type ListenBrainzTrackDictType
 } from "$lib/server/util/media";
-import { env } from "$env/dynamic/private";
-import { GraphQLError } from "graphql";
-import { ObjectId } from "mongodb";
 
 import {
   Resolver,
@@ -184,6 +188,191 @@ const moveObject = async (oldKey: string, newKey: string) => {
   return true;
 };
 
+const makeS3Client = () =>
+  new S3Client({
+    region: "us-east-1",
+    endpoint: env.S3_ENDPOINT!,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
+    }
+  });
+
+// Stored `location`/`artwork` values are relative paths ("/Music/.../x.mp3"); on read
+// addLocation() prefixes them with `${STORAGE_URL}/media`. Either form may reach here,
+// so strip the prefix (if present) and the leading slash to recover the bucket key.
+const s3KeyFromPath = (p: string) => {
+  if (!p) return "";
+  const prefix = `${env.STORAGE_URL}/media`;
+  let v = env.STORAGE_URL && p.startsWith(prefix) ? p.slice(prefix.length) : p;
+  return v.replace(/^\/+/, "");
+};
+
+const getS3Object = async (s3: S3Client, key: string) => {
+  const res = await s3.send(new GetObjectCommand({ Bucket: "media", Key: key }));
+  if (!res.Body) throw new Error(`Empty body for ${key}`);
+  return Buffer.from(await res.Body.transformToByteArray());
+};
+
+const sniffImageMime = (buf: Buffer) => {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)
+    return "image/png";
+  if (buf.length >= 4 && buf.toString("latin1", 0, 4) === "GIF8") return "image/gif";
+  if (
+    buf.length >= 12 &&
+    buf.toString("latin1", 0, 4) === "RIFF" &&
+    buf.toString("latin1", 8, 12) === "WEBP"
+  )
+    return "image/webp";
+  return "image/jpeg";
+};
+
+// Build a single ID3v2.3 APIC (attached picture) frame. node-id3 only writes one APIC
+// per tag, so to embed every artwork image we construct the extra frames by hand.
+// v2.3 frame layout: "APIC" + uint32be body size + 2 flag bytes, then the body:
+// text-encoding byte, null-terminated MIME, picture-type byte, null-terminated
+// description, picture data.
+const buildApicFrame = (image: Buffer, isFront: boolean) => {
+  const body = Buffer.concat([
+    Buffer.from([0x00]), // ISO-8859-1 text encoding
+    Buffer.from(sniffImageMime(image), "latin1"),
+    Buffer.from([0x00]), // MIME terminator
+    Buffer.from([isFront ? 0x03 : 0x00]), // 0x03 = Cover (front), 0x00 = Other
+    Buffer.from([0x00]), // empty description + terminator
+    image
+  ]);
+
+  const header = Buffer.alloc(10);
+  header.write("APIC", 0, "latin1");
+  header.writeUInt32BE(body.length, 4);
+  header.writeUInt16BE(0x0000, 8);
+
+  return Buffer.concat([header, body]);
+};
+
+// Replace the picture set of an already-tagged (ID3v2.3, no padding/extended header —
+// the shape node-id3 always writes) buffer with `images`: drop every existing APIC frame
+// and append one fresh frame per image, then fix up the syncsafe tag size in the header.
+const setArtwork = (tagged: Buffer, images: Buffer[]) => {
+  if (tagged.subarray(0, 3).toString("latin1") !== "ID3") return tagged;
+
+  const tagSize = (tagged[6] << 21) | (tagged[7] << 14) | (tagged[8] << 7) | tagged[9];
+  const bodyEnd = 10 + tagSize;
+
+  const kept: Buffer[] = [];
+  let pos = 10;
+  while (pos + 10 <= bodyEnd) {
+    if (tagged[pos] === 0x00) break; // reached padding
+    const id = tagged.toString("latin1", pos, pos + 4);
+    const frameEnd = pos + 10 + tagged.readUInt32BE(pos + 4);
+    if (frameEnd > bodyEnd) break; // malformed size, bail out
+    if (id !== "APIC") kept.push(tagged.subarray(pos, frameEnd));
+    pos = frameEnd;
+  }
+
+  const frames = Buffer.concat([...kept, ...images.map((img, i) => buildApicFrame(img, i === 0))]);
+
+  const header = Buffer.from(tagged.subarray(0, 10));
+  header[6] = (frames.length >> 21) & 0x7f;
+  header[7] = (frames.length >> 14) & 0x7f;
+  header[8] = (frames.length >> 7) & 0x7f;
+  header[9] = frames.length & 0x7f;
+
+  return Buffer.concat([header, frames, tagged.subarray(bodyEnd)]);
+};
+
+// Fields that, when changed, should be reflected in the file's embedded ID3 tags.
+const TAG_RELEVANT_FIELDS = [
+  "name",
+  "artist",
+  "album",
+  "genre",
+  "mediaNumber",
+  "mediaCount",
+  "diskNumber",
+  "diskCount",
+  "year",
+  "description",
+  "artwork"
+];
+
+const writeMediaTags = async (media: Media) => {
+  const location = media.metadata.find((d) => d.name === "location")?.value;
+  if (!location) return;
+
+  const key = s3KeyFromPath(location);
+  if (!key.toLowerCase().endsWith(".mp3")) return;
+
+  const find = (name: string) => media.metadata.find((d) => d.name === name)?.value;
+
+  const tags: NodeID3.Tags = {};
+  if (media.name) tags.title = String(media.name);
+
+  const artist = find("artist");
+  if (artist != null) tags.artist = String(artist);
+
+  const album = find("album");
+  if (album != null) tags.album = String(album);
+
+  const genre = find("genre");
+  if (genre != null) tags.genre = Array.isArray(genre) ? genre.join("/") : String(genre);
+
+  const trackNo = find("mediaNumber");
+  const trackOf = find("mediaCount");
+  if (trackNo != null) tags.trackNumber = trackOf != null ? `${trackNo}/${trackOf}` : `${trackNo}`;
+
+  const diskNo = find("diskNumber");
+  const diskOf = find("diskCount");
+  if (diskNo != null) tags.partOfSet = diskOf != null ? `${diskNo}/${diskOf}` : `${diskNo}`;
+
+  const year = find("year");
+  if (year != null) tags.year = String(year);
+
+  if (media.description) tags.comment = { language: "eng", text: String(media.description) };
+
+  const s3 = makeS3Client();
+
+  let fileBuffer: Buffer;
+  try {
+    fileBuffer = await getS3Object(s3, key);
+  } catch (err) {
+    console.log("Tags: error fetching track", key, err);
+    return;
+  }
+
+  // update() merges onto existing frames, preserving tags we don't map
+  let tagged = NodeID3.update(tags, fileBuffer) as Buffer;
+
+  // Re-derive the picture set from current artwork so it exactly matches the library.
+  const artwork: Buffer[] = [];
+  for (const art of media.artwork ?? []) {
+    const artKey = s3KeyFromPath(art);
+    if (!artKey) continue;
+    try {
+      artwork.push(await getS3Object(s3, artKey));
+    } catch (err) {
+      console.log("Tags: error fetching artwork", artKey, err);
+    }
+  }
+  tagged = setArtwork(tagged, artwork);
+
+  try {
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: "media",
+        Key: key,
+        Body: tagged,
+        ContentType: "audio/mpeg",
+        ACL: "public-read"
+      })
+    );
+  } catch (err) {
+    console.log("Tags: error uploading track", key, err);
+  }
+};
+
 @InputType()
 class MediaUpdateInput {
   @Field(() => String)
@@ -309,9 +498,9 @@ export class MediaResolvers {
     let media = trimmedQuery
       ? await runTextSearch(trimmedQuery)
       : await MediaModel.find({ acl: aclQuery })
-          .skip(offset)
-          .limit(limit)
-          .populate("parents.parent");
+        .skip(offset)
+        .limit(limit)
+        .populate("parents.parent");
 
     if (trimmedQuery && media.length < limit) {
       const fuzzyQuery = buildFuzzyQuery(trimmedQuery);
@@ -649,6 +838,8 @@ export class MediaResolvers {
     const albumDeleted = updates.some(
       (d) => d.name === "album" && d.edit === MediaUpdateType.DELETE
     );
+    // Whether any change should be propagated into the file's embedded ID3 tags.
+    const tagsChanged = updates.some((d) => TAG_RELEVANT_FIELDS.includes(d.name));
 
     for (let i = 0; i < oMedia.length; i++) {
       let nMeta = oMedia[i].metadata.slice();
@@ -735,7 +926,12 @@ export class MediaResolvers {
         }
       }
 
-      if (uMedia) nMedia.push(uMedia);
+      if (uMedia) {
+        // Best-effort so a tag failure never breaks the update.
+        if (tagsChanged && uMedia.mediaType === MediaType.TRACK) await writeMediaTags(uMedia);
+
+        nMedia.push(uMedia);
+      }
     }
 
     if (nMedia) {

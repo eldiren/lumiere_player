@@ -50,6 +50,7 @@
     "mongodb": "^6.16.0",
     "mongoose": "^8.15.0",
     "music-metadata": "^10.9.1",
+    "node-id3": "^0.2.9",
     "nodemailer": "^7.0.3",
     "reflect-metadata": "^0.2.2",
     "set-cookie-parser": "^2.7.1",

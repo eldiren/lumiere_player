@@ -7,6 +7,8 @@
   import { Role } from "../interfaces/user";
   import AppImgCarousel from "./AppImgCarousel.svelte";
   import { untrack } from "svelte";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import { getMediaQuery } from "../graphql";
 
   import {
     currentUser,
@@ -22,7 +24,9 @@
     MediaUpdateType,
     CollectionPositionType,
     MediaType,
-    type MediaArt
+    type MediaArt,
+    type GetMediaQueryData,
+    type GetMediaQueryVars
   } from "../interfaces/media";
 
   const frozenMeta = ["location", "playDate", "playCount", "size", "totalTime", "kind"];
@@ -35,6 +39,39 @@
   let userSelect = $state("");
   let recursive = $state(false);
   let newPermissions: string[] = $state([]);
+  let grabbingArt = $state(false);
+
+  const albumParent = $derived(
+    $editMedia[0]?.parents?.find((p) => p.parent.mediaType === MediaType.Album) ?? null
+  );
+
+  const handleGrabAlbumArt = () => {
+    if (!albumParent || grabbingArt) return;
+
+    grabbingArt = true;
+
+    fetchGraphQL<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
+      mediaID: albumParent.parent._id
+    })
+      .then((res) => {
+        const cover = res?.getMedia?.artwork?.[0];
+
+        if (cover) {
+          artList = [
+            ...artList,
+            {
+              fileName: cover,
+              file: null,
+              fileData: "",
+              edit: MediaUpdateType.Unchanged
+            }
+          ];
+        }
+      })
+      .finally(() => {
+        grabbingArt = false;
+      });
+  };
 
   $effect(() => {
     if ($editMedia.length && $editMedia[0]._id) {
@@ -291,6 +328,15 @@
         <div class="m-2 flex flex-row items-center gap-4">
           <h5 class="text-xs text-zinc-400">Artwork</h5>
           <AppImgCarousel bind:artList id={$editMedia[0]._id} edit />
+          {#if albumParent && artList.length === 0}
+            <Button.Root
+              class="flex items-center gap-1 self-end rounded-sm bg-zinc-400 px-3 py-1 text-black hover:bg-zinc-400/85 disabled:opacity-50"
+              disabled={grabbingArt}
+              onclick={handleGrabAlbumArt}>
+              <i class="material-icons text-base">album</i>
+              Use album artwork
+            </Button.Root>
+          {/if}
         </div>
         <Separator.Root class="my-4 border-b-2 border-zinc-600" />
         <div class="flex flex-row items-center gap-1.5">
