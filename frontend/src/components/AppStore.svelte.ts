@@ -1277,12 +1277,17 @@ export class MediaListStore {
 
     fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
       .then((res) => {
-        if (res)
+        if (res) {
           res.updateMedia.forEach((m) => {
             const mItem = MediaListStore.mediaColl.findOne({ _id: m._id });
 
             MediaListStore.mediaColl.update({ ...mItem, ...m });
           });
+
+          toast.success(
+            `Updated ${res.updateMedia.length} item${res.updateMedia.length === 1 ? "" : "s"}`
+          );
+        }
       })
       .catch(() => {
         MediaListStore.mutationsColl.insert({
@@ -1290,6 +1295,8 @@ export class MediaListStore {
           query: updateMediaMutation,
           vars
         });
+
+        toast.error("Update failed — will retry when back online");
       });
   };
   static addQuickPlay = (vars: QuickAddVars) => {

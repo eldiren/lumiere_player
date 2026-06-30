@@ -5,6 +5,7 @@
   import { MediaListStore, openSync } from "./AppStore.svelte";
   import type { MediaAddType } from "../interfaces/media";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import toast from "svelte-french-toast";
 
   let processPath = $state("");
   let raw = $state(false);
@@ -32,6 +33,7 @@
       MediaListStore.addMedia({ media: nMedia, testRun });
       processing = false;
       progress = 0;
+      toast.success(`Synced ${nMedia.length} file${nMedia.length === 1 ? "" : "s"} to DB`);
     }
   };
 
