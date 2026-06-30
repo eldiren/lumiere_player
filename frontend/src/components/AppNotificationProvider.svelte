@@ -84,15 +84,26 @@
                 });
             }
           } else if (newNotitifications[0].operation == NavOperationType.Download) {
-            // `location` is the raw relative path used for the on-disk target;
-            // `fetchUrl` is its URL-encoded form used to request the file.
-            const location = newNotitifications[0].url.replace($storageUrl, "");
+            const rawUrl = newNotitifications[0].url;
 
-            let encodedLocation = location;
-            if (encodedLocation === decodeURI(encodedLocation))
-              encodedLocation = encodeURI(encodedLocation);
+            // `location` is the relative path used for the on-disk target. The API
+            // serves every file under the storage bucket segment `/media/`.
+            // Fall back to the old behavior if `/media/` is absent.
+            const bucketMarker = "/media/";
+            const markerIdx = rawUrl.indexOf(bucketMarker);
+            let location =
+              markerIdx > -1
+                ? rawUrl.slice(markerIdx + bucketMarker.length)
+                : rawUrl.replace($storageUrl, "");
+            try {
+              location = decodeURIComponent(location);
+            } catch {
+              /* not percent-encoded; use as-is */
+            }
 
-            const fetchUrl = $storageUrl + encodedLocation;
+            // `fetchUrl` is the percent-encoded form used to request the file.
+            let fetchUrl = rawUrl;
+            if (fetchUrl === decodeURI(fetchUrl)) fetchUrl = encodeURI(fetchUrl);
 
             if (typeof window.api !== "undefined") {
               const mediaID = newNotitifications[0].extraInfo?.id;

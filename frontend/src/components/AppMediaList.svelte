@@ -4,6 +4,7 @@
   import { Button } from "bits-ui";
   import { flip } from "svelte/animate";
   import { MediaType, type Media, IDQuickPlay, IDTrash } from "../interfaces/media";
+  import { NavOperationType } from "../interfaces/navnotification";
   import { viewport } from "../utils/useViewportAction";
   import { untrack } from "svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
@@ -19,8 +20,13 @@
     isPlaylistEnd,
     collectionStack,
     MediaListStore,
+    navNotifications,
     currentUser
   } from "./AppStore.svelte";
+
+  // Bulk offline download is desktop-only — it writes into the Electron local
+  // media directory. Web has no such directory, so hide the action there.
+  const isElectron = typeof window.api !== "undefined";
 
   interface Props {
     class?: string;
@@ -125,6 +131,32 @@
 
   const handleSelectAll = () => {
     listItems.map((m) => (selected[m._id] = true));
+  };
+
+  // Queue every synced item in this collection/album/playlist for offline
+  // download. The notification provider drains the queue sequentially, reporting
+  // progress like uploads and pointing each item at its on-disk copy when done.
+  const handleDownloadAll = () => {
+    $collectionStack.currentScreen.data.forEach((m) => {
+      const mediaUri = m.metadata.find((e) => e.name === "location")?.value;
+
+      // Skip containers / items with no downloadable file and anything already
+      // on disk (localLocation set) — don't re-download what we have.
+      if (!mediaUri || MediaListStore.isLocal(m._id)) return;
+
+      navNotifications.addNavNotification({
+        id: crypto.randomUUID(),
+        file: null,
+        note: `Downloading ${m.name}`,
+        operation: NavOperationType.Download,
+        url: mediaUri,
+        extraInfo: { id: m._id },
+        completed: false,
+        loaded: 0,
+        total: 0,
+        failed: false
+      });
+    });
   };
 
   // The "Recently Deleted" recycle bin — admin only — gets bespoke Restore / Empty actions.
@@ -261,14 +293,13 @@
           <i class="material-icons text-zinc-800 dark:text-zinc-200"> cloud_sync </i>
         {/if}
       </Button.Root>
-      <Button.Root
-        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        onclick={() => {
-          editMedia.set($mediaListHead ? [$mediaListHead] : []);
-          appDrawerOpen.set(true);
-        }}>
-        <i class="material-icons text-zinc-800 dark:text-zinc-200">download_for_offline </i>
-      </Button.Root>
+      {#if isElectron}
+        <Button.Root
+          class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+          onclick={handleDownloadAll}>
+          <i class="material-icons text-zinc-800 dark:text-zinc-200">download_for_offline </i>
+        </Button.Root>
+      {/if}
       {#if $collectionStack.currentScreen.fetching}
         <CircularProgress
           size={32}
