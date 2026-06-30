@@ -25,6 +25,24 @@ import {
 const storage = new Store();
 const bonjour = new Bonjour();
 
+// On Linux (especially under Wayland) Chromium often fails to detect the mouse
+// and reports `(hover: none)` / `(pointer: coarse)`, which disables every
+// Tailwind `hover:`/`group-hover:` utility — they compile behind a
+// `@media (hover: hover)` query. Force fine-pointer + hover-capable so CSS
+// hover works like it does on macOS/Windows. Must run before `app` is ready.
+// (2 = hover-capable, 4 = fine pointer.)
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch(
+    "blink-settings",
+    "primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
+  );
+  // Under Wayland's ozone backend pointer/hover events can still misbehave;
+  // pin Chromium to the X11 backend (via XWayland) so hover fires reliably.
+  if (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland") {
+    app.commandLine.appendSwitch("ozone-platform", "x11");
+  }
+}
+
 // Remote-play control server: mobile clients connect over the LAN and send
 // playback commands; we forward them to the renderer and broadcast playback
 // status back. The port matches the Bonjour advertisement below.
