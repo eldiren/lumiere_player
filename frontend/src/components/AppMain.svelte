@@ -76,6 +76,20 @@
       openPreferences.set(true);
     });
 
+    window.api.onScreenshot(() => {
+      const video = $player.video;
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/png");
+        const base64Data = dataUrl.replace(/^data:image\/png;base64,/, "");
+        window.api.invokeSaveScreenshot(base64Data);
+      }
+    });
+
     // Remote play: act on commands sent by a mobile device over the LAN.
     window.api.onRemoteCommand((command) => {
       switch (command.type) {
