@@ -357,6 +357,18 @@ export const removeBookmarkMutation = gql`
   }
 `;
 
+export const updateBookmarkMutation = gql`
+  mutation updateBookmark($mediaID: ID!, $time: Float!, $note: String!) {
+    updateBookmark(mediaID: $mediaID, time: $time, note: $note) {
+      _id
+      bookmarks {
+        time
+        note
+      }
+    }
+  }
+`;
+
 export const updateMediaMutation = gql`
   mutation updateMedia($mediaID: [ID]!, $updates: [MediaUpdateInput]!) {
     updateMedia(mediaID: $mediaID, updates: $updates) {

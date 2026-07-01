@@ -25,6 +25,8 @@
   let album = $state("");
   let noteValue = $state("");
   let ytbookmark: boolean = $state(false);
+  let editingTime: number | null = $state(null);
+  let editNoteValue = $state("");
 
   const millisecondsToTime = (time: number) => {
     return new Date(1000 * time).toISOString().substr(11, 8);
@@ -172,26 +174,60 @@
             <ul class="flex min-h-0 flex-1 flex-col overflow-y-scroll">
               {#each $currentMedia.bookmarks as bookmark}
                 <li class="flex h-fit w-full items-center gap-2 p-2 hover:bg-zinc-600">
-                  <Button.Root onclick={() => player.seek(bookmark.time)}>
-                    <div>
-                      <p class="text-left text-zinc-800 dark:text-zinc-200">
-                        {millisecondsToTime(bookmark.time)}
-                      </p>
-                      <p class="text-left text-sm text-zinc-300">{bookmark.note}</p>
+                  {#if editingTime === bookmark.time}
+                    <p class="text-left text-zinc-800 dark:text-zinc-200">
+                      {millisecondsToTime(bookmark.time)}
+                    </p>
+                    <div class="flex flex-1 items-center gap-2">
+                      <FormInput type="textarea" name="editNote" bind:value={editNoteValue} />
+                      <Button.Root
+                        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                        onclick={() => {
+                          MediaListStore.updateBookmark({
+                            mediaID: $currentMedia._id,
+                            time: bookmark.time,
+                            note: editNoteValue
+                          });
+                          editingTime = null;
+                        }}>
+                        <i class="material-icons text-zinc-800 dark:text-zinc-200">check</i>
+                      </Button.Root>
+                      <Button.Root
+                        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                        onclick={() => (editingTime = null)}>
+                        <i class="material-icons text-zinc-800 dark:text-zinc-200">close</i>
+                      </Button.Root>
                     </div>
-                  </Button.Root>
-                  <div class="ml-auto">
-                    <Button.Root
-                      class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-                      onclick={() => {
-                        MediaListStore.removeBookmark({
-                          mediaID: $currentMedia._id,
-                          time: bookmark.time
-                        });
-                      }}>
-                      <i class="material-icons text-zinc-800 dark:text-zinc-200">delete</i>
+                  {:else}
+                    <Button.Root onclick={() => player.seek(bookmark.time)}>
+                      <div>
+                        <p class="text-left text-zinc-800 dark:text-zinc-200">
+                          {millisecondsToTime(bookmark.time)}
+                        </p>
+                        <p class="text-left text-sm text-zinc-300">{bookmark.note}</p>
+                      </div>
                     </Button.Root>
-                  </div>
+                    <div class="ml-auto flex items-center">
+                      <Button.Root
+                        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                        onclick={() => {
+                          editingTime = bookmark.time;
+                          editNoteValue = bookmark.note;
+                        }}>
+                        <i class="material-icons text-zinc-800 dark:text-zinc-200">edit</i>
+                      </Button.Root>
+                      <Button.Root
+                        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                        onclick={() => {
+                          MediaListStore.removeBookmark({
+                            mediaID: $currentMedia._id,
+                            time: bookmark.time
+                          });
+                        }}>
+                        <i class="material-icons text-zinc-800 dark:text-zinc-200">delete</i>
+                      </Button.Root>
+                    </div>
+                  {/if}
                 </li>
               {/each}
             </ul>

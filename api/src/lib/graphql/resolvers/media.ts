@@ -821,6 +821,24 @@ export class MediaResolvers {
   }
 
   @Authorized()
+  @Mutation(() => Media)
+  async updateBookmark(
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("time", () => Float) time: number,
+    @Arg("note", () => String) note: string
+  ) {
+    const nMedia = await MediaModel.findOneAndUpdate(
+      { _id: mediaID, "bookmarks.time": time },
+      { $set: { "bookmarks.$.note": note } },
+      { new: true }
+    );
+
+    if (nMedia) return nMedia;
+
+    throw new Error("Media or bookmark doesn't exist.");
+  }
+
+  @Authorized()
   @Mutation(() => [Media])
   async updateMedia(
     @Arg("mediaID", () => [ID], { nullable: "items" }) mediaID: string[],

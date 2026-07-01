@@ -192,6 +192,16 @@ export type RemoveBookmarkMutationVars = {
   time: number;
 };
 
+export type UpdateBookmarkMutationData = {
+  updateBookmark: Media;
+};
+
+export type UpdateBookmarkMutationVars = {
+  mediaID: string;
+  time: number;
+  note: string;
+};
+
 export type AddPlaylistMutationData = {
   addPlaylist: Media;
 };

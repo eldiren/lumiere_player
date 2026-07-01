@@ -25,6 +25,7 @@ import {
   deleteMediaMutation,
   addBookmarkMutation,
   removeBookmarkMutation,
+  updateBookmarkMutation,
   getUsersQuery,
   addToCollectionMutation,
   deleteCollectionMutation,
@@ -63,6 +64,8 @@ import {
   type AddBookmarkMutationVars,
   type RemoveBookmarkMutationVars,
   type RemoveBookmarkMutationData,
+  type UpdateBookmarkMutationVars,
+  type UpdateBookmarkMutationData,
   type AddToCollectionMutationVars,
   type AddToCollectionMutationData,
   type DeleteCollectionMutationVars,
@@ -1093,6 +1096,34 @@ export class MediaListStore {
           MediaListStore.mutationsColl.insert({
             _id: nanoid(10),
             query: removeBookmarkMutation,
+            vars
+          });
+        }
+      });
+  };
+  static updateBookmark = (vars: UpdateBookmarkMutationVars) => {
+    const mItem = MediaListStore.mediaColl?.findOne({ _id: vars.mediaID });
+
+    if (mItem) {
+      const nBookmarks = mItem.bookmarks.map((b) =>
+        b.time === vars.time ? { ...b, note: vars.note } : b
+      );
+
+      MediaListStore.mediaColl.update({ ...mItem, bookmarks: nBookmarks });
+    }
+
+    fetchGraphQL<UpdateBookmarkMutationData, UpdateBookmarkMutationVars>(
+      updateBookmarkMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.updateBookmark });
+      })
+      .catch(() => {
+        if (MediaListStore.mutationsColl) {
+          MediaListStore.mutationsColl.insert({
+            _id: nanoid(10),
+            query: updateBookmarkMutation,
             vars
           });
         }
