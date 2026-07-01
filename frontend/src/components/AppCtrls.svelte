@@ -17,9 +17,10 @@
   interface Props {
     style?: any;
     fullscreen?: boolean;
+    portalTarget?: HTMLElement;
   }
 
-  let { style = undefined, fullscreen = false }: Props = $props();
+  let { style = undefined, fullscreen = false, portalTarget = undefined }: Props = $props();
   let artist = $state("");
   let album = $state("");
   let noteValue = $state("");
@@ -139,7 +140,7 @@
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400">
           <i class="material-icons text-zinc-800 dark:text-zinc-200">bookmark_add</i>
         </Popover.Trigger>
-        <Popover.Portal>
+        <Popover.Portal to={portalTarget}>
           <Popover.Content
             class="m-4 flex h-96 max-w-3xl flex-1 flex-col rounded-sm bg-zinc-900 p-4 shadow-md">
             <div class="h-fit">
@@ -202,7 +203,7 @@
         <Popover.Trigger
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
           ><i class="material-icons text-zinc-800 dark:text-zinc-200">speed</i></Popover.Trigger>
-        <Popover.Portal>
+        <Popover.Portal to={portalTarget}>
           <Popover.Content
             class="flex h-fit w-fit flex-1 flex-col rounded-sm bg-zinc-900 py-4 shadow-md">
             <ul>

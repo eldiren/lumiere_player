@@ -4,6 +4,8 @@
   import Dropzone from "svelte-file-dropzone";
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
+  import { fetchGraphQL } from "../utils/fetchGraphQL";
+
   import {
     navNotifications,
     isDarkMode,
@@ -12,7 +14,6 @@
     activeView,
     currentUser
   } from "./AppStore.svelte";
-  import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
     type CreateMediaUrlsMutationData,

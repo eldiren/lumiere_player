@@ -117,7 +117,7 @@
       id="ctrlsContainer"
       class="absolute bottom-0 z-10 w-full"
       style="display: {ctrlsMode}; grid-row: 1; grid-column: 1;">
-      <AppCtrls fullscreen />
+      <AppCtrls fullscreen portalTarget={fullscreen ? (videoRoot ?? undefined) : undefined} />
     </div>
   </div>
 </div>
