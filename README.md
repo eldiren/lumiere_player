@@ -97,13 +97,21 @@ pnpm exec expo run:ios
 ```
 
 Or you can use EAS local with Android Studio/XCode, with variant for a production/dev build similar to above:
+
 ```bash
 eas build --local --platform ios --profile development
 eas build --local --platform android --profile development
 eas build --local --profile development
 ```
 
+Simulator dev versions can be built with EAS too, remove --local to build with the cloud:
+
+```bash
+eas build --local --platform ios --profile ios-simulator
+```
+
 For Android you then need to convert the aab to apk and deploy (Use wireless debugging on device to get IP:port to connect):
+
 ```bash
 adb connect IP:port
 java -jar $ANDROID_HOME/bundletool.jar build-apks --bundle=/path/to/NameofEASaab.aab --output=lumiere_player.apks --connected-device
