@@ -129,19 +129,25 @@ const MediaInfoMenu: React.FC = () => {
               editMedia[0].parents.filter((p) => p.parent.mediaType === MediaType.ALBUM).length < 1
             }
             onPress={() => {
-              /*
-              const albumData = context.editMedia[0].parents.find(
+              const albumData = editMedia[0].parents.find(
                 (p) => p.parent.mediaType === MediaType.ALBUM
               );
-              if (albumData) {
-                playlist.set({
-                  id: albumData.parent._id,
-                  name: albumData.parent.name,
-                  mediaType: MediaType.Album,
-                  offsetID: "",
-                });
-              }*/
+
+              // Close the info modal, then open the album's playlist screen. The /playlist
+              // route fetches the album and its contents from the server via getPlaylistMedia
+              // when they aren't cached locally, so this works for albums not available offline.
               router.back();
+
+              if (albumData) {
+                router.push({
+                  pathname: "/playlist",
+                  params: {
+                    name: albumData.parent.name,
+                    playlistId: albumData.parent._id,
+                    mediaType: MediaType.ALBUM
+                  }
+                });
+              }
             }}>
             <View className="flex gap-2 p-4">
               <Text className="text-zinc-800 dark:text-zinc-200">Go to Album</Text>
