@@ -4,11 +4,11 @@ import { SearchBarProps } from "react-native-screens";
 
 const defaultSearchOptions: SearchBarProps = {
   tintColor: "#fc3c44",
-  hideWhenScrolling: false,
+  hideWhenScrolling: false
 };
 
 export const useNavigationSearch = ({
-  searchBarOptions,
+  searchBarOptions
 }: {
   searchBarOptions?: SearchBarProps;
 }) => {
@@ -16,9 +16,7 @@ export const useNavigationSearch = ({
 
   const navigation = useNavigation();
 
-  const handleOnChangeText: SearchBarProps["onChangeText"] = ({
-    nativeEvent: { text },
-  }) => {
+  const handleOnChangeText: SearchBarProps["onChangeText"] = ({ nativeEvent: { text } }) => {
     setSearch(text);
   };
 
@@ -27,8 +25,8 @@ export const useNavigationSearch = ({
       headerSearchBarOptions: {
         ...defaultSearchOptions,
         ...searchBarOptions,
-        onChangeText: handleOnChangeText,
-      },
+        onChangeText: handleOnChangeText
+      }
     });
   }, [navigation, searchBarOptions]);
 

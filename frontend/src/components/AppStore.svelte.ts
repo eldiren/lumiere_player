@@ -652,6 +652,12 @@ export class MediaListStore {
       });
     }
   }
+  // Whether a given item is already present in a collection's locally-cached item list. Used to
+  // decide if "Show in Collection" can jump straight to the item instead of full-syncing first.
+  static isMediaInPlaylist(playlistId: string, mediaId: string): boolean {
+    const pList = MediaListStore.playlistsColl?.findOne({ _id: playlistId });
+    return !!pList && pList.items.includes(mediaId);
+  }
   static getMedia(mediaID: string, setCurrent = false, setHead = false) {
     let mItem: Media | null = MediaListStore.mediaColl.findOne({ _id: mediaID });
 

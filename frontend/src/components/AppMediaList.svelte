@@ -6,7 +6,7 @@
   import { MediaType, type Media, IDQuickPlay, IDTrash } from "../interfaces/media";
   import { NavOperationType } from "../interfaces/navnotification";
   import { viewport } from "../utils/useViewportAction";
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
 
   import {
@@ -177,16 +177,54 @@
   };
 
   $effect(() => {
-    if ($collectionStack.currentScreen.playlist.name)
-      $collectionStack.currentScreen.getPlaylistMedia({
-        playlist: {
-          id: $collectionStack.currentScreen.playlist.id,
-          name: $collectionStack.currentScreen.playlist.name,
-          mediaType: $collectionStack.currentScreen.playlist.mediaType
-        },
-        limit: 10,
-        mediaID: $collectionStack.currentScreen.playlist.offsetID
+    const screen = $collectionStack.currentScreen;
+    if (!screen.playlist.name) return;
+
+    const target = screen.playlist.offsetID;
+    // If the reveal target is already in this collection's cached item list, skip the full sync
+    // and just resolve/page normally — we can jump straight to it. Otherwise ("Show in Collection"
+    // on an item not yet loaded) load the whole collection at once (limit 0) so the target row is
+    // guaranteed present, then scroll to it below. Normal navigation pages in 10 at a time.
+    const cached = target ? MediaListStore.isMediaInPlaylist(screen.playlist.id, target) : false;
+
+    screen.getPlaylistMedia({
+      playlist: {
+        id: screen.playlist.id,
+        name: screen.playlist.name,
+        mediaType: screen.playlist.mediaType
+      },
+      limit: target && !cached ? 0 : 10,
+      mediaID: ""
+    });
+  });
+
+  // Scroll to and briefly highlight the "Show in Collection" target once its collection has
+  // finished loading. Each screen is revealed at most once (tracked by identity) so paging or
+  // re-renders don't re-trigger the scroll.
+  const revealedScreens = new WeakSet<object>();
+
+  $effect(() => {
+    const screen = $collectionStack.currentScreen;
+    const target = screen.playlist.offsetID;
+
+    if (
+      target &&
+      !screen.syncing &&
+      !screen.fetching &&
+      screen.data.some((m) => m._id === target) &&
+      !revealedScreens.has(screen)
+    ) {
+      revealedScreens.add(screen);
+
+      tick().then(() => {
+        const el = document.getElementById(`media-row-${target}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.add("reveal-highlight");
+          setTimeout(() => el.classList.remove("reveal-highlight"), 2000);
+        }
       });
+    }
   });
 
   $effect(() => {
@@ -367,7 +405,7 @@
              off-screen rows via content-visibility, so huge lists stay responsive. -->
         <div id="mediaList" data-id="mediaList">
           {#each listItems as media, idx (media._id)}
-            <div class="cv-row">
+            <div class="cv-row" id={`media-row-${media._id}`}>
               {@render itemRow(media, idx)}
             </div>
           {/each}
@@ -384,7 +422,7 @@
           onconsider={handleConsider}
           onfinalize={handleOnDragEnd}>
           {#each listItems as media, idx (media._id)}
-            <div animate:flip={{ duration: flipDurationMs }}>
+            <div animate:flip={{ duration: flipDurationMs }} id={`media-row-${media._id}`}>
               {@render itemRow(media, idx)}
             </div>
           {/each}
@@ -418,5 +456,20 @@
   .cv-row {
     content-visibility: auto;
     contain-intrinsic-size: auto 74px;
+  }
+
+  /* Transient flash on the row revealed by "Show in Collection". */
+  :global(.reveal-highlight) {
+    animation: reveal-flash 2s ease-out;
+  }
+
+  @keyframes reveal-flash {
+    0%,
+    25% {
+      background-color: rgba(96, 165, 250, 0.45);
+    }
+    100% {
+      background-color: transparent;
+    }
   }
 </style>

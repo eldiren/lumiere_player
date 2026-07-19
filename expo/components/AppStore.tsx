@@ -139,6 +139,13 @@ export const useStore = () => {
     return mItems;
   };
 
+  // Whether a given item is already present in a collection's locally-cached item list. Used to
+  // decide if "Show in Collection" can jump straight to the item instead of full-syncing first.
+  const isMediaInPlaylist = (playlistID: string, mediaID: string) => {
+    const pList = playlistsColl.current?.findOne({ _id: playlistID });
+    return !!pList && pList.items.includes(mediaID);
+  };
+
   const resetStore = () => {
     if (!mediaColl.current || !localColl.current || !usersColl.current || !playlistsColl.current)
       return;
@@ -1066,6 +1073,7 @@ export const useStore = () => {
     addLocalMedia,
     sendOfflineMutations,
     isLocal,
-    getLocalFilename
+    getLocalFilename,
+    isMediaInPlaylist
   };
 };

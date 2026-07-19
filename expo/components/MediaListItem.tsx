@@ -20,7 +20,8 @@ const MediaListItem: React.FC<{
   media: MediaItemType;
   onMediaPress?: () => void;
   inAlbum?: boolean;
-}> = ({ media, onMediaPress, inAlbum = false }) => {
+  highlighted?: boolean;
+}> = ({ media, onMediaPress, inAlbum = false, highlighted = false }) => {
   const context = useAppProvider();
 
   // Track number, shown only while viewing an album.
@@ -31,7 +32,8 @@ const MediaListItem: React.FC<{
   return (
     <TouchableHighlight onPress={onMediaPress}>
       <View>
-        <View className="flex flex-row items-center gap-4 p-2">
+        <View
+          className={`flex flex-row items-center gap-4 p-2 ${highlighted ? "bg-blue-500/30" : ""}`}>
           <Image
             className="h-16 w-16"
             source={{ uri: getCoverArt(media) }}

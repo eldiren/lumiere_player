@@ -1,0 +1,66 @@
+# Maestro flow: verify "Show in Collection" scrolls to and reveals the item.
+#
+# Prereqs:
+#   - A dev/preview build of the app installed on a booted simulator/device.
+#   - Metro running (so __DEV__ logs appear): `pnpm start`
+#   - A logged-in-able account whose library contains a collection with enough items that the
+#     target track sits well below the first screenful (so a real scroll is required).
+#
+# Run (fill in your own values):
+#   export PATH="$PATH:$HOME/.maestro/bin"
+#   maestro test expo/.maestro/show-in-collection.yaml \
+#     -e APP_ID=com.lumiere.player.dev \
+#     -e USERNAME=you \
+#     -e PASSWORD=secret \
+#     -e COLLECTION="Some Playlist" \
+#     -e TRACK="A Track Far Down The List"
+#
+# The final assertVisible is the actual pass/fail: after "Show in Collection", the target
+# track must be on screen, which only happens if the list scrolled to it.
+
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+
+# --- Log in if we land on the auth screen (skip if already authenticated) ---
+- runFlow:
+    when:
+      visible: "Password"
+    commands:
+      - tapOn:
+          id: "username"
+          optional: true
+      - tapOn:
+          text: "Username"
+          optional: true
+      - inputText: ${USERNAME}
+      - tapOn:
+          text: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          text: "Login"
+
+# --- Open the target collection/playlist ---
+- tapOn: ${COLLECTION}
+
+# --- Open the track's action menu (the kebab/menu icon on its row) ---
+# The track is expected to be off-screen initially; scroll to it to open its menu.
+- scrollUntilVisible:
+    element:
+      text: ${TRACK}
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    text: ${TRACK}
+    point: "90%,50%" # tap the row's menu icon (right edge) rather than the title
+- assertVisible: "Show in Collection"
+
+# --- Trigger the reveal back into the same collection ---
+- tapOn: ${COLLECTION}
+
+# --- The reveal must scroll the list so the target track is on screen WITHOUT us scrolling. ---
+- assertVisible:
+    text: ${TRACK}
+    timeout: 15000

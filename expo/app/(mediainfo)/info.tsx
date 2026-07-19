@@ -82,6 +82,22 @@ const MediaInfoMenu: React.FC = () => {
     }
   };
 
+  // Open the collection/playlist/album that contains the current item and reveal that item
+  // within it. revealID tells the /playlist screen which row to load-all-and-scroll-to, so it
+  // works even when the item sits far down a lazily-paginated list or isn't cached offline.
+  const goToCollection = (parentId: string, parentName: string, parentType: number) => {
+    router.back();
+    router.push({
+      pathname: "/playlist",
+      params: {
+        name: parentName,
+        playlistId: parentId,
+        mediaType: parentType,
+        revealID: editMedia[0]._id
+      }
+    });
+  };
+
   useEffect(() => {
     editMedia.length && setRating((editMedia[0].rating / 100) * 5);
   }, [editMedia]);
@@ -133,27 +149,37 @@ const MediaInfoMenu: React.FC = () => {
                 (p) => p.parent.mediaType === MediaType.ALBUM
               );
 
-              // Close the info modal, then open the album's playlist screen. The /playlist
-              // route fetches the album and its contents from the server via getPlaylistMedia
-              // when they aren't cached locally, so this works for albums not available offline.
-              router.back();
-
-              if (albumData) {
-                router.push({
-                  pathname: "/playlist",
-                  params: {
-                    name: albumData.parent.name,
-                    playlistId: albumData.parent._id,
-                    mediaType: MediaType.ALBUM
-                  }
-                });
-              }
+              // The /playlist screen fetches the album and its contents from the server when
+              // they aren't cached locally, so this works for albums not available offline.
+              if (albumData)
+                goToCollection(albumData.parent._id, albumData.parent.name, MediaType.ALBUM);
+              else router.back();
             }}>
             <View className="flex gap-2 p-4">
               <Text className="text-zinc-800 dark:text-zinc-200">Go to Album</Text>
             </View>
           </TouchableHighlight>
           <Separator />
+
+          {editMedia[0].parents.length > 0 && (
+            <>
+              <View className="px-4 pb-1 pt-3">
+                <Text className="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-500">
+                  Show in Collection
+                </Text>
+              </View>
+              {editMedia[0].parents.map((p) => (
+                <TouchableHighlight
+                  key={p.parent._id}
+                  onPress={() => goToCollection(p.parent._id, p.parent.name, p.parent.mediaType)}>
+                  <View className="flex gap-2 px-4 py-3">
+                    <Text className="text-zinc-800 dark:text-zinc-200">{p.parent.name}</Text>
+                  </View>
+                </TouchableHighlight>
+              ))}
+              <Separator />
+            </>
+          )}
 
           {user?.isAdmin && (
             <>

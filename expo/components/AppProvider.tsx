@@ -1,14 +1,6 @@
 import { useVideoPlayer, VideoPlayer } from "expo-video";
-import { useEvent } from "expo";
+import { useEvent, useEventListener } from "expo";
 import { signal } from "@preact/signals-react";
-import React, {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useState
-} from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useNotifications } from "@/hooks/useNotifications";
 import Loki from "lokijs";
@@ -16,6 +8,16 @@ import { LokiExpoAdapter } from "@/utils/lokiExpoAdapter";
 import colors from "@/utils/tokens";
 import { ActivityIndicator } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
+
+import React, {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 
 import {
   IDAlbums,
@@ -123,26 +125,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  const player = useVideoPlayer(
-    {
-      uri: `${displayedMedia?.localLocation || displayedMedia?.metadata.find((e: any) => e.name === "location")?.value}`,
-      metadata: {
-        title: displayedMedia?.name,
-        artist: displayedMedia?.metadata.find((e: any) => e.name === "artist")?.value,
-        artwork: displayedMedia?.artwork.length ? displayedMedia?.artwork[0] : ""
-      }
-    },
-    (player) => {
-      player.staysActiveInBackground = true;
-      player.showNowPlayingNotification = true;
-      player.timeUpdateEventInterval = 1;
-      player.volume = volume.value;
-    }
-  );
+  // A single, persistent player instance. Recreating the player on every track
+  // change (by keying `useVideoPlayer` on the source) left the previous native
+  // player playing while the new one started, so songs overlapped. Instead we
+  // keep one player and swap its source with `player.replaceAsync()`, which stops
+  // the current track before loading the next one.
+  const player = useVideoPlayer(null, (player) => {
+    player.staysActiveInBackground = true;
+    player.showNowPlayingNotification = true;
+    player.timeUpdateEventInterval = 1;
+    player.volume = volume.value;
+  });
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing
   });
+
+  // Whether playback should be running once the next source is ready.
+  // `replaceAsync` pauses the player while it loads the asset, so we can't read
+  // the live playing state to decide whether to resume — we track the intent
+  // explicitly. Selecting a track preserves the current play/pause state (so it
+  // only auto-plays if something was already playing); the play/pause toggle and
+  // end-of-track auto-advance update it.
+  const shouldPlayRef = useRef(false);
 
   const setPlayerMedia = (
     mediaItem: MediaItemType,
@@ -154,20 +159,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const mIdx = queue.findIndex((m) => m._id === mediaItem._id);
     setMediaQueue({ mediaItems: queue, mediaIdx: mIdx, collectionId });
 
+    // Keep playing only if we already were; a fresh selection while paused (or
+    // with nothing playing yet) loads the track without starting playback.
+    shouldPlayRef.current = isPlaying;
     setActiveMedia(mediaItem);
     setDisplayedMedia(mediaItem);
-  };
-
-  const loadPrevMedia = () => {
-    if (!mediaQueue) return;
-
-    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
-    if (curIdx - 1 > -1)
-      setPlayerMedia(
-        mediaQueue.mediaItems[curIdx - 1],
-        mediaQueue.collectionId,
-        mediaQueue.mediaItems
-      );
   };
 
   const loadNextMedia = () => {
@@ -185,7 +181,67 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       );
   };
 
-  const play = () => (isPlaying ? player.pause() : player.play());
+  // Swap the single player's source whenever the active track changes.
+  useEffect(() => {
+    if (!displayedMedia) return;
+
+    const location =
+      displayedMedia.localLocation ||
+      displayedMedia.metadata.find((e: any) => e.name === "location")?.value;
+
+    // Stop the current track before loading the next. `replaceAsync` keeps the
+    // outgoing asset playing while the new one loads in the background, which
+    // makes tracks overlap — pausing first guarantees the previous audio stops.
+    player.pause();
+
+    // `replaceAsync` loads the asset off the main thread (unlike `replace`, which
+    // blocks the UI on iOS). Playback is resumed by the `statusChange` listener
+    // once the new source becomes ready to play.
+    player
+      .replaceAsync({
+        uri: `${location}`,
+        metadata: {
+          title: displayedMedia.name,
+          artist: displayedMedia.metadata.find((e: any) => e.name === "artist")?.value,
+          artwork: displayedMedia.artwork.length ? displayedMedia.artwork[0] : ""
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayedMedia?._id]);
+
+  // Resume playback once the newly-loaded source is ready. `replaceAsync` pauses
+  // the player, so this is where the next track actually starts.
+  useEventListener(player, "statusChange", ({ status }) => {
+    if (status === "readyToPlay" && shouldPlayRef.current) {
+      player.play();
+    }
+  });
+
+  // Advance to the next track when the current one finishes. The player has
+  // already paused itself by now, so force the intent to keep playing (otherwise
+  // `setPlayerMedia` would read the paused state and stop the auto-advance).
+  useEventListener(player, "playToEnd", () => {
+    loadNextMedia();
+    shouldPlayRef.current = true;
+  });
+
+  const loadPrevMedia = () => {
+    if (!mediaQueue) return;
+
+    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
+    if (curIdx - 1 > -1)
+      setPlayerMedia(
+        mediaQueue.mediaItems[curIdx - 1],
+        mediaQueue.collectionId,
+        mediaQueue.mediaItems
+      );
+  };
+
+  const play = () => {
+    shouldPlayRef.current = !isPlaying;
+    return isPlaying ? player.pause() : player.play();
+  };
 
   const clearDatabase = useCallback(() => {
     if (!lokidb) return;

@@ -1,8 +1,8 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View, FlatList, Text, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
-import { MediaType, NotificationOperationType, IDTrash } from "@/interfaces/types";
+import { MediaType, MediaItemType, NotificationOperationType, IDTrash } from "@/interfaces/types";
 import MediaListItem from "@/components/MediaListItem";
 import { useAppProvider } from "@/components/AppProvider";
 import { useRemote } from "@/components/RemoteProvider";
@@ -10,20 +10,44 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/components/AppStore";
 import { colors, objectId } from "@/utils";
 
+// Rows are a fixed single-line height. A constant fallback keeps getItemLayout defined from the very
+// first render (measured value refines it) so the list always knows its full content height — without
+// it, scrollToOffset/scrollToIndex get clamped to the handful of initially-rendered rows.
+const ROW_HEIGHT = 74;
+
 const Playlist: React.FC = () => {
   const { setPlayerMedia, setMediaQueue, activeMedia } = useAppProvider();
   const {
     notificationManager: { addNotification }
   } = useAppProvider();
   const { isRemoteActive, playOnRemote } = useRemote();
-  const params = useLocalSearchParams<{ name: string; playlistId: string; mediaType?: string }>();
+  const params = useLocalSearchParams<{
+    name: string;
+    playlistId: string;
+    mediaType?: string;
+    revealID?: string;
+  }>();
   const inAlbum = Number(params.mediaType) === MediaType.ALBUM;
+  const flatListRef = useRef<FlatList<MediaItemType>>(null);
+  const [highlightId, setHighlightId] = useState("");
+  // Index to reveal. Set once the target's collection has loaded; drives the FlatList's
+  // initialScrollIndex (via a key-remount) so the list mounts already scrolled to the item.
+  const [revealIndex, setRevealIndex] = useState<number | null>(null);
+  // Guards the one-shot reveal so paging / re-renders don't re-trigger it.
+  const revealedRef = useRef(false);
+  // Measured from the first row. Rows are a fixed single-line height, so feeding getItemLayout
+  // lets scrollToIndex jump straight to any (even far-off-screen) item instead of stalling.
+  const [itemHeight, setItemHeight] = useState(0);
+  // Ref mirror of itemHeight so the reveal's retry loop can read the latest value without a stale
+  // closure, and gate the scroll until the row height is known (getItemLayout is in place).
+  const itemHeightRef = useRef(0);
   const {
     data: media,
     getPlaylistMedia,
     refreshPlaylistMedia,
     restoreMedia,
     emptyTrash,
+    isMediaInPlaylist,
     loading,
     refreshing,
     syncing
@@ -36,13 +60,19 @@ const Playlist: React.FC = () => {
   });
 
   useEffect(() => {
+    // If the reveal target is already cached in this collection's item list, skip the full sync and
+    // just resolve/page normally — we can jump straight to it. Otherwise ("Show in Collection" on an
+    // item not yet loaded) full-sync the whole list (limit 0) so the target row is guaranteed present
+    // before we scroll to it below. Normal navigation pages in 10 at a time.
+    const cached = !!params.revealID && isMediaInPlaylist(params.playlistId, params.revealID);
+
     getPlaylistMedia({
       playlist: {
         id: params.playlistId,
         name: params.name,
         mediaType: MediaType.PLAYLIST
       },
-      limit: 10,
+      limit: params.revealID && !cached ? 0 : 10,
       mediaID: ""
     });
   }, []);
@@ -123,6 +153,28 @@ const Playlist: React.FC = () => {
     return media.filter((m) => m.name.toLowerCase().includes(search.toLowerCase()));
   }, [search, media]);
 
+  // Once the target item's collection has *fully finished* loading, scroll to it and briefly
+  // highlight the row. Runs once per screen (revealedRef) so it doesn't fight the user's own
+  // scrolling. We wait for both syncing (full sync) and loading (paging) to clear so we never
+  // scroll against a partially-populated list.
+  useEffect(() => {
+    if (!params.revealID || revealedRef.current || syncing || loading) return;
+
+    const idx = filteredMedia.findIndex((m) => m._id === params.revealID);
+    if (idx < 0) return;
+
+    revealedRef.current = true;
+    setHighlightId(params.revealID);
+    setTimeout(() => setHighlightId(""), 2500);
+
+    // Position via initialScrollIndex (a mount-time scroll): setting revealIndex changes the
+    // FlatList key, remounting it already scrolled to the row. NOTE: on iOS this is currently not
+    // reliable — the screen's native header (large title + pinned search bar, headerTransparent)
+    // lets UIKit own the scroll offset and overrides programmatic positioning. The row is still
+    // highlighted; see collection-implemented.md for the full investigation.
+    setRevealIndex(idx);
+  }, [filteredMedia, syncing, loading, params.revealID]);
+
   return (
     <>
       <Stack.Screen
@@ -153,37 +205,70 @@ const Playlist: React.FC = () => {
         }}
       />
       <FlatList
+        key={revealIndex != null ? `reveal-${revealIndex}` : "list"}
+        ref={flatListRef}
         className="flex flex-1 bg-neutral-200 dark:bg-neutral-900"
         contentInsetAdjustmentBehavior="automatic"
         data={filteredMedia}
         initialNumToRender={10}
-        renderItem={({ item }) => (
-          <MediaListItem
-            media={item}
-            inAlbum={inAlbum}
-            onMediaPress={() => {
-              if (isTrash) {
-                handleRestore(item._id, item.name);
-                return;
-              }
+        initialScrollIndex={revealIndex ?? undefined}
+        getItemLayout={(_data, index) => {
+          const h = itemHeight || ROW_HEIGHT;
+          return { length: h, offset: h * index, index };
+        }}
+        onScrollToIndexFailed={(info) => {
+          // Height not measured yet — jump to an estimated offset, then retry.
+          flatListRef.current?.scrollToOffset({
+            offset: (itemHeight || info.averageItemLength) * info.index,
+            animated: false
+          });
+          setTimeout(() => {
+            flatListRef.current?.scrollToIndex({
+              index: info.index,
+              animated: true,
+              viewPosition: 0.5
+            });
+          }, 300);
+        }}
+        renderItem={({ item, index }) => (
+          <View
+            onLayout={
+              index === 0
+                ? (e) => {
+                    const h = e.nativeEvent.layout.height;
+                    itemHeightRef.current = itemHeightRef.current || h;
+                    setItemHeight((prev) => prev || h);
+                  }
+                : undefined
+            }>
+            <MediaListItem
+              media={item}
+              inAlbum={inAlbum}
+              highlighted={item._id === highlightId}
+              onMediaPress={() => {
+                if (isTrash) {
+                  handleRestore(item._id, item.name);
+                  return;
+                }
 
-              switch (item.mediaType) {
-                case MediaType.TRACK:
-                case MediaType.VIDEO:
-                  if (isRemoteActive) playOnRemote(item._id);
-                  else setPlayerMedia(item, params.playlistId, media);
-                  break;
-                case MediaType.PLAYLIST:
-                case MediaType.ALBUM:
-                case MediaType.COLLECTION:
-                  router.push({
-                    pathname: "/playlist",
-                    params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
-                  });
-                  break;
-              }
-            }}
-          />
+                switch (item.mediaType) {
+                  case MediaType.TRACK:
+                  case MediaType.VIDEO:
+                    if (isRemoteActive) playOnRemote(item._id);
+                    else setPlayerMedia(item, params.playlistId, media);
+                    break;
+                  case MediaType.PLAYLIST:
+                  case MediaType.ALBUM:
+                  case MediaType.COLLECTION:
+                    router.push({
+                      pathname: "/playlist",
+                      params: { name: item.name, playlistId: item._id, mediaType: item.mediaType }
+                    });
+                    break;
+                }
+              }}
+            />
+          </View>
         )}
         ListEmptyComponent={
           <View className="flex flex-1 items-center justify-center">

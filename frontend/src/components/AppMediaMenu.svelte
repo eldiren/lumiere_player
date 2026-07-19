@@ -12,6 +12,7 @@
     appDrawerOpen,
     MediaListStore,
     collectionStack,
+    activeView,
     currentUser
   } from "./AppStore.svelte";
 
@@ -166,14 +167,22 @@
                 {#each $editMedia[0].parents as p}
                   <li>
                     <Button.Root
+                      class="flex w-full flex-row items-center p-4 pl-6 hover:bg-zinc-600"
                       onclick={() => {
+                        // Open the containing collection and reveal this item within it.
+                        // offsetID marks the item to scroll to; the list view full-syncs so the
+                        // target is loaded no matter how deep it sits. Switch to the media pane in
+                        // case we're on Recommendations, and close the drawer so the row is visible.
+                        activeView.set("media");
                         collectionStack.add({
                           id: p.parent._id,
                           name: p.parent.name,
-                          mediaType: MediaType.Playlist,
+                          mediaType: p.parent.mediaType,
                           offsetID: $editMedia[0]._id
                         });
-                      }}>{p.parent.name}</Button.Root>
+                        appDrawerOpen.set(false);
+                      }}
+                      ><p class="text-zinc-800 dark:text-zinc-200">{p.parent.name}</p></Button.Root>
                   </li>
                 {/each}
               </ul>
