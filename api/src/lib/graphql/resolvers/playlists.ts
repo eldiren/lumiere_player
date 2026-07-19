@@ -148,7 +148,8 @@ const processSmartQuery = async (
 // parent entry, sorted by its fractional-index key.
 const collectionMembers = (collectionID: mongoose.Types.ObjectId) =>
   MediaModel.aggregate([
-    ...flattenMetadataQuery,
+    // Match on parents.parent first (index-backed) — this only needs the fractional-index
+    // order key, never flattened metadata, so flattenMetadataQuery is omitted.
     { $match: { "parents.parent": collectionID } },
     {
       $addFields: {
@@ -241,13 +242,23 @@ export class PlaylistsResolvers {
       let finalMatch: any[] = [];
       let finalLimit: any[] = [];
       let lMedia: Media[] = [];
+      // flattenMetadataQuery ($addFields + $replaceRoot over the WHOLE collection) is
+      // only needed by smart playlists, whose smartQuery can match/sort on flattened
+      // metadata fields. Plain playlists/collections/albums/Library/Albums filter on
+      // parents.parent (index-backed) or top-level fields, so flattening is pure
+      // overhead there — and running it first forces a full collection scan. Default
+      // to skipping it; the smart branch opts back in.
+      let needsFlatten = false;
 
       if (mediaID) {
+        // The cursor doc's order value: parents-filter for plain playlists,
+        // diskNumber/mediaNumber for albums. Neither reads flattened metadata, and
+        // lMedia is unused on the smart path (processSmartQuery reads its own cursor),
+        // so no flattenMetadataQuery is needed here.
         lMedia = await MediaModel.aggregate([
           {
             $match: { _id: mediaID, acl: authCheck(context.locals.user) }
           },
-          ...flattenMetadataQuery,
           playlist.mediaType === MediaType.ALBUM
             ? {
                 $addFields: {
@@ -312,6 +323,7 @@ export class PlaylistsResolvers {
         const plistType = await MediaModel.findById(playlist.id);
 
         if (plistType?.smart) {
+          needsFlatten = true;
           [finalQuery, finalSort, finalMatch, finalLimit] = await processSmartQuery(
             playlist,
             plistType.smartQuery!,
@@ -394,7 +406,7 @@ export class PlaylistsResolvers {
       }
 
       const plist = await MediaModel.aggregate([
-        ...flattenMetadataQuery,
+        ...(needsFlatten ? flattenMetadataQuery : []),
         ...finalQuery,
         ...finalSort,
         ...finalMatch,

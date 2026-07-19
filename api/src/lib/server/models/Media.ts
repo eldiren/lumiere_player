@@ -77,6 +77,10 @@ export class MediaACL {
 // text search considers the whole document, and results can be sorted by the
 // computed relevance ("textScore").
 @index({ "$**": "text" })
+// Playlist/collection/album membership is a flat parents.parent relation. This
+// index makes "give me the members of playlist X" (getPlaylistMedia,
+// collectionMembers) an index-backed lookup instead of a full collection scan.
+@index({ "parents.parent": 1 })
 @modelOptions({ schemaOptions: { collection: "media" } })
 @ObjectType()
 export class Media {
