@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
-import { objectId } from "@/utils";
+import { idFromFilename, listLocalMediaFiles, locationExists, objectId } from "@/utils";
 import moment, { type MomentInput } from "moment";
 import { useAppProvider } from "./AppProvider";
 import NetInfo from "@react-native-community/netinfo";
@@ -117,6 +117,12 @@ export const useStore = () => {
       );
       lokidb.saveDatabase();
     });
+
+    // Sync the local-download flags to what's actually on disk now that the persisted
+    // DB is loaded (files may have moved containers, been deleted, or been added by hand
+    // since last run).
+    reconcileLocalMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lokidb]);
 
   const resolveMedia = (pID: string) => {
@@ -1014,16 +1020,7 @@ export const useStore = () => {
     if (!mediaColl.current) return false;
 
     const mItem = mediaColl.current.findOne({ _id: mid });
-
-    if (mItem) {
-      const mediaUri = mItem.metadata.find((m) => m.name === "location")?.value;
-
-      if (mItem.localLocation) return true;
-
-      if (mediaUri) {
-        const fileName = mediaUri.split("/").slice(-1)[0];
-      }
-    } else return false;
+    return !!mItem?.localLocation;
   };
   const getLocalFilename = (mid: string) => {
     if (mediaColl.current) {
@@ -1032,6 +1029,45 @@ export const useStore = () => {
     }
 
     return "";
+  };
+
+  // Reconcile the downloaded files on disk against the `localLocation` flags in Loki.
+  // Two directions:
+  //   - A file present under `media/` whose doc isn't flagged (or is flagged with a
+  //     stale path) gets its `localLocation` set — this is how a manually-added file, or
+  //     a download after a container-UUID change, becomes recognized and plays locally.
+  //   - A doc flagged local whose file is gone gets its flag cleared, so it stops
+  //     claiming to be offline-ready and can be re-downloaded.
+  const reconcileLocalMedia = () => {
+    if (!mediaColl.current) return;
+
+    const onDisk = new Set<string>();
+
+    for (const { relPath, filename } of listLocalMediaFiles()) {
+      onDisk.add(relPath);
+      const id = idFromFilename(filename);
+      if (!id) continue;
+
+      const mItem = mediaColl.current.findOne({ _id: id });
+      if (mItem && mItem.localLocation !== relPath) {
+        mediaColl.current.update({ ...mItem, localLocation: relPath });
+      }
+    }
+
+    // `$exists` is supported by LokiJS at runtime but missing from its query typings.
+    for (const mItem of mediaColl.current.find({ localLocation: { $exists: true } } as any)) {
+      if (!mItem.localLocation) continue;
+
+      // Legacy absolute `file://` paths from older builds are validated directly;
+      // relative paths are matched against what the directory scan actually found.
+      const stillHere = mItem.localLocation.startsWith("file://")
+        ? locationExists(mItem.localLocation)
+        : onDisk.has(mItem.localLocation);
+
+      if (!stillHere) mediaColl.current.update({ ...mItem, localLocation: undefined });
+    }
+
+    lokidb?.saveDatabase();
   };
 
   return {
@@ -1074,6 +1110,7 @@ export const useStore = () => {
     sendOfflineMutations,
     isLocal,
     getLocalFilename,
+    reconcileLocalMedia,
     isMediaInPlaylist
   };
 };

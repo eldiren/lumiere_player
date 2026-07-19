@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useNotifications } from "@/hooks/useNotifications";
 import Loki from "lokijs";
 import { LokiExpoAdapter } from "@/utils/lokiExpoAdapter";
+import { localRelPath, localUri, locationExists } from "@/utils";
 import colors from "@/utils/tokens";
 import { ActivityIndicator } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
@@ -185,9 +186,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     if (!displayedMedia) return;
 
-    const location =
-      displayedMedia.localLocation ||
-      displayedMedia.metadata.find((e: any) => e.name === "location")?.value;
+    // Prefer a local copy, but only if the file is actually on disk in the CURRENT
+    // container. A stored path is resolved fresh against `Paths.document`, so it
+    // survives the container-UUID rotation that used to strand downloads. If nothing is
+    // flagged, fall back to the file the download WOULD have produced — that covers a
+    // track present in the Files folder (manually added or downloaded-but-unflagged).
+    // Anything missing falls through to the remote URL instead of failing silently.
+    const remote = displayedMedia.metadata.find((e: any) => e.name === "location")?.value;
+    const stored =
+      displayedMedia.localLocation || (remote ? localRelPath(remote, displayedMedia._id) : null);
+    const location = stored && locationExists(stored) ? localUri(stored) : remote;
 
     // Stop the current track before loading the next. `replaceAsync` keeps the
     // outgoing asset playing while the new one loads in the background, which

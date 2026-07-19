@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.5.5",
+  version: "0.5.6",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",
@@ -38,7 +38,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ITSAppUsesNonExemptEncryption: false,
       NSLocalNetworkUsageDescription:
         "Lumiere Player uses the local network to discover and control desktop players.",
-      NSBonjourServices: ["_lumiereplayer._tcp"]
+      NSBonjourServices: ["_lumiereplayer._tcp"],
+      UIFileSharingEnabled: true,
+      LSSupportsOpeningDocumentsInPlace: true
     }
   },
   android: {

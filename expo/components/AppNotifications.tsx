@@ -2,9 +2,10 @@ import axios, { type AxiosProgressEvent } from "axios";
 import { NotificationOperationType } from "@/interfaces/types";
 import { View, FlatList, Text } from "react-native";
 import { useEffect, useRef } from "react";
-import { File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
 import { useAppProvider } from "./AppProvider";
 import { useStore } from "@/components/AppStore";
+import { ensureParentDir, localFile, localRelPath } from "@/utils";
 import NotificationItem from "./AppNotificationItem";
 
 const AppNotification: React.FC = () => {
@@ -52,32 +53,41 @@ const AppNotification: React.FC = () => {
             }
           } else if (newNotitifications[0].operation == NotificationOperationType.Download) {
             if (newNotitifications[0].extraInfo?.id) {
-              const extension = newNotitifications[0].url.split(".").pop()?.split(/\#|\?/)[0];
-
-              const destination = new File(
-                Paths.document,
-                newNotitifications[0].extraInfo.id + "." + extension
+              // Mirror the server's path layout under `media/` and append the media id
+              // (e.g. media/Artist/Album/track-<id>.mp3). Only the RELATIVE path is
+              // persisted (see localMedia.ts) so it survives container-UUID rotation.
+              const relPath = localRelPath(
+                newNotitifications[0].url,
+                newNotitifications[0].extraInfo.id
               );
+
+              if (!relPath) {
+                editNotification(activeID.current, {
+                  note: "Failed: " + newNotitifications[0].note,
+                  failed: true
+                });
+                activeID.current = "";
+                return;
+              }
+
+              ensureParentDir(relPath);
+              const destination = localFile(relPath);
               // createDownloadTask is not idempotent; clear any prior download first.
               if (destination.exists) destination.delete();
 
-              const downloadTask = File.createDownloadTask(
-                newNotitifications[0].url,
-                destination,
-                {
-                  onProgress: ({ bytesWritten, totalBytes }) => {
-                    editNotification(activeID.current, {
-                      loaded: bytesWritten,
-                      total: totalBytes
-                    });
-                  }
+              const downloadTask = File.createDownloadTask(newNotitifications[0].url, destination, {
+                onProgress: ({ bytesWritten, totalBytes }) => {
+                  editNotification(activeID.current, {
+                    loaded: bytesWritten,
+                    total: totalBytes
+                  });
                 }
-              );
+              });
 
               downloadTask
                 .downloadAsync()
-                .then((file) => {
-                  addStorageMedia(newNotitifications[0].extraInfo.id, file?.uri ?? destination.uri);
+                .then(() => {
+                  addStorageMedia(newNotitifications[0].extraInfo.id, relPath);
 
                   editNotification(activeID.current, {
                     completed: true

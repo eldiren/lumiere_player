@@ -7,6 +7,7 @@ import { Image } from "react-native";
 export { default as largeHeader } from "./largeHeader";
 export { default as objectId } from "./objectId";
 export { default as colors } from "./tokens";
+export * from "./localMedia";
 
 export const getCoverArt = (media: MediaItemType) => {
   if (media.artwork.length) return media.artwork[0];
