@@ -1,5 +1,5 @@
 import { NativeTabs } from "expo-router/unstable-native-tabs";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { View } from "react-native";
 import FloatingPlayer from "@/components/FloatingPlayer";
 import { Drawer } from "react-native-drawer-layout";

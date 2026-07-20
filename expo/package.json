@@ -2,6 +2,7 @@
   "name": "lumiereplayer",
   "main": "expo-router/entry",
   "version": "0.5.7",
+  "packageManager": "pnpm@10.11.0",
   "scripts": {
     "start": "expo start --dev-client",
     "reset-project": "node ./scripts/reset-project.js",
@@ -13,7 +14,6 @@
   "dependencies": {
     "@expo/metro-runtime": "~57.0.6",
     "@expo/ui": "~57.0.7",
-    "@expo/vector-icons": "^15.1.1",
     "@preact/signals-react": "^3.3.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/netinfo": "^12.0.1",
