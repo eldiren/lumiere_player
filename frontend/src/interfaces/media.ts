@@ -39,6 +39,19 @@ export type MediaArt = {
   edit: MediaUpdateType;
 };
 
+// A single smart-playlist rule. `operation` is "match" | "sort" | "limit":
+//  - match: field + criteria.op (regex|eq|ne|gt|lt|range) + criteria.value
+//  - limit: criteria.op holds the unit (items|minutes|hours|MB|GB), value the amount
+//  - sort:  "selected by" — criteria.op "random", or field + criteria.value (1 | -1)
+export type SmartQueryRule = {
+  operation: "match" | "sort" | "limit";
+  field: string;
+  criteria: {
+    op: string;
+    value: any;
+  };
+};
+
 export type Playlist = {
   id: string;
   name: string;
@@ -73,7 +86,7 @@ export type Media = {
     time: number;
   }[];
   smart?: boolean;
-  smartQuery?: string;
+  smartQuery?: SmartQueryRule[];
   artwork: string[];
   description: string;
   localLocation?: string;
@@ -209,6 +222,18 @@ export type AddPlaylistMutationData = {
 export type AddPlaylistMutationVars = {
   name: string;
   type: number;
+  smart?: boolean;
+  smartQuery?: SmartQueryRule[];
+};
+
+export type UpdatePlaylistRulesMutationData = {
+  updatePlaylistRules: Media;
+};
+
+export type UpdatePlaylistRulesMutationVars = {
+  mediaID: string;
+  smart: boolean;
+  smartQuery?: SmartQueryRule[];
 };
 
 export type AddMediaMutationData = {
@@ -343,7 +368,7 @@ export const emptyMedia: Media = {
   artwork: [],
   description: "",
   smart: false,
-  smartQuery: ""
+  smartQuery: []
 };
 
 export const IDUnknown = "000000000000000000000000";

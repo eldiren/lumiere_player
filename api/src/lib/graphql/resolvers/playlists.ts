@@ -3,6 +3,7 @@ import { Media, MediaModel, SmartQuery } from "$lib/server/models/Media";
 import { authCheck } from "$lib/server/util/check-auth";
 import type { Context, User } from "$lib/server/models/User";
 import { GraphQLError } from "graphql";
+import Anything from "$lib/graphql/anytype";
 
 import {
   Resolver,
@@ -40,6 +41,55 @@ class PlaylistInput {
   mediaType!: number;
 }
 
+// Input mirror of the SmartCriteria/SmartQuery ObjectTypes on the Media model so the
+// clients can send smart-playlist rules on create/edit. `value` is the Anything scalar
+// (string, number, or an array for the "range" operator).
+@InputType()
+class SmartCriteriaInput {
+  @Field(() => String)
+  op!: string;
+
+  @Field(() => Anything, { nullable: true })
+  value: any;
+}
+
+@InputType()
+class SmartQueryInput {
+  @Field(() => String)
+  operation!: string;
+
+  @Field(() => String)
+  field!: string;
+
+  @Field(() => SmartCriteriaInput)
+  criteria!: SmartCriteriaInput;
+}
+
+// Values arrive from text inputs as strings; comparison/range operators need real numbers
+// so Mongo compares numerically against numeric fields.
+const coerceValue = (op: string, value: unknown): unknown => {
+  const toNum = (v: unknown) =>
+    typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v;
+
+  if (op === "range" && Array.isArray(value)) return value.map(toNum);
+  if (["gt", "lt", "gte", "lte"].includes(op)) return toNum(value);
+  return value;
+};
+
+// Bytes/seconds multipliers for unit-based limits ("keep the first 90 minutes / 500 MB").
+const LIMIT_UNIT_FIELD: Record<string, string> = {
+  minutes: "totalTime",
+  hours: "totalTime",
+  MB: "size",
+  GB: "size"
+};
+const LIMIT_UNIT_MULTIPLIER: Record<string, number> = {
+  minutes: 60,
+  hours: 3600,
+  MB: 1e6,
+  GB: 1e9
+};
+
 const processSmartQuery = async (
   playlist: PlaylistInput,
   smartQuery: SmartQuery[],
@@ -50,6 +100,7 @@ const processSmartQuery = async (
   const finalMatch: Record<string, unknown>[] = [];
   const finalSort: Record<string, unknown>[] = [];
   const finalLimit: Record<string, unknown>[] = [];
+  let isRandom = false;
 
   const sortFound = smartQuery.findIndex((q) => q.operation === "sort") > -1;
   if (!sortFound) {
@@ -63,14 +114,39 @@ const processSmartQuery = async (
     });
   }
 
+  // Sample size for a "selected by random" playlist — bounded by an items-limit rule when
+  // present, otherwise a sensible default.
+  const itemsLimit = smartQuery.find(
+    (q) => q.operation === "limit" && (!q.criteria.op || q.criteria.op === "items")
+  );
+  const sampleSize =
+    Number(itemsLimit?.criteria.value) > 0 ? Number(itemsLimit!.criteria.value) : 500;
+
   for (let sIdx = 0; sIdx < smartQuery.length; sIdx++) {
     const sQuery = smartQuery[sIdx];
 
     switch (sQuery.operation) {
-      case "sort":
+      case "sort": {
+        // "selected by random": $sample gives a random subset. A fresh $sample on every
+        // paging request would re-draw an overlapping set and never advance, so a random
+        // playlist loads as a SINGLE batch: the whole random selection comes back on the
+        // first fetch (mediaID === "", outer page-limit skipped by getPlaylistMedia), and a
+        // paging request (cursor present) returns nothing to signal the end.
+        if (sQuery.criteria.op === "random") {
+          isRandom = true;
+          if (mediaID) {
+            finalMatch.push({ $match: { _id: { $exists: false } } });
+          } else {
+            finalSort.push({ $sample: { size: sampleSize } });
+            finalMatch.push({ $match: { acl: authCheck(user) } });
+          }
+          break;
+        }
+
+        const sortField = sQuery.field;
         finalSort.push({
           $sort: {
-            [sQuery.field]: sQuery.criteria.value
+            [sortField]: sQuery.criteria.value
           }
         });
 
@@ -79,7 +155,8 @@ const processSmartQuery = async (
           if (sQuery.field === "id")
             finalMatch.push({
               $match: {
-                _id: { [sField]: mediaID, acl: authCheck(user) }
+                _id: { [sField]: mediaID },
+                acl: authCheck(user)
               }
             });
           else {
@@ -105,7 +182,7 @@ const processSmartQuery = async (
 
             finalMatch.push({
               $match: {
-                [sQuery.field]: { [sField]: lMedia[0][sQuery.field] },
+                [sortField]: { [sField]: lMedia[0][sortField] },
                 acl: authCheck(user)
               }
             });
@@ -116,22 +193,54 @@ const processSmartQuery = async (
           });
         }
         break;
-      case "limit":
-        finalLimit.push({
-          $limit: sQuery.criteria.value
-        });
+      }
+      case "limit": {
+        const unit = sQuery.criteria.op || "items";
+        const n = Number(sQuery.criteria.value) || 0;
+
+        if (LIMIT_UNIT_FIELD[unit]) {
+          // Unit-based cap (minutes/hours/MB/GB): running-total the relevant field and keep
+          // rows up to the threshold. Applied per fetch, consistent with $limit paging.
+          const sumField = LIMIT_UNIT_FIELD[unit];
+          const threshold = n * LIMIT_UNIT_MULTIPLIER[unit];
+
+          finalLimit.push({
+            $setWindowFields: {
+              sortBy: { _id: 1 },
+              output: {
+                _cumulative: {
+                  $sum: {
+                    $convert: { input: `$${sumField}`, to: "double", onError: 0, onNull: 0 }
+                  },
+                  window: { documents: ["unbounded", "current"] }
+                }
+              }
+            }
+          });
+          finalLimit.push({ $match: { _cumulative: { $lte: threshold } } });
+        } else if (n > 0) {
+          finalLimit.push({ $limit: n });
+        }
 
         finalMatch.push({
           $match: { acl: authCheck(user) }
         });
         break;
+      }
       case "match": {
-        const opVal = sQuery.criteria.op
-          ? { [`$${sQuery.criteria.op}`]: sQuery.criteria.value }
-          : sQuery.criteria.value;
+        const field = sQuery.field;
+        const op = sQuery.criteria.op;
+        const value = coerceValue(op, sQuery.criteria.value);
+
+        let opVal: unknown;
+        if (op === "regex") opVal = { $regex: String(value ?? ""), $options: "i" };
+        else if (op === "range" && Array.isArray(value)) opVal = { $gte: value[0], $lte: value[1] };
+        else if (op && op !== "none") opVal = { [`$${op}`]: value };
+        else opVal = value;
+
         finalQuery.push({
           $match: {
-            [sQuery.field]: opVal,
+            [field]: opVal,
             acl: authCheck(user)
           }
         });
@@ -141,7 +250,7 @@ const processSmartQuery = async (
     }
   }
 
-  return [finalQuery, finalSort, finalMatch, finalLimit];
+  return { finalQuery, finalSort, finalMatch, finalLimit, isRandom };
 };
 
 // Members of a (non-smart) collection, each with an `order` field holding that collection's
@@ -241,6 +350,9 @@ export class PlaylistsResolvers {
       let finalSort: any[] = [];
       let finalMatch: any[] = [];
       let finalLimit: any[] = [];
+      // A "selected by random" smart playlist returns its whole random selection in one
+      // fetch; the outer page-limit must be skipped so it isn't truncated to a page.
+      let smartIsRandom = false;
       let lMedia: Media[] = [];
       // flattenMetadataQuery ($addFields + $replaceRoot over the WHOLE collection) is
       // only needed by smart playlists, whose smartQuery can match/sort on flattened
@@ -324,12 +436,18 @@ export class PlaylistsResolvers {
 
         if (plistType?.smart) {
           needsFlatten = true;
-          [finalQuery, finalSort, finalMatch, finalLimit] = await processSmartQuery(
+          ({
+            finalQuery,
+            finalSort,
+            finalMatch,
+            finalLimit,
+            isRandom: smartIsRandom
+          } = await processSmartQuery(
             playlist,
             plistType.smartQuery!,
             mediaID,
             context.locals.user
-          );
+          ));
         } else {
           finalQuery.push({
             $match: {
@@ -412,7 +530,9 @@ export class PlaylistsResolvers {
         ...finalMatch,
         ...finalLimit,
         // limit <= 0 means "fetch the whole collection/playlist" (MongoDB $limit must be positive).
-        ...(limit > 0 ? [{ $limit: limit }] : [])
+        // A random smart playlist returns its full random selection in one fetch, so the outer
+        // page-limit is skipped (its size is already bounded by $sample / the limit rule).
+        ...(limit > 0 && !smartIsRandom ? [{ $limit: limit }] : [])
       ]).allowDiskUse(true);
 
       const media = await MediaModel.populate(plist, {
@@ -428,7 +548,13 @@ export class PlaylistsResolvers {
 
   @Authorized()
   @Mutation(() => Media)
-  async addPlaylist(@Arg("name", () => String) name: string, @Arg("type", () => Int) type: number) {
+  async addPlaylist(
+    @Arg("name", () => String) name: string,
+    @Arg("type", () => Int) type: number,
+    @Arg("smart", () => Boolean, { nullable: true }) smart?: boolean,
+    @Arg("smartQuery", () => [SmartQueryInput], { nullable: "itemsAndList" })
+    smartQuery?: SmartQueryInput[]
+  ) {
     const insertRes = await MediaModel.collection.insertOne({
       dateModified: new Date(),
       dateAdded: new Date(),
@@ -441,12 +567,38 @@ export class PlaylistsResolvers {
       bookmarks: [],
       acl: [],
       artwork: [],
-      description: ""
+      description: "",
+      smart: !!smart,
+      smartQuery: smart ? (smartQuery ?? []) : []
     });
 
     const nMedia = await MediaModel.findById(insertRes.insertedId);
     if (nMedia) return nMedia;
     else throw new Error("Error adding playlist.");
+  }
+
+  // Set (or clear) the smart-playlist rules on an existing playlist/collection. Toggling
+  // `smart` off leaves the media in place but stops it from being rule-driven.
+  @Authorized()
+  @Mutation(() => Media)
+  async updatePlaylistRules(
+    @Arg("mediaID", () => ID) mediaID: string,
+    @Arg("smart", () => Boolean) smart: boolean,
+    @Arg("smartQuery", () => [SmartQueryInput], { nullable: "itemsAndList" })
+    smartQuery?: SmartQueryInput[]
+  ) {
+    const uMedia = await MediaModel.findByIdAndUpdate(
+      mediaID,
+      {
+        smart,
+        smartQuery: smart ? (smartQuery ?? []) : [],
+        dateModified: new Date()
+      },
+      { new: true, populate: { path: "parents.parent", model: "Media" } }
+    );
+
+    if (uMedia) return uMedia;
+    else throw new Error("Error updating playlist rules.");
   }
 
   @Authorized()

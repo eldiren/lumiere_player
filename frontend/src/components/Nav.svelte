@@ -1,10 +1,13 @@
 <script lang="ts">
   import DefaultProfile from "../assets/img/default.png";
-  import { Tooltip, Popover, Button } from "bits-ui";
+  import { Tooltip, Popover, Button, Label } from "bits-ui";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { FormInput, CircularProgress } from "./lumiere-ui";
   import AppSelect from "./AppSelect.svelte";
   import AppMediaListItem from "./AppMediaListItem.svelte";
+  import SmartPlaylistDialog from "./SmartPlaylistDialog.svelte";
   import { emptyUser, type LogoutMutationData } from "../interfaces/user";
+  import type { SmartQueryRule } from "../interfaces/media";
   import { logoutMutation } from "../graphql";
   import { viewport } from "../utils/useViewportAction";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
@@ -18,6 +21,9 @@
 
   let playlistType = $state(2);
   let playlistName = $state("");
+  let isSmart = $state(false);
+  let smartDialogOpen = $state(false);
+  let smartRules: SmartQueryRule[] = $state([]);
   let searchInput = $state("");
   let searchQuery = $state("");
   let searchOffset = $state(0);
@@ -58,10 +64,14 @@
   const handleAddPlaylist = () => {
     MediaListStore.addPlaylist({
       name: playlistName,
-      type: playlistType
+      type: playlistType,
+      smart: isSmart,
+      smartQuery: isSmart ? smartRules : undefined
     });
 
     playlistName = "";
+    isSmart = false;
+    smartRules = [];
   };
 </script>
 
@@ -112,11 +122,32 @@
               { label: "Collection", value: 4 }
             ]} />
           <FormInput name="playlistName" label="Name" bind:value={playlistName} />
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <Checkbox id="playlistSmart" bind:checked={isSmart} />
+              <Label.Root class="text-zinc-200" for="playlistSmart">Smart</Label.Root>
+            </div>
+            {#if isSmart}
+              <Button.Root
+                class="flex items-center gap-1 rounded-sm px-2 py-1 text-zinc-200 hover:bg-zinc-700"
+                onclick={() => (smartDialogOpen = true)}>
+                <i class="material-icons text-base">settings</i>
+                <span class="text-sm">{smartRules.length ? "Edit rules" : "Add rules"}</span>
+              </Button.Root>
+            {/if}
+          </div>
           <Button.Root
             class="mt-1.5 w-fit rounded-sm bg-zinc-400 px-4 py-1 text-black hover:bg-zinc-400/85"
             onclick={handleAddPlaylist}>Add</Button.Root>
         </Popover.Content>
       </Popover.Root>
+      {#if smartDialogOpen}
+        <SmartPlaylistDialog
+          bind:open={smartDialogOpen}
+          title="New Smart Playlist"
+          initialRules={smartRules}
+          onSave={(rules) => (smartRules = rules)} />
+      {/if}
       <Tooltip.Root>
         <Tooltip.Trigger
           class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"

@@ -72,6 +72,14 @@ export const getMediaQuery = gql`
       name
       mediaType
       smart
+      smartQuery {
+        operation
+        field
+        criteria {
+          op
+          value
+        }
+      }
       tags
       parents {
         parent {
@@ -134,6 +142,14 @@ export const getMediaByTypeQuery = gql`
       name
       mediaType
       smart
+      smartQuery {
+        operation
+        field
+        criteria {
+          op
+          value
+        }
+      }
       tags
       parents {
         parent {
@@ -400,11 +416,58 @@ export const updateMediaMutation = gql`
 `;
 
 export const addPlaylistMutation = gql`
-  mutation addPlaylist($name: String!, $type: Int!) {
-    addPlaylist(name: $name, type: $type) {
+  mutation addPlaylist(
+    $name: String!
+    $type: Int!
+    $smart: Boolean
+    $smartQuery: [SmartQueryInput]
+  ) {
+    addPlaylist(name: $name, type: $type, smart: $smart, smartQuery: $smartQuery) {
       _id
       name
       mediaType
+      smart
+      smartQuery {
+        operation
+        field
+        criteria {
+          op
+          value
+        }
+      }
+      tags
+      parents {
+        parent {
+          _id
+          mediaType
+          name
+        }
+        order
+      }
+      rating
+      metadata {
+        name
+        value
+      }
+    }
+  }
+`;
+
+export const updatePlaylistRulesMutation = gql`
+  mutation updatePlaylistRules($mediaID: ID!, $smart: Boolean!, $smartQuery: [SmartQueryInput]) {
+    updatePlaylistRules(mediaID: $mediaID, smart: $smart, smartQuery: $smartQuery) {
+      _id
+      name
+      mediaType
+      smart
+      smartQuery {
+        operation
+        field
+        criteria {
+          op
+          value
+        }
+      }
       tags
       parents {
         parent {

@@ -4,6 +4,7 @@
   import Dropzone from "svelte-file-dropzone";
   import { Button, Separator } from "bits-ui";
   import { CircularProgress } from "./lumiere-ui";
+  import SmartPlaylistDialog from "./SmartPlaylistDialog.svelte";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
 
   import {
@@ -19,6 +20,7 @@
     type CreateMediaUrlsMutationData,
     type CreateMediaUrlsMutationVars,
     type PlaylistClient,
+    type SmartQueryRule,
     MediaType,
     IDAlbums,
     IDLibrary,
@@ -36,6 +38,29 @@
   let isDragActive: boolean = $state(false);
   let filteredUploadFiles: File[] = [];
   let database = new MediaListStore();
+
+  // Smart-rule editor state (opened from a playlist's gear icon).
+  let editRulesOpen = $state(false);
+  let editingPlaylistId = $state("");
+  let editingRules: SmartQueryRule[] = $state([]);
+
+  const openEditRules = (id: string, rules: SmartQueryRule[]) => {
+    // Prefer the freshest copy from the store, falling back to the list item. Snapshot to
+    // plain objects so the dialog isn't handed reactive proxies.
+    const stored = MediaListStore.mediaColl.findOne({ _id: id });
+    const source = stored?.smartQuery?.length ? stored.smartQuery : (rules ?? []);
+    editingPlaylistId = id;
+    editingRules = $state.snapshot(source) as SmartQueryRule[];
+    editRulesOpen = true;
+  };
+
+  const saveEditRules = (rules: SmartQueryRule[]) => {
+    MediaListStore.updatePlaylistRules({
+      mediaID: editingPlaylistId,
+      smart: true,
+      smartQuery: rules
+    });
+  };
 
   // Switch the right-hand pane back to the media list and open a playlist.
   const goToPlaylist = (playlist: PlaylistClient) => {
@@ -179,9 +204,9 @@
     </div>
     {#if database.data.length}
       {#each database.data as p}
-        <li class="w-full">
+        <li class="flex w-full items-center">
           <Button.Root
-            class="w-full p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
+            class="flex-1 p-2 text-left text-zinc-800 hover:bg-zinc-200 dark:text-zinc-200 dark:hover:bg-zinc-600"
             onclick={() =>
               goToPlaylist({
                 id: p._id,
@@ -189,6 +214,14 @@
                 mediaType: p.mediaType,
                 offsetID: ""
               })}>{p.name}</Button.Root>
+          {#if p.smart}
+            <Button.Root
+              title="Edit smart rules"
+              class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-400"
+              onclick={() => openEditRules(p._id, p.smartQuery ?? [])}>
+              <i class="material-icons text-lg text-zinc-800 dark:text-zinc-200">settings</i>
+            </Button.Root>
+          {/if}
         </li>
         <Separator.Root class="border-b-2 border-zinc-600" />
       {/each}
@@ -196,4 +229,12 @@
       <p class="text-zinc-800 dark:text-zinc-200">No Playlists</p>
     {/if}
   </ul>
+
+  {#if editRulesOpen}
+    <SmartPlaylistDialog
+      bind:open={editRulesOpen}
+      title="Edit Smart Playlist"
+      initialRules={editingRules}
+      onSave={saveEditRules} />
+  {/if}
 </section>

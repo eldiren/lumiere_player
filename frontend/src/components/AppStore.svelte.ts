@@ -33,6 +33,7 @@ import {
   setPermissionsMutation,
   addPlayMutation,
   addPlaylistMutation,
+  updatePlaylistRulesMutation,
   addMediaMutation,
   getSearchResultsQuery,
   getDeletedMediaQuery,
@@ -76,6 +77,8 @@ import {
   type AddPlayMutationVars,
   type AddPlaylistMutationData,
   type AddPlaylistMutationVars,
+  type UpdatePlaylistRulesMutationData,
+  type UpdatePlaylistRulesMutationVars,
   type AddMediaMutationData,
   type AddMediaMutationVars,
   type GetSearchResultsQueryData,
@@ -1422,6 +1425,26 @@ export class MediaListStore {
         MediaListStore.mutationsColl.insert({
           _id: nanoid(10),
           query: addPlaylistMutation,
+          vars
+        });
+      });
+  };
+  static updatePlaylistRules = (vars: UpdatePlaylistRulesMutationVars) => {
+    fetchGraphQL<UpdatePlaylistRulesMutationData, UpdatePlaylistRulesMutationVars>(
+      updatePlaylistRulesMutation,
+      vars
+    )
+      .then((res) => {
+        if (res) {
+          const mItem = MediaListStore.mediaColl.findOne({ _id: res.updatePlaylistRules._id });
+          if (mItem) MediaListStore.mediaColl.update({ ...mItem, ...res.updatePlaylistRules });
+          MediaListStore.getCollections();
+        }
+      })
+      .catch(() => {
+        MediaListStore.mutationsColl.insert({
+          _id: nanoid(10),
+          query: updatePlaylistRulesMutation,
           vars
         });
       });
