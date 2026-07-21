@@ -8,7 +8,7 @@ import { MovingText } from "@/components/MovingText";
 import { Slider } from "react-native-awesome-slider";
 import { useSharedValue } from "react-native-reanimated";
 import { useEventListener } from "expo";
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import BottomSheet, { BottomSheetFlatList } from "@expo/ui/community/bottom-sheet";
 import { Image } from "@/components/Image";
 import { colors } from "@/utils";
@@ -21,8 +21,18 @@ const millisecondsToTime = (time: number) => {
 };
 
 const Player: React.FC = () => {
-  const { displayedMedia, player, isPlaying, play, loadPrevMedia, loadNextMedia } =
-    useAppProvider();
+  const {
+    displayedMedia,
+    player,
+    isPlaying,
+    play,
+    loadPrevMedia,
+    loadNextMedia,
+    shuffle,
+    toggleShuffle,
+    repeatMode,
+    setRepeatMode
+  } = useAppProvider();
   const scheme = useColorScheme();
   const isSliding = useSharedValue(false);
   const progress = useSharedValue(0);
@@ -43,10 +53,24 @@ const Player: React.FC = () => {
     }
   });
 
-  volume.value = player.volume;
+  // `player` is a stable SharedObject from context. Writing to `player` (volume,
+  // currentTime) directly in render-created callbacks makes the React Compiler flag
+  // it as mutating a render value; routing writes through a ref is the sanctioned
+  // escape hatch for imperative mutation of an external object. `player` is a stable
+  // singleton, so capturing it once with `useRef` keeps the ref valid without a
+  // render-time sync.
+  const playerRef = useRef(player);
+
+  // Sync the exported volume signal from the player's actual volume. Assigning the
+  // signal in the render body mutates it during render (flagged by the compiler), so
+  // do it in a mount effect. player.volume only changes via updateVolume, which also
+  // updates the signal, so syncing once on mount is sufficient.
+  useEffect(() => {
+    volume.value = playerRef.current.volume;
+  }, []);
 
   const updateVolume = (value: number) => {
-    player.volume = value;
+    playerRef.current.volume = value;
     volume.value = value;
   };
 
@@ -123,10 +147,10 @@ const Player: React.FC = () => {
             onSlidingComplete={(value) => {
               if (!isSliding.value) return;
               isSliding.set(false);
-              player.currentTime = value * player.duration;
+              playerRef.current.currentTime = value * playerRef.current.duration;
             }}
             onValueChange={(value) => {
-              player.currentTime = value * player.duration;
+              playerRef.current.currentTime = value * playerRef.current.duration;
             }}
           />
           <View className="flex flex-row items-center justify-between">
@@ -180,8 +204,19 @@ const Player: React.FC = () => {
             }}>
             <MaterialIcons name="bookmark" size={32} color={colors.iconsZinc500} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => null}>
-            <MaterialIcons name="shuffle" size={32} color={colors.iconsZinc500} />
+          <TouchableOpacity onPress={toggleShuffle}>
+            <MaterialIcons
+              name="shuffle"
+              size={32}
+              color={shuffle ? colors.iconsActive : colors.iconsZinc500}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setRepeatMode((repeatMode + 1) % 3)}>
+            <MaterialIcons
+              name={repeatMode === 2 ? "repeat-one" : "repeat"}
+              size={32}
+              color={repeatMode !== 0 ? colors.iconsActive : colors.iconsZinc500}
+            />
           </TouchableOpacity>
         </View>
       </View>

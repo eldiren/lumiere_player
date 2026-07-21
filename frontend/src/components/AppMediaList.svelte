@@ -21,7 +21,11 @@
     collectionStack,
     MediaListStore,
     navNotifications,
-    currentUser
+    currentUser,
+    shuffleMode,
+    repeatMode,
+    shuffleOrder,
+    buildShuffleOrder
   } from "./AppStore.svelte";
 
   // Bulk offline download is desktop-only — it writes into the Electron local
@@ -236,25 +240,39 @@
 
   $effect(() => {
     if ($togglePrevMedia || $toggleNextMedia) {
+      const data = $collectionStack.currentScreen.data;
+
+      // Resolve the play order: shuffled ids while shuffle is on, otherwise the
+      // natural list order. Rebuild a stale shuffle order (the queue grew via
+      // paging, or the current track fell out of it) so newly-loaded items are
+      // included and we never lose our place.
+      let order: string[];
+      if ($shuffleMode) {
+        if ($shuffleOrder.length !== data.length || !$shuffleOrder.includes($currentMedia._id))
+          shuffleOrder.set(buildShuffleOrder(data, $currentMedia._id));
+        order = $shuffleOrder;
+      } else {
+        order = data.map((e: Media) => e._id);
+      }
+
+      const pos = order.findIndex((id) => id === $currentMedia._id);
+
       if ($togglePrevMedia) {
-        const mIdx = $collectionStack.currentScreen.data.findIndex(
-          (e: Media) => e._id === $currentMedia._id
-        );
-        if (mIdx > 0) {
-          const prevMedia: Media = $collectionStack.currentScreen.data[mIdx - 1];
-          if (prevMedia) MediaListStore.getMedia(prevMedia._id, true);
-        }
+        // Wrap to the end only when repeating the whole queue.
+        let prevPos = pos - 1;
+        if (prevPos < 0 && $repeatMode === 1) prevPos = order.length - 1;
+        const prevId = order[prevPos];
+        if (prevId) MediaListStore.getMedia(prevId, true);
         togglePrevMedia.set(false);
       }
 
       if ($toggleNextMedia) {
-        const mIdx = $collectionStack.currentScreen.data.findIndex(
-          (e: Media) => e._id === $currentMedia._id
-        );
-        if (mIdx < $collectionStack.currentScreen.data.length) {
-          const nextMedia: Media = $collectionStack.currentScreen.data[mIdx + 1];
-          if (nextMedia) MediaListStore.getMedia(nextMedia._id, true);
-        }
+        // Wrap to the start only when repeating the whole queue; otherwise
+        // stop at the end (undefined id → no-op).
+        let nextPos = pos + 1;
+        if (nextPos >= order.length && $repeatMode === 1) nextPos = 0;
+        const nextId = order[nextPos];
+        if (nextId) MediaListStore.getMedia(nextId, true);
         toggleNextMedia.set(false);
       }
     }

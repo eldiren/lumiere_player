@@ -104,6 +104,26 @@ export const fetchingUser = writable(false);
 export const currentMedia = writable<Media>(emptyMedia);
 export const togglePrevMedia = writable(false);
 export const toggleNextMedia = writable(false);
+// Playback modes. `repeatMode`: 0 = off, 1 = repeat the whole queue, 2 = repeat
+// the current track. `shuffleMode` toggles randomized playback order without
+// reordering the visible list; `shuffleOrder` holds the shuffled media ids the
+// next/prev logic walks while shuffle is on.
+export const shuffleMode = writable(false);
+export const repeatMode = writable(0);
+export const shuffleOrder = writable<string[]>([]);
+
+// Fisher-Yates shuffle of a queue's ids, keeping the current track first so
+// enabling shuffle mid-playback doesn't jump away from what's playing.
+export const buildShuffleOrder = (items: Media[], currentId?: string): string[] => {
+  const ids = items.map((m) => m._id).filter((id) => id !== currentId);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return currentId ? [currentId, ...ids] : ids;
+};
+
+export const cycleRepeatMode = () => repeatMode.update((m) => (m + 1) % 3);
 export const openInfo = writable(false);
 export const openPreferences = writable(false);
 export const openSync = writable(false);
@@ -261,6 +281,16 @@ export const createPlayer = () => {
   };
 
   video.onended = () => {
+    // Repeat-one: replay the same track instead of advancing the queue.
+    if (get(repeatMode) === 2) {
+      video.currentTime = 0;
+      accumulatedTime = 0;
+      addedPlay = false;
+      safePlay();
+
+      return;
+    }
+
     toggleNextMedia.set(true);
     update((v) => ({
       ...v,
@@ -1538,3 +1568,18 @@ export class MediaListStore {
 
 export const player = createPlayer();
 export const collectionStack = createNavigation();
+
+// Toggle shuffle. Turning it on snapshots the current queue into a shuffled
+// order (current track first); turning it off clears it so playback returns to
+// the natural list order.
+export const toggleShuffle = () => {
+  shuffleMode.update((on) => {
+    const next = !on;
+    if (next)
+      shuffleOrder.set(
+        buildShuffleOrder(get(collectionStack).currentScreen.data, get(currentMedia)._id)
+      );
+    else shuffleOrder.set([]);
+    return next;
+  });
+};

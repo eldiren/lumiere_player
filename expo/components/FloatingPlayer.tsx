@@ -11,7 +11,7 @@ import { colors } from "@/utils";
 import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
 
 const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
-  const { displayedMedia, play, isPlaying, player, loadNextMedia } = useAppProvider();
+  const { displayedMedia, play, isPlaying, player, loadNextMedia, repeatMode } = useAppProvider();
   const { addPlay } = useStore();
   const { listenBrainzToken } = useFetchGraphQL();
   const accumulatedTime = useRef(0);
@@ -23,6 +23,16 @@ const FloatingPlayer: React.FC<{ className?: string }> = ({ className }) => {
       addedPlay.current = false;
     }
   }, [displayedMedia]);
+
+  // Repeat-one replays the same track without changing `displayedMedia`, so the
+  // effect above never fires. Reset the play-counter here so each repeated play
+  // is scrobbled again instead of being counted only once.
+  useEventListener(player, "playToEnd", () => {
+    if (repeatMode === 2) {
+      accumulatedTime.current = 0;
+      addedPlay.current = false;
+    }
+  });
 
   useEventListener(player, "timeUpdate", () => {
     if (!addedPlay.current && displayedMedia) {

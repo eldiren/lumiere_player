@@ -11,7 +11,11 @@
     editMedia,
     appDrawerOpen,
     player,
-    MediaListStore
+    MediaListStore,
+    shuffleMode,
+    repeatMode,
+    toggleShuffle,
+    cycleRepeatMode
   } from "./AppStore.svelte";
 
   interface Props {
@@ -74,6 +78,14 @@
     <div class="playCtrls">
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        onclick={() => toggleShuffle()}>
+        <i
+          class="material-icons {$shuffleMode
+            ? 'text-orange-500'
+            : 'text-zinc-800 dark:text-zinc-200'}">shuffle</i>
+      </Button.Root>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => ($togglePrevMedia = true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_previous</i>
       </Button.Root>
@@ -89,6 +101,14 @@
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
         onclick={() => ($toggleNextMedia = true)}>
         <i class="material-icons text-zinc-800 dark:text-zinc-200">skip_next</i>
+      </Button.Root>
+      <Button.Root
+        class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+        onclick={() => cycleRepeatMode()}>
+        <i
+          class="material-icons {$repeatMode !== 0
+            ? 'text-orange-500'
+            : 'text-zinc-800 dark:text-zinc-200'}">{$repeatMode === 2 ? "repeat_one" : "repeat"}</i>
       </Button.Root>
     </div>
 

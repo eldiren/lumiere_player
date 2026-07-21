@@ -44,6 +44,8 @@ type AppContextType = {
   loadNextMedia: () => void;
   repeatMode: number;
   setRepeatMode: (repeatMode: number) => void;
+  shuffle: boolean;
+  toggleShuffle: () => void;
   isOpenNotificationDrawer: boolean;
   setIsOpenNotificationDrawer: (open: boolean) => void;
   notificationManager: ReturnType<typeof useNotifications>;
@@ -84,7 +86,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeMedia, setActiveMedia] = useState<MediaItemType | null>(null);
   const [displayedMedia, setDisplayedMedia] = useState<MediaItemType | null>(null);
   const [mediaQueue, setMediaQueue] = useState<MediaQueueType | null>(null);
+  // repeatMode: 0 = off, 1 = repeat the whole queue, 2 = repeat the current track.
   const [repeatMode, setRepeatMode] = useState(0);
+  const [shuffle, setShuffle] = useState(false);
   const [lokidb, setLokidb] = useState<Loki | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [isOpenNotificationDrawer, setIsOpenNotificationDrawer] = useState(false);
@@ -150,6 +154,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // end-of-track auto-advance update it.
   const shouldPlayRef = useRef(false);
 
+  // The randomized play order (media ids) walked while `shuffle` is on. Kept in a
+  // ref because next/prev read it synchronously and it must not trigger renders.
+  const shuffleOrderRef = useRef<string[]>([]);
+
+  // Fisher-Yates shuffle of a queue's ids, keeping the current track first so
+  // enabling shuffle mid-playback doesn't jump away from what's playing.
+  const buildShuffleOrder = (items: MediaItemType[], currentId?: string) => {
+    const ids = items.map((m) => m._id).filter((id) => id !== currentId);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return currentId ? [currentId, ...ids] : ids;
+  };
+
   const setPlayerMedia = (
     mediaItem: MediaItemType,
     collectionId: string,
@@ -158,6 +177,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     // Always refresh the queue with the latest items so pagination and playlist
     // changes are reflected
     const mIdx = queue.findIndex((m) => m._id === mediaItem._id);
+
+    // Refresh the shuffle order only when the queue itself changes (new playlist,
+    // or items added/removed) — not on every track advance, which passes the same
+    // queue back through here and must keep the existing shuffle order intact.
+    if (shuffle) {
+      const order = shuffleOrderRef.current;
+      const sameQueue =
+        mediaQueue?.collectionId === collectionId &&
+        order.length === queue.length &&
+        order.includes(mediaItem._id);
+      if (!sameQueue) shuffleOrderRef.current = buildShuffleOrder(queue, mediaItem._id);
+    }
+
     setMediaQueue({ mediaItems: queue, mediaIdx: mIdx, collectionId });
 
     // Keep playing only if we already were; a fresh selection while paused (or
@@ -167,19 +199,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setDisplayedMedia(mediaItem);
   };
 
+  const toggleShuffle = () => {
+    const next = !shuffle;
+    setShuffle(next);
+    shuffleOrderRef.current =
+      next && mediaQueue ? buildShuffleOrder(mediaQueue.mediaItems, activeMedia?._id) : [];
+  };
+
   const loadNextMedia = () => {
     if (!mediaQueue) return;
+    const items = mediaQueue.mediaItems;
+    if (!items.length) return;
 
-    // When the queue has been switched to a new playlist the currently-playing item
-    // is no longer present, so findIndex returns -1 and we start from the first song.
-    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
-    const nextIdx = curIdx + 1;
-    if (nextIdx < mediaQueue.mediaItems.length)
-      setPlayerMedia(
-        mediaQueue.mediaItems[nextIdx],
-        mediaQueue.collectionId,
-        mediaQueue.mediaItems
-      );
+    let nextItem: MediaItemType | undefined;
+
+    if (shuffle && shuffleOrderRef.current.length) {
+      const order = shuffleOrderRef.current;
+      const pos = order.findIndex((id) => id === activeMedia?._id);
+      let nextPos = pos + 1;
+      // Wrap to the start only when repeating the whole queue; otherwise stop.
+      if (nextPos >= order.length) {
+        if (repeatMode === 1) nextPos = 0;
+        else return;
+      }
+      nextItem = items.find((m) => m._id === order[nextPos]);
+    } else {
+      // When the queue has been switched to a new playlist the currently-playing item
+      // is no longer present, so findIndex returns -1 and we start from the first song.
+      const curIdx = items.findIndex((m) => m._id === activeMedia?._id);
+      let nextIdx = curIdx + 1;
+      if (nextIdx >= items.length) {
+        if (repeatMode === 1) nextIdx = 0;
+        else return;
+      }
+      nextItem = items[nextIdx];
+    }
+
+    if (nextItem) setPlayerMedia(nextItem, mediaQueue.collectionId, items);
   };
 
   // Swap the single player's source whenever the active track changes.
@@ -230,20 +286,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // already paused itself by now, so force the intent to keep playing (otherwise
   // `setPlayerMedia` would read the paused state and stop the auto-advance).
   useEventListener(player, "playToEnd", () => {
-    loadNextMedia();
+    // Repeat-one: replay the same track instead of advancing the queue.
+    if (repeatMode === 2) {
+      player.replay();
+      player.play();
+    } else {
+      loadNextMedia();
+    }
     shouldPlayRef.current = true;
   });
 
   const loadPrevMedia = () => {
     if (!mediaQueue) return;
+    const items = mediaQueue.mediaItems;
+    if (!items.length) return;
 
-    const curIdx = mediaQueue.mediaItems.findIndex((m) => m._id === activeMedia?._id);
-    if (curIdx - 1 > -1)
-      setPlayerMedia(
-        mediaQueue.mediaItems[curIdx - 1],
-        mediaQueue.collectionId,
-        mediaQueue.mediaItems
-      );
+    let prevItem: MediaItemType | undefined;
+
+    if (shuffle && shuffleOrderRef.current.length) {
+      const order = shuffleOrderRef.current;
+      const pos = order.findIndex((id) => id === activeMedia?._id);
+      let prevPos = pos - 1;
+      // Wrap to the end only when repeating the whole queue; otherwise stop.
+      if (prevPos < 0) {
+        if (repeatMode === 1) prevPos = order.length - 1;
+        else return;
+      }
+      prevItem = items.find((m) => m._id === order[prevPos]);
+    } else {
+      const curIdx = items.findIndex((m) => m._id === activeMedia?._id);
+      let prevIdx = curIdx - 1;
+      if (prevIdx < 0) {
+        if (repeatMode === 1) prevIdx = items.length - 1;
+        else return;
+      }
+      prevItem = items[prevIdx];
+    }
+
+    if (prevItem) setPlayerMedia(prevItem, mediaQueue.collectionId, items);
   };
 
   const play = () => {
@@ -284,6 +364,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         loadNextMedia,
         repeatMode,
         setRepeatMode,
+        shuffle,
+        toggleShuffle,
         isOpenNotificationDrawer,
         setIsOpenNotificationDrawer,
         notificationManager,
