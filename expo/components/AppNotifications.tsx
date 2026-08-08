@@ -1,19 +1,35 @@
 import axios, { type AxiosProgressEvent } from "axios";
-import { NotificationOperationType } from "@/interfaces/types";
+import { MediaUpdateType, NotificationOperationType, NotificationType } from "@/interfaces/types";
 import { View, FlatList, Text } from "react-native";
 import { useEffect, useRef } from "react";
-import { File } from "expo-file-system";
+import { File, UploadType } from "expo-file-system";
 import { useAppProvider } from "./AppProvider";
 import { useStore } from "@/components/AppStore";
 import { ensureParentDir, localFile, localRelPath } from "@/utils";
 import NotificationItem from "./AppNotificationItem";
 
 const AppNotification: React.FC = () => {
-  const { addStorageMedia } = useStore();
+  const { addStorageMedia, updateMedia } = useStore();
   const {
     notificationManager: { notifications, editNotification }
   } = useAppProvider();
   const activeID = useRef("");
+
+  // Artwork is only pointed at the new file once it is actually in the bucket, so
+  // the media update happens here rather than at pick time (same as the web client).
+  const finishUpload = (notification: NotificationType) => {
+    if (notification.extraInfo?.update === "artwork" && notification.extraInfo.id)
+      updateMedia({
+        mediaID: notification.extraInfo.id,
+        updates: [
+          {
+            name: "artwork",
+            edit: MediaUpdateType.Edit,
+            value: notification.extraInfo.artList
+          }
+        ]
+      });
+  };
 
   useEffect(() => {
     if (notifications.length > 0) {
@@ -25,7 +41,43 @@ const AppNotification: React.FC = () => {
           activeID.current = newNotitifications[0].id;
 
           if (newNotitifications[0].operation == NotificationOperationType.Upload) {
-            if (newNotitifications[0].file) {
+            if (newNotitifications[0].fileUri) {
+              // Files picked on device are read off disk and PUT straight to the
+              // presigned URL; only the web build ever has a real File to hand to axios.
+              const upload = new File(newNotitifications[0].fileUri).createUploadTask(
+                newNotitifications[0].url,
+                {
+                  httpMethod: "PUT",
+                  uploadType: UploadType.BINARY_CONTENT,
+                  headers: newNotitifications[0].mimeType
+                    ? { "Content-Type": newNotitifications[0].mimeType }
+                    : undefined,
+                  onProgress: ({ bytesSent, totalBytes }) => {
+                    editNotification(activeID.current, {
+                      loaded: bytesSent,
+                      total: totalBytes
+                    });
+                  }
+                }
+              );
+
+              upload
+                .uploadAsync()
+                .then((res) => {
+                  if (res.status >= 400) throw new Error(`Upload failed: ${res.status}`);
+
+                  editNotification(activeID.current, { completed: true });
+                  finishUpload(newNotitifications[0]);
+                  activeID.current = "";
+                })
+                .catch(() => {
+                  editNotification(activeID.current, {
+                    note: "Failed: " + newNotitifications[0].note,
+                    failed: true
+                  });
+                  activeID.current = "";
+                });
+            } else if (newNotitifications[0].file) {
               axios
                 .put(newNotitifications[0].url, newNotitifications[0].file, {
                   headers: { "Content-Type": newNotitifications[0].file.type },
@@ -41,6 +93,7 @@ const AppNotification: React.FC = () => {
                   editNotification(activeID.current, {
                     completed: true
                   });
+                  finishUpload(newNotitifications[0]);
                   activeID.current = "";
                 })
                 .catch(() => {
@@ -50,6 +103,13 @@ const AppNotification: React.FC = () => {
                   });
                   activeID.current = "";
                 });
+            } else {
+              // Nothing to send — drop it rather than leaving the queue pinned to it.
+              editNotification(activeID.current, {
+                note: "Failed: " + newNotitifications[0].note,
+                failed: true
+              });
+              activeID.current = "";
             }
           } else if (newNotitifications[0].operation == NotificationOperationType.Download) {
             if (newNotitifications[0].extraInfo?.id) {

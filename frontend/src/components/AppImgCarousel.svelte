@@ -37,12 +37,12 @@
     files.forEach((file: File, idx) => {
       if (file.type.startsWith("image/")) {
         const ext = file.type.split("/").slice(-1);
+        // Only the very first image claims the `_cover` key; anything added on top of an
+        // existing image gets its own `_meta` key, otherwise it would overwrite the cover.
+        const position = artList.length + idx;
 
         pFiles.push({
-          fName:
-            artList.length + idx > 1
-              ? `${id}_meta${artList.length + idx - 1}.${ext}`
-              : `${id}_cover.${ext}`,
+          fName: position >= 1 ? `${id}_meta${position - 1}.${ext}` : `${id}_cover.${ext}`,
           file
         });
       }
@@ -52,8 +52,17 @@
       fileNames: pFiles.map((f) => f.fName)
     }).then((res) => {
       if (res) {
+        // Each notification carries the artwork list as it will stand once that upload
+        // lands, so a batch doesn't have earlier files dropped by the last one to finish.
+        const pending = artList.map((a) => {
+          let fName = a.fileName.split("/artwork/").slice(-1)[0];
+          return `/artwork/${fName}`;
+        });
+
         res.createArtUrls.forEach((url, idx) => {
           const id = crypto.randomUUID();
+
+          pending.push(`/artwork/queue/${pFiles[idx].fName}`);
 
           navNotifications.addNavNotification({
             id,
@@ -67,13 +76,7 @@
             failed: false,
             extraInfo: {
               id: $editMedia.map((m) => m._id),
-              artList: [
-                ...artList.map((a) => {
-                  let fName = a.fileName.split("/artwork/").slice(-1)[0];
-                  return `/artwork/${fName}`;
-                }),
-                `/artwork/queue/${pFiles[idx].fName}`
-              ],
+              artList: [...pending],
               update: "artwork"
             }
           });

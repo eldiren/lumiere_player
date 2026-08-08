@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { FlatList, Image, View, Text } from "react-native";
+import { FlatList, Image, View, Text, TouchableOpacity } from "react-native";
+import MaterialIcons from "@react-native-vector-icons/material-icons";
+import { colors } from "@/utils";
 
-const AppSlider: React.FC<{ data: string[]; className: string; edit?: boolean }> = ({
-  data,
-  className,
-  edit
-}) => {
+const AppSlider: React.FC<{
+  data: string[];
+  className: string;
+  edit?: boolean;
+  onDelete?: (index: number) => void;
+}> = ({ data, className, edit, onDelete }) => {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
 
@@ -15,15 +18,29 @@ const AppSlider: React.FC<{ data: string[]; className: string; edit?: boolean }>
     <View className={` ${className}`} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <FlatList
         data={data}
+        extraData={edit}
         keyExtractor={(item, i) => `${i}`}
-        renderItem={({ item }) =>
+        renderItem={({ item, index: itemIdx }) =>
           width ? (
             <View style={{ width }} className="items-center">
-              <Image
-                source={{ uri: item }}
-                style={{ width: imageSize, height: imageSize }}
-                resizeMode="contain"
-              />
+              <View style={{ width: imageSize, height: imageSize }}>
+                <Image
+                  source={{ uri: item }}
+                  style={{ width: imageSize, height: imageSize }}
+                  resizeMode="contain"
+                />
+                {edit && onDelete ? (
+                  <TouchableOpacity
+                    className="absolute right-0 top-0 h-9 w-9 items-center justify-center rounded-full bg-black/60"
+                    onPress={() => {
+                      // Keep the visible page inside the shrunken list.
+                      setIndex((cur) => (cur > data.length - 2 && data.length > 1 ? cur - 1 : cur));
+                      onDelete(itemIdx);
+                    }}>
+                    <MaterialIcons name="delete" size={20} color={colors.textDarkZinc200} />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             </View>
           ) : null
         }

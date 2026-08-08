@@ -119,6 +119,9 @@ export type NotificationType = {
   id: string;
   url: string;
   file: File | null;
+  // Uploads picked on device carry a local file:// uri instead of a web File.
+  fileUri?: string;
+  mimeType?: string;
   note: string;
   operation: number;
   extraInfo?: any;
