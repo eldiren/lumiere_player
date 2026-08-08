@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Button, Label } from "bits-ui";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -159,7 +160,7 @@
   // State initializers run on mount. The parents remount the dialog (via {#if open}) each
   // time it opens, so these always reflect the current `initialRules`. The $effect below is
   // a belt-and-suspenders re-init for any caller that keeps the dialog mounted.
-  const initial = computeState(initialRules);
+  const initial = untrack(() => computeState(initialRules));
   let matchEnabled = $state(initial.matchEnabled);
   let matchRows: MatchRow[] = $state(initial.matchRows);
   let limitEnabled = $state(initial.limitEnabled);

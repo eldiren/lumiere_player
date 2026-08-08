@@ -1,7 +1,7 @@
 {
   "name": "lumiereplayer",
   "main": "expo-router/entry",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "start": "expo start --dev-client",
@@ -29,6 +29,7 @@
     "expo-font": "~57.0.1",
     "expo-haptics": "~57.0.1",
     "expo-image": "~57.0.1",
+    "expo-image-picker": "~57.0.8",
     "expo-linking": "~57.0.3",
     "expo-router": "~57.0.7",
     "expo-splash-screen": "~57.0.4",

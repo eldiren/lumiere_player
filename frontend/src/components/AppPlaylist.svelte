@@ -73,7 +73,7 @@
     if (navigator.onLine) MediaListStore.sendOfflineMutations();
   });
 
-  const handleDrop = (e) => {
+  const handleDrop = (e: CustomEvent<{ acceptedFiles: File[] }>) => {
     const { acceptedFiles } = e.detail;
 
     const filteredUploadFiles = acceptedFiles.filter(
@@ -90,7 +90,7 @@
       if (res) {
         const signedUrls: string[] = res.createMediaUrls;
 
-        for (let i in filteredUploadFiles) {
+        for (let i = 0; i < filteredUploadFiles.length; i++) {
           navNotifications.addNavNotification({
             id: crypto.randomUUID(),
             operation: NavOperationType.Upload,

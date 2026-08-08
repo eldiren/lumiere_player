@@ -7,7 +7,7 @@
   import AppMediaListItem from "./AppMediaListItem.svelte";
   import SmartPlaylistDialog from "./SmartPlaylistDialog.svelte";
   import { emptyUser, type LogoutMutationData } from "../interfaces/user";
-  import type { SmartQueryRule } from "../interfaces/media";
+  import { MediaType, type SmartQueryRule } from "../interfaces/media";
   import { logoutMutation } from "../graphql";
   import { viewport } from "../utils/useViewportAction";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
@@ -19,7 +19,8 @@
     notificationDrawerOpen
   } from "./AppStore.svelte";
 
-  let playlistType = $state(2);
+  // The select works in strings; the mutation wants the numeric MediaType.
+  let playlistType = $state(MediaType.Playlist.toString());
   let playlistName = $state("");
   let isSmart = $state(false);
   let smartDialogOpen = $state(false);
@@ -64,7 +65,7 @@
   const handleAddPlaylist = () => {
     MediaListStore.addPlaylist({
       name: playlistName,
-      type: playlistType,
+      type: Number(playlistType),
       smart: isSmart,
       smartQuery: isSmart ? smartRules : undefined
     });
@@ -118,8 +119,8 @@
             label="Type"
             bind:value={playlistType}
             items={[
-              { label: "Playlist", value: 2 },
-              { label: "Collection", value: 4 }
+              { label: "Playlist", value: MediaType.Playlist.toString() },
+              { label: "Collection", value: MediaType.Collection.toString() }
             ]} />
           <FormInput name="playlistName" label="Name" bind:value={playlistName} />
           <div class="flex items-center justify-between gap-2">

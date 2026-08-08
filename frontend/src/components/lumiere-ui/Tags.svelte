@@ -1,11 +1,18 @@
 <script lang="ts">
   import { nanoid } from "nanoid";
+  import { untrack } from "svelte";
   import { isDarkMode } from "../AppStore.svelte";
 
-  let tag = $state("");
-  let arrelementsmatch: { label: string }[] = $state([]);
+  // Tags are plain strings, unless the autocomplete source hands back objects — then a
+  // tag is the source object and `autoCompleteKey` names the property holding its text.
+  type TagObject = Record<string, string>;
+  type TagItem = string | TagObject;
+  type MatchElement = { label: TagItem; search: string };
 
-  let regExpEscape = (s) => {
+  let tag = $state("");
+  let arrelementsmatch: MatchElement[] = $state([]);
+
+  let regExpEscape = (s: string) => {
     return s.replace(/[-\\^$*+?.()|[\]{}]/g, "\\$&");
   };
 
@@ -19,7 +26,7 @@
     allowPaste?: boolean;
     allowDrop?: boolean;
     splitWith?: string;
-    autoComplete?: string[] | boolean;
+    autoComplete?: TagItem[] | ((value: string) => TagItem[] | Promise<TagItem[]>) | boolean;
     autoCompleteFilter?: boolean;
     autoCompleteKey?: string | boolean;
     autoCompleteMarkupKey?: string | boolean;
@@ -34,7 +41,7 @@
     labelShow?: boolean;
     readonly?: boolean;
     onTagClick?: (tag: string) => void;
-    autoCompleteShowKey?: string;
+    autoCompleteShowKey?: string | boolean;
     onTagAdded?: (newTag: string, tags: string[]) => void;
     onTagRemoved?: (deletedTag: string, tags: string[]) => void;
     cleanOnBlur?: boolean;
@@ -79,17 +86,21 @@
   let inputElement: HTMLInputElement;
 
   const autoCompleteIndexStart = $derived(autoCompleteStartFocused ? 0 : -1);
-  let autoCompleteIndex = $state(autoCompleteIndexStart);
+  // Only the starting value is wanted here; the index moves on its own from then on.
+  let autoCompleteIndex = $state(untrack(() => autoCompleteIndexStart));
   const matchsID = $derived(id + "_matchs");
   const storePlaceholder = $derived(placeholder);
+  // The key props are `string | false`; these narrow them once for indexing.
+  const objectKey = $derived(typeof autoCompleteKey === "string" ? autoCompleteKey : "");
+  const showKey = $derived(typeof autoCompleteShowKey === "string" ? autoCompleteShowKey : "");
 
-  const setTag = (e) => {
+  const setTag = (e: KeyboardEvent) => {
     const matches = document.getElementById(matchsID);
     // Get the focused tag from the autocomplete list, if there is one
     const focusedElement = matches?.querySelector("li.focus")?.textContent;
 
     // Set the current tag to the focused tag if there is one, otherwise use the input value
-    const currentTag = focusedElement ?? e.target.value;
+    const currentTag = focusedElement ?? (e.target as HTMLInputElement).value;
 
     if (addKeys) {
       addKeys.forEach((key) => {
@@ -141,24 +152,28 @@
     }
   };
 
-  const addTag = (currentTag: string) => {
-    let currentObjTags;
+  const addTag = (currentTag: TagItem) => {
+    let currentObjTags: TagObject | undefined;
 
     if (typeof currentTag === "object" && currentTag !== null) {
-      if (!autoCompleteKey) {
+      if (!objectKey) {
         return console.error(
           "'autoCompleteKey' is necessary if 'autoComplete' result is an array of objects"
         );
       }
 
+      const objTag = currentTag;
+
       if (onlyUnique) {
-        let found = tags?.find((elem) => elem[autoCompleteKey] === currentTag[autoCompleteKey]);
+        let found = (tags as TagItem[])?.find(
+          (elem) => typeof elem === "object" && elem[objectKey] === objTag[objectKey]
+        );
 
         if (found) return;
       }
 
-      currentObjTags = currentTag;
-      currentTag = currentTag[autoCompleteKey].trim();
+      currentObjTags = objTag;
+      currentTag = objTag[objectKey].trim();
     } else {
       currentTag = currentTag.trim();
     }
@@ -170,7 +185,9 @@
 
     if (customValidation && !customValidation(currentTag)) return;
 
-    tags.push(currentObjTags ? currentObjTags : currentTag);
+    // An object tag keeps its source object; `tags` is declared as strings because that
+    // is the only shape this app feeds it.
+    tags.push((currentObjTags ? currentObjTags : currentTag) as string);
     tags = tags;
     tag = "";
 
@@ -189,7 +206,7 @@
     }
   };
 
-  const removeTag = (i) => {
+  const removeTag = (i: number) => {
     tags.splice(i, 1);
     onTagRemoved(tags[i], tags);
     tags = tags;
@@ -202,7 +219,7 @@
     inputElement.focus();
   };
 
-  const onPaste = (e) => {
+  const onPaste = (e: ClipboardEvent) => {
     if (!allowPaste) return;
     e.preventDefault();
 
@@ -210,11 +227,11 @@
     splitTags(data).map((tag) => addTag(tag));
   };
 
-  const onDrop = (e) => {
+  const onDrop = (e: DragEvent) => {
     if (!allowDrop) return;
     e.preventDefault();
 
-    const data = e.dataTransfer.getData("Text");
+    const data = e.dataTransfer?.getData("Text") ?? "";
     splitTags(data).map((tag) => addTag(tag));
   };
 
@@ -222,7 +239,7 @@
     layoutElement.classList.add("focus");
   };
 
-  const onBlur = (e, currentTag: string) => {
+  const onBlur = (e: FocusEvent, currentTag: string) => {
     layoutElement.classList.remove("focus");
 
     if (allowBlur) {
@@ -250,9 +267,12 @@
     minChars == 0 && getMatchElements();
   };
 
-  const getClipboardData = (e) => {
-    if (window.clipboardData) {
-      return window.clipboardData.getData("Text");
+  const getClipboardData = (e: ClipboardEvent) => {
+    // Legacy IE/Edge kept the clipboard on `window` rather than on the event.
+    const legacyClipboard = (window as { clipboardData?: DataTransfer }).clipboardData;
+
+    if (legacyClipboard) {
+      return legacyClipboard.getData("Text");
     }
 
     if (e.clipboardData) {
@@ -267,7 +287,7 @@
   };
 
   const escapeHTML = (string: string) => {
-    const htmlEscapes = {
+    const htmlEscapes: Record<string, string> = {
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
@@ -278,35 +298,30 @@
     return ("" + string).replace(/[&<>"'\/]/g, (match) => htmlEscapes[match]);
   };
 
-  const buildMatchMarkup = (search, value) => {
+  const buildMatchMarkup = (search: string, value: string) => {
     return escapeHTML(value).replace(
       RegExp(regExpEscape(search.toLowerCase()), "i"),
       "<strong>$&</strong>"
     );
   };
 
-  const getMatchElements = async (input?: any) => {
+  const getMatchElements = async (input?: KeyboardEvent) => {
     if (!autoComplete) return;
     if (maxTags && tags.length >= maxTags) return;
 
-    let value = input ? input.target.value : "";
-    let autoCompleteValues = [];
+    let value = input ? (input.target as HTMLInputElement).value : "";
+    let autoCompleteValues: TagItem[] = [];
 
     if (Array.isArray(autoComplete)) {
       autoCompleteValues = autoComplete;
     }
 
     if (typeof autoComplete === "function") {
-      if (autoComplete.constructor.name === "AsyncFunction") {
-        autoCompleteValues = await autoComplete(value);
-      } else {
-        autoCompleteValues = autoComplete(value);
-      }
+      // Covers both an async source and a sync one that returns a promise.
+      const result = autoComplete(value);
+      autoCompleteValues = result instanceof Promise ? await result : result;
     }
 
-    if (autoCompleteValues.constructor.name === "Promise") {
-      autoCompleteValues = await autoCompleteValues;
-    }
     // Escape
     if (
       (minChars > 0 && value == "") ||
@@ -317,33 +332,36 @@
       return;
     }
 
-    let matchs = autoCompleteValues;
+    let matchs: MatchElement[];
 
     if (typeof autoCompleteValues[0] === "object" && autoCompleteValues !== null) {
-      if (!autoCompleteKey) {
+      if (!objectKey) {
         return console.error(
           "'autoCompleteValue' is necessary if 'autoComplete' result is an array of objects"
         );
       }
 
+      const markupKey = typeof autoCompleteMarkupKey === "string" ? autoCompleteMarkupKey : "";
+      let objValues = autoCompleteValues as TagObject[];
+
       if (autoCompleteFilter !== false) {
-        matchs = autoCompleteValues.filter((e) =>
-          e[autoCompleteKey].toLowerCase().includes(value.toLowerCase())
+        objValues = objValues.filter((e) =>
+          e[objectKey].toLowerCase().includes(value.toLowerCase())
         );
       }
-      matchs = matchs.map((matchTag) => {
+      matchs = objValues.map((matchTag) => {
         return {
           label: matchTag,
-          search: autoCompleteMarkupKey
-            ? matchTag[autoCompleteMarkupKey]
-            : buildMatchMarkup(value, matchTag[autoCompleteKey])
+          search: markupKey ? matchTag[markupKey] : buildMatchMarkup(value, matchTag[objectKey])
         };
       });
     } else {
+      let strValues = autoCompleteValues as string[];
+
       if (autoCompleteFilter !== false) {
-        matchs = autoCompleteValues.filter((e) => e.toLowerCase().includes(value.toLowerCase()));
+        strValues = strValues.filter((e) => e.toLowerCase().includes(value.toLowerCase()));
       }
-      matchs = matchs.map((matchTag) => {
+      matchs = strValues.map((matchTag) => {
         return {
           label: matchTag,
           search: buildMatchMarkup(value, matchTag)
@@ -351,8 +369,8 @@
       });
     }
 
-    if (onlyUnique === true && !autoCompleteKey) {
-      matchs = matchs.filter((tag) => !tags.includes(tag.label));
+    if (onlyUnique === true && !objectKey) {
+      matchs = matchs.filter((tag) => !tags.includes(tag.label as string));
     }
 
     arrelementsmatch = matchs;
@@ -375,7 +393,7 @@
         {#if typeof tag === "string"}
           {tag}
         {:else}
-          {tag[autoCompleteShowKey]}
+          {(tag as TagObject)[showKey]}
         {/if}
         {#if !disable && !readonly}
           <span class="lumiere-tags-input-tag-remove" onpointerdown={() => removeTag(i)}>

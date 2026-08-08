@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.5.8",
+  version: "0.5.9",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",
@@ -80,6 +80,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 200,
         resizeMode: "contain",
         backgroundColor: "#ffffff"
+      }
+    ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Lumiere Player uses your photos to set artwork on media.",
+        cameraPermission: false,
+        microphonePermission: false
       }
     ],
     [

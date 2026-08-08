@@ -11,7 +11,8 @@
   let raw = $state(false);
   let testRun = $state(false);
   let artist = $state("");
-  let year = $state(0);
+  // Bound to a text input, so it is kept as a string and converted on submit.
+  let year = $state("");
   let addType: MediaAddType;
   let files: string[] = $state([]);
   let progress = $state(0);
@@ -27,7 +28,7 @@
         files: $state.snapshot(files),
         raw,
         artist: raw ? undefined : artist,
-        year: raw ? undefined : year
+        year: raw || !year ? undefined : Number(year)
       });
 
       MediaListStore.addMedia({ media: nMedia, testRun });
