@@ -253,6 +253,42 @@ const processSmartQuery = async (
   return { finalQuery, finalSort, finalMatch, finalLimit, isRandom };
 };
 
+// diskNumber/mediaNumber live in the `metadata` name/value array, not as top-level fields, so
+// they can only be read after flattenMetadataQuery — which costs a full-collection scan. Pull
+// them straight out of the array instead, keeping the album sort index-backed.
+const metadataNumber = (name: string, fallback: number) => ({
+  $convert: {
+    input: {
+      $arrayElemAt: [
+        {
+          $map: {
+            input: {
+              $filter: {
+                input: "$metadata",
+                as: "m",
+                cond: { $eq: ["$$m.name", name] }
+              }
+            },
+            as: "m",
+            in: "$$m.value"
+          }
+        },
+        0
+      ]
+    },
+    to: "int",
+    onError: fallback,
+    onNull: fallback
+  }
+});
+
+// Album members sort by disk, then track. Both collapse into one numeric key: disk * 1000 +
+// track. A missing diskNumber falls back to 1 so single-disk albums share a disk with any
+// tracks that do carry `diskNumber: 1`.
+const albumOrder = {
+  $add: [{ $multiply: [metadataNumber("diskNumber", 1), 1000] }, metadataNumber("mediaNumber", 0)]
+};
+
 // Members of a (non-smart) collection, each with an `order` field holding that collection's
 // parent entry, sorted by its fractional-index key.
 const collectionMembers = (collectionID: mongoose.Types.ObjectId) =>
@@ -363,30 +399,16 @@ export class PlaylistsResolvers {
       let needsFlatten = false;
 
       if (mediaID) {
-        // The cursor doc's order value: parents-filter for plain playlists,
-        // diskNumber/mediaNumber for albums. Neither reads flattened metadata, and
-        // lMedia is unused on the smart path (processSmartQuery reads its own cursor),
-        // so no flattenMetadataQuery is needed here.
+        // The cursor doc's order value: parents-filter for plain playlists, disk/track for
+        // albums (read straight from `metadata` by albumOrder). Neither needs flattened
+        // metadata, and lMedia is unused on the smart path (processSmartQuery reads its own
+        // cursor), so no flattenMetadataQuery is needed here.
         lMedia = await MediaModel.aggregate([
           {
             $match: { _id: mediaID, acl: authCheck(context.locals.user) }
           },
           playlist.mediaType === MediaType.ALBUM
-            ? {
-                $addFields: {
-                  order: {
-                    $add: [
-                      {
-                        $multiply: [
-                          { $convert: { input: "$diskNumber", to: "int", onError: 1, onNull: 1 } },
-                          1000
-                        ]
-                      },
-                      { $convert: { input: "$mediaNumber", to: "int", onError: 0, onNull: 0 } }
-                    ]
-                  }
-                }
-              }
+            ? { $addFields: { order: albumOrder } }
             : {
                 $addFields: {
                   order: {
@@ -493,31 +515,27 @@ export class PlaylistsResolvers {
         });
 
         finalQuery.push({
-          $addFields: {
-            order: {
-              $add: [
-                {
-                  $multiply: [
-                    { $convert: { input: "$diskNumber", to: "int", onError: 1, onNull: 1 } },
-                    1000
-                  ]
-                },
-                { $convert: { input: "$mediaNumber", to: "int", onError: 0, onNull: 0 } }
-              ]
-            }
-          }
+          $addFields: { order: albumOrder }
         });
 
+        // `_id` breaks ties so the sort is stable across paging fetches — disk/track keys are
+        // only as unique as the tags, and an untagged album gives every track the same key.
         finalSort.push({
           $sort: {
-            order: 1
+            order: 1,
+            _id: 1
           }
         });
 
         if (mediaID) {
+          // Compound cursor matching the compound sort. A plain `order > cursor` would drop
+          // every track sharing the cursor's key, truncating untagged albums to one page.
           finalMatch.push({
             $match: {
-              order: { $gt: (lMedia[0] as any).order }
+              $or: [
+                { order: { $gt: (lMedia[0] as any).order } },
+                { order: (lMedia[0] as any).order, _id: { $gt: mediaID } }
+              ]
             }
           });
         }
