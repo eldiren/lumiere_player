@@ -14,7 +14,10 @@ const colors = {
   drawerDarkNeutral900: "#171717",
   tabsLightNeutral200: "#E5E5E5",
   tabsDarkNeutral900: "#171717",
-  activityIndicatorZinc100: "#F4F4F5"
+  indicatorLightZinc800: "#27272A",
+  indicatorDarkZinc100: "#F4F4F5",
+  refreshBackgroundLightNeutral200: "#E5E5E5",
+  refreshBackgroundDarkNeutral900: "#171717"
 };
 
 export default colors;

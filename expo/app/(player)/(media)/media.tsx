@@ -1,4 +1,5 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
+import { useIndicatorColor } from "@/hooks/useIndicatorColor";
 import { useEffect, useMemo } from "react";
 import { View, FlatList, Text, ActivityIndicator } from "react-native";
 import { IDLibrary, MediaType } from "@/interfaces/types";
@@ -7,12 +8,12 @@ import { useAppProvider } from "@/components/AppProvider";
 import { useRemote } from "@/components/RemoteProvider";
 import { useStore } from "@/components/AppStore";
 import { router } from "expo-router";
-import { colors } from "@/utils";
 
 const MediaList: React.FC = () => {
   const { setPlayerMedia } = useAppProvider();
   const { isRemoteActive, playOnRemote } = useRemote();
   const { data: media, loading, getPlaylistMedia } = useStore();
+  const indicatorColor = useIndicatorColor();
   const search = useNavigationSearch({
     searchBarOptions: {
       placeholder: "Search in Media"
@@ -73,9 +74,7 @@ const MediaList: React.FC = () => {
         </View>
       }
       ListFooterComponent={() => (
-        <View>
-          {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
-        </View>
+        <View>{loading && <ActivityIndicator size="large" color={indicatorColor} />}</View>
       )}
       onEndReached={() => {
         if (loading || !media.length) return;

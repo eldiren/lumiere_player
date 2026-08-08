@@ -1,4 +1,5 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
+import { useIndicatorColor } from "@/hooks/useIndicatorColor";
 import { useEffect, useMemo } from "react";
 import { View, FlatList, Text, ActivityIndicator, TouchableHighlight } from "react-native";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
@@ -12,6 +13,7 @@ import { colors } from "@/utils";
 const Playlists: React.FC = () => {
   const { data: playlists, getPlaylists, loading } = useStore();
   const { user } = useAuthStore();
+  const indicatorColor = useIndicatorColor();
   const search = useNavigationSearch({
     searchBarOptions: {
       placeholder: "Search in Playlists"
@@ -69,7 +71,7 @@ const Playlists: React.FC = () => {
       ListEmptyComponent={
         <View className="flex flex-1 items-center justify-center">
           {loading ? (
-            <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />
+            <ActivityIndicator size="large" color={indicatorColor} />
           ) : (
             <Text className="text-2xl text-zinc-800 dark:text-zinc-200">No Playlists Found</Text>
           )}

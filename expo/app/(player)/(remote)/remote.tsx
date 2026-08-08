@@ -4,6 +4,7 @@ import { useSharedValue } from "react-native-reanimated";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { MovingText } from "@/components/MovingText";
 import { useRemote } from "@/components/RemoteProvider";
+import { useIndicatorColor } from "@/hooks/useIndicatorColor";
 import { colors } from "@/utils";
 
 import {
@@ -24,6 +25,7 @@ const secondsToTime = (time: number) => {
 
 const RemoteScreen: React.FC = () => {
   const scheme = useColorScheme();
+  const indicatorColor = useIndicatorColor();
   const {
     zeroconfAvailable,
     devices,
@@ -77,7 +79,7 @@ const RemoteScreen: React.FC = () => {
 
     return (
       <ScrollView
-        className="bg-neutral-200 dark:bg-neutral-900" 
+        className="bg-neutral-200 dark:bg-neutral-900"
         contentInsetAdjustmentBehavior="automatic">
         <View className="flex flex-1 bg-neutral-200 dark:bg-neutral-900">
           <View className="flex-row items-center justify-between p-4">
@@ -192,7 +194,7 @@ const RemoteScreen: React.FC = () => {
         className="bg-neutral-200 dark:bg-neutral-900"
         contentInsetAdjustmentBehavior="automatic">
         <View className="flex flex-1 items-center justify-center gap-4 bg-neutral-200 dark:bg-neutral-900">
-          <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />
+          <ActivityIndicator size="large" color={indicatorColor} />
           <Text className="text-lg text-zinc-800 dark:text-zinc-200">
             Connecting to {connectedDevice?.name ?? "device"}…
           </Text>
@@ -214,7 +216,7 @@ const RemoteScreen: React.FC = () => {
           <Text className="text-lg text-zinc-800 dark:text-zinc-200">Desktop Players</Text>
           {zeroconfAvailable &&
             (scanning ? (
-              <ActivityIndicator color={colors.activityIndicatorZinc100} />
+              <ActivityIndicator color={indicatorColor} />
             ) : (
               <TouchableOpacity onPress={startScan}>
                 <MaterialIcons name="refresh" size={24} color={colors.iconsZinc500} />

@@ -371,46 +371,63 @@ export const useStore = () => {
   const refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
     if (!mediaColl.current || !playlistsColl.current) return;
 
+    setRefreshing(true);
+
     if (vars.playlist.id === IDTrash) {
-      getDeletedMedia();
+      getDeletedMedia().finally(() => setRefreshing(false));
       return;
     }
 
-    let pList = playlistsColl.current.findOne({
-      _id: vars.playlist.id
-    });
+    // A playlist pulled before it was ever cached (or one cached with an empty item list) still
+    // has to hit the server — otherwise the refresh is a silent no-op that leaves the spinner up.
+    const pList =
+      playlistsColl.current.findOne({ _id: vars.playlist.id }) ||
+      playlistsColl.current.insert({
+        _id: vars.playlist.id,
+        name: vars.playlist.name,
+        items: []
+      });
 
-    if (pList) {
-      setData(resolveMedia(vars.playlist.id));
+    if (!pList) {
       setRefreshing(false);
-
-      if (pList.items.length) {
-        setRefreshing(true);
-
-        fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
-          ...vars,
-          limit: pList.items.length
-        }).then((res) => {
-          pList.items = [];
-
-          res.getPlaylistMedia.forEach((m) => {
-            if (!mediaColl.current || !playlistsColl.current) return;
-
-            const mItem = mediaColl.current.findOne({ _id: m._id });
-
-            if (mItem) mediaColl.current.update({ ...mItem, ...m });
-            else mediaColl.current.insert(m);
-
-            pList.items.push(m._id);
-          });
-
-          playlistsColl.current?.update(pList);
-
-          setData(resolveMedia(vars.playlist.id));
-          setRefreshing(false);
-        });
-      }
+      return;
     }
+
+    // Re-request at least the window already paged in, so a refresh never shrinks the list the
+    // user is looking at back down to a single page.
+    const limit = vars.limit === 0 ? 0 : Math.max(pList.items.length, vars.limit);
+
+    fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
+      ...vars,
+      limit,
+      mediaID: ""
+    })
+      .then((res) => {
+        if (!res || !mediaColl.current || !playlistsColl.current) return;
+
+        res.getPlaylistMedia.forEach((m) => {
+          if (!mediaColl.current) return;
+
+          const mItem = mediaColl.current.findOne({ _id: m._id });
+
+          if (mItem) mediaColl.current.update({ ...mItem, ...m });
+          else mediaColl.current.insert(m);
+        });
+
+        // Rebuild the item list from the response instead of appending to it, so items added,
+        // removed or reordered on the server are all reflected.
+        pList.items = res.getPlaylistMedia.map((m) => m._id);
+        playlistsColl.current.update(pList);
+
+        finishedResults.current = limit === 0 || res.getPlaylistMedia.length < limit;
+
+        setData(resolveMedia(vars.playlist.id));
+      })
+      .catch(() => {
+        // Offline / server error — keep the cached rows on screen.
+      })
+      // Must always clear: a rejected fetch used to leave the pull-to-refresh spinner running.
+      .finally(() => setRefreshing(false));
   };
   const reorderPlaylist = (vars: ReorderPlaylistMutationVars) => {
     if (!mediaColl.current || !playlistsColl.current) return;
@@ -547,7 +564,7 @@ export const useStore = () => {
     setLoading(true);
     finishedResults.current = true;
 
-    fetchGraphQL<GetDeletedMediaData, {}>(getDeletedMediaQuery, {})
+    return fetchGraphQL<GetDeletedMediaData, {}>(getDeletedMediaQuery, {})
       .then((res) => {
         if (res) setData(res.getDeletedMedia);
         setLoading(false);

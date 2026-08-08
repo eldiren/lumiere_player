@@ -1,6 +1,16 @@
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
+import { useIndicatorColor } from "@/hooks/useIndicatorColor";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, FlatList, Text, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
+import {
+  View,
+  FlatList,
+  Text,
+  ActivityIndicator,
+  TouchableOpacity,
+  Alert,
+  RefreshControl,
+  useColorScheme
+} from "react-native";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { MediaType, MediaItemType, NotificationOperationType, IDTrash } from "@/interfaces/types";
 import MediaListItem from "@/components/MediaListItem";
@@ -21,6 +31,8 @@ const Playlist: React.FC = () => {
     notificationManager: { addNotification }
   } = useAppProvider();
   const { isRemoteActive, playOnRemote } = useRemote();
+  const scheme = useColorScheme();
+  const indicatorColor = useIndicatorColor();
   const params = useLocalSearchParams<{
     name: string;
     playlistId: string;
@@ -278,22 +290,32 @@ const Playlist: React.FC = () => {
           </View>
         }
         ListFooterComponent={() => (
-          <View>
-            {loading && <ActivityIndicator size="large" color={colors.activityIndicatorZinc100} />}
-          </View>
+          <View>{loading && <ActivityIndicator size="large" color={indicatorColor} />}</View>
         )}
-        refreshing={refreshing}
-        onRefresh={() => {
-          refreshPlaylistMedia({
-            playlist: {
-              id: params.playlistId,
-              name: params.name,
-              mediaType: MediaType.PLAYLIST
-            },
-            limit: 10,
-            mediaID: ""
-          });
-        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            // The default indicator is near-black, which disappears against the dark background.
+            tintColor={indicatorColor}
+            colors={[indicatorColor]}
+            progressBackgroundColor={
+              scheme === "dark"
+                ? colors.refreshBackgroundDarkNeutral900
+                : colors.refreshBackgroundLightNeutral200
+            }
+            onRefresh={() => {
+              refreshPlaylistMedia({
+                playlist: {
+                  id: params.playlistId,
+                  name: params.name,
+                  mediaType: MediaType.PLAYLIST
+                },
+                limit: 10,
+                mediaID: ""
+              });
+            }}
+          />
+        }
         onEndReached={() => {
           if (loading || !media.length || refreshing) return;
 
