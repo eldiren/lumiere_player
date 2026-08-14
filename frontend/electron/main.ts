@@ -19,11 +19,34 @@ import {
   encodeFromFile,
   ytGetInfo,
   ytDownload,
-  getFileExtension
+  getFileExtension,
+  LOCAL_FILE_SCHEME,
+  toLocalFileUrl,
+  localFileUrlToPath
 } from "./utils.js";
 
 const storage = new Store();
 const bonjour = new Bonjour();
+
+// The <video> element carries crossorigin="anonymous" (needed so remote
+// subtitle tracks load), which makes every source it loads a CORS request.
+// Chromium only allows those on schemes it knows are CORS-capable, so a plain
+// custom scheme is rejected outright with "Cross origin requests are only
+// supported for protocol schemes: ... http, https" and local files never play.
+// Declaring the scheme privileged fixes that; it MUST happen before app ready.
+// `stream` keeps Range requests working so seeking in local media still works.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: LOCAL_FILE_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  }
+]);
 
 // On Linux (especially under Wayland) Chromium often fails to detect the mouse
 // and reports `(hover: none)` / `(pointer: coarse)`, which disables every
@@ -185,14 +208,18 @@ app.on("ready", async () => {
     menu.popup();
   });
 
-  const protocolName = "lofile";
-
-  protocol.registerFileProtocol(protocolName, (request, callback) => {
-    const url = request.url.replace(`${protocolName}://`, "");
+  protocol.registerFileProtocol(LOCAL_FILE_SCHEME, (request, callback) => {
     try {
-      return callback(decodeURIComponent(url));
+      // The scheme is CORS-enabled, so the response has to actually grant
+      // access — without the header the renderer (origin file:// in packaged
+      // builds, http://localhost:3000 in dev) still fails the CORS check.
+      return callback({
+        path: localFileUrlToPath(request.url),
+        headers: { "Access-Control-Allow-Origin": "*" }
+      });
     } catch (error) {
-      console.error(error);
+      console.error(`Cannot serve ${request.url}:`, error);
+      return callback({ error: -6 }); // net::ERR_FILE_NOT_FOUND
     }
   });
 
@@ -497,6 +524,43 @@ ipcMain.handle(
     return targetPath;
   }
 );
+
+// Remove a previously downloaded file from disk. The renderer clears the media's
+// `localLocation` only if this resolves, so a failed delete (e.g. the file is
+// locked because it is playing) leaves the item marked as downloaded.
+ipcMain.handle("invokeClearDownload", async (event, data: { location: string }) => {
+  const localRoot = getLocalRoot();
+
+  if (!localRoot) throw new Error("Local media directory is not set");
+
+  const rootPath = path.resolve(localRoot);
+  const targetPath = path.resolve(data.location);
+
+  // The path comes from the renderer's store, so confirm it really is inside the
+  // local media directory before deleting anything.
+  if (!targetPath.startsWith(rootPath + path.sep))
+    throw new Error("Refusing to delete outside the local media directory");
+
+  // `force` keeps an already-missing file from being an error — the point is to
+  // end up with nothing there and the flag cleared either way.
+  await fs.promises.rm(targetPath, { force: true });
+
+  // Downloads mirror the remote folder layout, so tidy up the album/artist
+  // directories they leave behind. rmdir throws on a non-empty directory, which
+  // is the signal to stop walking up.
+  let dir = path.dirname(targetPath);
+
+  while (dir.startsWith(rootPath + path.sep)) {
+    try {
+      await fs.promises.rmdir(dir);
+    } catch {
+      break;
+    }
+    dir = path.dirname(dir);
+  }
+
+  return true;
+});
 
 ipcMain.handle(
   "invokeAddMedia",
@@ -874,7 +938,7 @@ ipcMain.handle("invokeSaveTestRun", async (event, data: Media[]) => {
 
 const parseMediaFile = (filePath: string) => {
   const fType = mime.lookup(filePath);
-  const fileUrl = "lofile://" + filePath;
+  const fileUrl = toLocalFileUrl(filePath);
 
   parseFile(filePath).then((metadata) => {
     let metadataInput = [];

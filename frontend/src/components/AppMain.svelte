@@ -15,6 +15,7 @@
   import { getUserInfoQuery } from "../graphql";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import { toLocalFileUrl } from "../utils/localFile";
   import { get } from "svelte/store";
 
   import {
@@ -163,7 +164,7 @@
         const mData = MediaListStore.getLocalFilename($currentMedia._id);
         if (mData && typeof window.api !== "undefined") {
           // Play the downloaded copy from disk via the custom lofile protocol.
-          mediaUri = "lofile://" + mData;
+          mediaUri = toLocalFileUrl(mData);
         } else {
           mediaUri = $currentMedia.metadata.find((e: any) => e.name === "location")?.value;
         }

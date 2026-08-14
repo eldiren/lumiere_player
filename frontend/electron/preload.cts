@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("api", {
   invokeAddMedia: (data) => ipcRenderer.invoke("invokeAddMedia", data),
   invokeYoutubeFetch: (data) => ipcRenderer.invoke("invokeYoutubeFetch", data),
   invokeDownloadMedia: (data) => ipcRenderer.invoke("invokeDownloadMedia", data),
+  invokeClearDownload: (data) => ipcRenderer.invoke("invokeClearDownload", data),
   invokeSaveTestRun: (data) => ipcRenderer.invoke("invokeSaveTestRun", data),
   onAddMediaProgress: (callback) =>
     ipcRenderer.on("onAddMediaProgress", (_event, args) => {

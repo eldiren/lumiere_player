@@ -70,6 +70,7 @@ declare global {
         url: string;
         location: string;
       }) => Promise<string>;
+      invokeClearDownload: (data: { location: string }) => Promise<boolean>;
       invokeSaveTestRun: (data: Media[]) => Promise<void>;
       onAddMediaProgress: (callback: (data: { progress: number; file: string }) => void) => void;
       onYoutubeProgress: (callback: (data: { vID: string; progress: number }) => void) => void;

@@ -685,6 +685,24 @@ export class MediaListStore {
       });
     }
   }
+
+  // Drop the on-disk copy: delete the file through the desktop bridge, then
+  // forget the path so playback falls back to the remote URL. Only clears on a
+  // successful delete, so a file that can't be removed stays marked as local.
+  static async removeStorageMedia(mID: string) {
+    const mItem = MediaListStore.mediaColl.findOne({ _id: mID });
+
+    if (!mItem?.localLocation || typeof window.api === "undefined") return false;
+
+    await window.api.invokeClearDownload({ location: mItem.localLocation });
+
+    MediaListStore.mediaColl.update({
+      ...mItem,
+      localLocation: ""
+    });
+
+    return true;
+  }
   // Whether a given item is already present in a collection's locally-cached item list. Used to
   // decide if "Show in Collection" can jump straight to the item instead of full-syncing first.
   static isMediaInPlaylist(playlistId: string, mediaId: string): boolean {

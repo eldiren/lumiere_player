@@ -4,6 +4,7 @@
   import { Accordion, Button } from "bits-ui";
   import { MediaType, MediaUpdateType } from "../interfaces/media";
   import AppImgCarousel from "./AppImgCarousel.svelte";
+  import toast from "svelte-french-toast";
 
   import {
     openInfo,
@@ -72,6 +73,17 @@
     appDrawerOpen.set(false);
   };
 
+  // Delete the on-disk copy and go back to streaming this item. The store only
+  // clears the local path if the file was actually removed, so a failure leaves
+  // the entry — and this button — as downloaded.
+  const handleClearDownload = () => {
+    MediaListStore.removeStorageMedia($editMedia[0]._id).catch(() =>
+      toast.error(`Could not clear the download for ${$editMedia[0].name}`)
+    );
+
+    appDrawerOpen.set(false);
+  };
+
   $effect(() => {
     $editMedia.length && (rating = ($editMedia[0].rating / 100) * 5);
   });
@@ -126,9 +138,16 @@
           }}>Info</Button.Root>
       </li>
       <li>
-        <Button.Root
-          class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
-          onclick={handleDownloadMedia}>Download</Button.Root>
+        <!-- Already on disk (desktop only) — offer to remove it instead of re-fetching it. -->
+        {#if $editMedia[0].localLocation}
+          <Button.Root
+            class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+            onclick={handleClearDownload}>Clear Download</Button.Root>
+        {:else}
+          <Button.Root
+            class="w-full p-4 text-left text-zinc-800 hover:bg-zinc-600 dark:text-zinc-200"
+            onclick={handleDownloadMedia}>Download</Button.Root>
+        {/if}
       </li>
       <li>
         <Button.Root
