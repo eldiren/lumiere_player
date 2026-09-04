@@ -161,8 +161,11 @@
 
     if (lastID !== $currentMedia._id) {
       (async () => {
-        const mData = MediaListStore.getLocalFilename($currentMedia._id);
-        if (mData && typeof window.api !== "undefined") {
+        // Checks the disk rather than trusting the stored flag, and corrects the flag
+        // when the two disagree — so an already-downloaded file plays locally even if
+        // it was never marked, and a vanished one falls back to the remote URL.
+        const mData = await MediaListStore.resolveLocalMedia($currentMedia._id);
+        if (mData) {
           // Play the downloaded copy from disk via the custom lofile protocol.
           mediaUri = toLocalFileUrl(mData);
         } else {

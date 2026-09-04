@@ -2,6 +2,7 @@
   import axios, { type AxiosProgressEvent } from "axios";
   import { NavOperationType } from "../interfaces/navnotification";
   import { MediaListStore, navNotifications, storageUrl } from "./AppStore.svelte";
+  import { serverRelPath } from "../utils/localFile";
   import { emit } from "../utils/eventBus";
   import { MediaUpdateType } from "../interfaces/media";
 
@@ -86,20 +87,9 @@
           } else if (newNotitifications[0].operation == NavOperationType.Download) {
             const rawUrl = newNotitifications[0].url;
 
-            // `location` is the relative path used for the on-disk target. The API
-            // serves every file under the storage bucket segment `/media/`.
-            // Fall back to the old behavior if `/media/` is absent.
-            const bucketMarker = "/media/";
-            const markerIdx = rawUrl.indexOf(bucketMarker);
-            let location =
-              markerIdx > -1
-                ? rawUrl.slice(markerIdx + bucketMarker.length)
-                : rawUrl.replace($storageUrl, "");
-            try {
-              location = decodeURIComponent(location);
-            } catch {
-              /* not percent-encoded; use as-is */
-            }
+            // `location` is the relative path used for the on-disk target; the same
+            // helper resolves it at play time, so the two always agree.
+            const location = serverRelPath(rawUrl, $storageUrl);
 
             // `fetchUrl` is the percent-encoded form used to request the file.
             let fetchUrl = rawUrl;

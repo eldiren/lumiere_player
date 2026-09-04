@@ -8,6 +8,7 @@ import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
 import { getUserInfoQuery } from "../graphql";
 import { fetchGraphQL } from "../utils/fetchGraphQL";
 import { emit } from "../utils/eventBus";
+import { serverRelPath } from "../utils/localFile";
 
 import type {
   GetUsersData,
@@ -1564,18 +1565,33 @@ export class MediaListStore {
   static isLocal = (mid: string) => {
     const mItem = MediaListStore.mediaColl.findOne({ _id: mid });
 
-    if (mItem) {
-      const mediaUri = mItem.metadata.find((m) => m.name === "location")?.value;
-
-      if (mItem.localLocation) return true;
-
-      if (mediaUri) {
-        const fileName = mediaUri.split("/").slice(-1)[0];
-      }
-    }
-
-    return false;
+    return !!mItem?.localLocation;
   };
+
+  // Work out what a track should play from, and repair its local flag on the way. Run
+  // on every play so a file that is already on disk but not flagged — copied in by
+  // hand, or downloaded before the media directory moved — is found and played from
+  // disk, while a flag pointing at a file that has since gone is cleared so the item
+  // stops claiming to be downloaded (and can be downloaded again). Returns the on-disk
+  // path, or "" when the remote URL should be used instead.
+  static async resolveLocalMedia(mid: string) {
+    const mItem = MediaListStore.mediaColl.findOne({ _id: mid });
+
+    if (!mItem || typeof window.api === "undefined") return "";
+
+    const remote = mItem.metadata.find((m) => m.name === "location")?.value;
+
+    const found = await window.api.invokeResolveDownload({
+      location: serverRelPath(remote ? `${remote}` : "", get(storageUrl)),
+      stored: mItem.localLocation
+    });
+
+    // Only write to Loki when the flag actually disagrees with what is on disk.
+    if ((mItem.localLocation || "") !== found)
+      MediaListStore.mediaColl.update({ ...mItem, localLocation: found });
+
+    return found;
+  }
   static getLocalFilename = (mid: string) => {
     const mItem = MediaListStore.mediaColl.findOne({ _id: mid });
     if (mItem && mItem.localLocation) return mItem.localLocation;

@@ -1,4 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
+import Loki from "lokijs";
+import { MediaItemType } from "@/interfaces/types";
 
 // Downloaded media mirrors the server's path layout under this subfolder of the app's
 // Documents directory. Two reasons:
@@ -112,4 +114,40 @@ export const listLocalMediaFiles = (): { relPath: string; filename: string }[] =
 
   walk(root, []);
   return out;
+};
+
+// Work out what a track should play from, and repair its local flag on the way. Run on
+// every play, so:
+//   - a file already on disk but not flagged — added by hand through the Files app, or
+//     downloaded before the container UUID rotated — is found, played locally and
+//     flagged, instead of silently streaming;
+//   - a flag pointing at a file that has gone is cleared, so the item stops claiming to
+//     be offline-ready and can be downloaded again.
+// Returns the playable `file://` URI, or null when only the remote URL is usable.
+export const resolveLocalMedia = (
+  db: Loki | null,
+  id: string,
+  stored: string | undefined,
+  remoteUrl: string | undefined
+): string | null => {
+  // The stored path first, then where a download of this item would have put the file;
+  // that second candidate is also how a legacy absolute path migrates to a relative one.
+  const candidates = [stored, remoteUrl ? localRelPath(remoteUrl, id) : null].filter(
+    (c): c is string => !!c
+  );
+
+  const found = candidates.find((c) => locationExists(c)) ?? null;
+
+  // Only write to Loki when the flag actually disagrees with what is on disk.
+  if (db && (stored ?? null) !== found) {
+    const coll = db.getCollection<MediaItemType>("media");
+    const mItem = coll?.findOne({ _id: id });
+
+    if (mItem) {
+      coll.update({ ...mItem, localLocation: found ?? undefined });
+      db.saveDatabase();
+    }
+  }
+
+  return found ? localUri(found) : null;
 };

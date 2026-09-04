@@ -20,3 +20,28 @@ export const toLocalFileUrl = (filePath: string): string => {
 
   return `${LOCAL_FILE_SCHEME}://${encodedPath}`;
 };
+
+// Downloads mirror the server's folder layout on disk: the API serves every file as
+// `${STORAGE_URL}/media/<relative-path>` (see `addLocation` in
+// api/src/lib/server/util/media.ts), so everything after that bucket segment is the
+// path recreated under the local media directory. Deployments that don't carry the
+// segment fall back to stripping the storage URL prefix.
+//
+// Both the downloader and the "is it already on disk?" check go through this, so the
+// path a download writes to is exactly the one playback looks for later.
+export const serverRelPath = (rawUrl: string, storageUrl: string): string => {
+  if (!rawUrl) return "";
+
+  const bucketMarker = "/media/";
+  const markerIdx = rawUrl.indexOf(bucketMarker);
+  const rel = (
+    markerIdx > -1 ? rawUrl.slice(markerIdx + bucketMarker.length) : rawUrl.replace(storageUrl, "")
+  ).split(/[?#]/)[0];
+
+  try {
+    return decodeURIComponent(rel);
+  } catch {
+    // Not percent-encoded; use as-is.
+    return rel;
+  }
+};

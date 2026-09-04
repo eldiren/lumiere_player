@@ -525,6 +525,39 @@ ipcMain.handle(
   }
 );
 
+// Report where a media file already sits in the local media directory, if it does.
+// Playback calls this for every track so a copy that is on disk but not flagged — added
+// by hand, downloaded before the media directory moved, or flagged then lost — is
+// discovered and the renderer can correct its `localLocation`. Returns "" when there is
+// nothing playable on disk.
+ipcMain.handle(
+  "invokeResolveDownload",
+  async (event, data: { location: string; stored?: string }) => {
+    const localRoot = getLocalRoot();
+
+    if (!localRoot) return "";
+
+    // A path already stored for this item wins while it still resolves; otherwise fall
+    // back to where a download of this item would have put the file.
+    const candidates = [
+      data.stored,
+      data.location ? path.join(path.resolve(localRoot), data.location) : ""
+    ];
+
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+
+      try {
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch {
+        // Missing or unreadable: try the next candidate.
+      }
+    }
+
+    return "";
+  }
+);
+
 // Remove a previously downloaded file from disk. The renderer clears the media's
 // `localLocation` only if this resolves, so a failed delete (e.g. the file is
 // locked because it is playing) leaves the item marked as downloaded.
