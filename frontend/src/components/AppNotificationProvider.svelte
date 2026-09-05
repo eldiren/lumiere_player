@@ -68,6 +68,22 @@
                           ]
                         });
                       }
+                    } else if (
+                      "update" in notification.extraInfo &&
+                      notification.extraInfo.update === "subtitle"
+                    ) {
+                      // The file is in the bucket now; point the media at it. The stored
+                      // path is bucket-relative — the API prefixes it with STORAGE_URL on read.
+                      MediaListStore.updateMedia({
+                        mediaID: notification.extraInfo.id,
+                        updates: [
+                          {
+                            name: "subtitle",
+                            edit: MediaUpdateType.Edit,
+                            value: notification.extraInfo.subtitle
+                          }
+                        ]
+                      });
                     }
 
                     emit("uploadComplete", {

@@ -9,6 +9,7 @@ import { getUserInfoQuery } from "../graphql";
 import { fetchGraphQL } from "../utils/fetchGraphQL";
 import { emit } from "../utils/eventBus";
 import { serverRelPath } from "../utils/localFile";
+import { SUBTITLE_FALLBACK_LANG, subtitleLabel, subtitleLangFromUri } from "../utils/subtitle";
 
 import type {
   GetUsersData,
@@ -180,8 +181,9 @@ export const createPlayer = () => {
 
   const subtitle = document.createElement("track");
   subtitle.kind = "captions";
-  subtitle.label = "english_captions";
-  subtitle.srclang = "en";
+  // Placeholders only — setSrc() re-stamps both from the subtitle file's `_<lang>`.
+  subtitle.srclang = SUBTITLE_FALLBACK_LANG;
+  subtitle.label = subtitleLabel(SUBTITLE_FALLBACK_LANG);
   subtitle.default = true;
   video.appendChild(subtitle);
 
@@ -357,8 +359,16 @@ export const createPlayer = () => {
       video.src = mediaUri;
       subtitle.src = subsUri || "";
 
-      if (subsUri) video.textTracks[0].mode = "showing";
-      else video.textTracks[0].mode = "disabled";
+      if (subsUri) {
+        // The language rides along in the file name, so the track is announced as
+        // whatever was actually uploaded rather than always as English.
+        const lang = subtitleLangFromUri(subsUri);
+
+        subtitle.srclang = lang;
+        subtitle.label = subtitleLabel(lang);
+        video.textTracks[0].mode = "showing";
+      } else video.textTracks[0].mode = "disabled";
+
       video.load();
     },
     mute: () => {

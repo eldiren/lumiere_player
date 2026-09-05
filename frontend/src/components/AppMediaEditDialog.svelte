@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { FormInput, Tags } from "./lumiere-ui";
+  import { CircularProgress, FormInput, Tags } from "./lumiere-ui";
   import AppSelect from "./AppSelect.svelte";
   import { Button, Separator, Label } from "bits-ui";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Role } from "../interfaces/user";
   import AppImgCarousel from "./AppImgCarousel.svelte";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
-  import { getMediaQuery } from "../graphql";
+  import { getMediaQuery, createSubtitleUrlsMutation } from "../graphql";
+  import { NavOperationType } from "../interfaces/navnotification";
+  import { on } from "../utils/eventBus.js";
+  import { SUBTITLE_FALLBACK_LANG, subtitleFileName, subtitleLangFromUri } from "../utils/subtitle";
 
   import {
     currentUser,
@@ -16,6 +19,7 @@
     editMedia,
     collections,
     openInfo,
+    navNotifications,
     MediaListStore
   } from "./AppStore.svelte";
 
@@ -26,7 +30,9 @@
     MediaType,
     type MediaArt,
     type GetMediaQueryData,
-    type GetMediaQueryVars
+    type GetMediaQueryVars,
+    type CreateSubtitleUrlsMutationData,
+    type CreateSubtitleUrlsMutationVars
   } from "../interfaces/media";
 
   const frozenMeta = ["location", "playDate", "playCount", "size", "totalTime", "kind"];
@@ -40,6 +46,8 @@
   let recursive = $state(false);
   let newPermissions: string[] = $state([]);
   let grabbingArt = $state(false);
+  let subtitleLang = $state(SUBTITLE_FALLBACK_LANG);
+  let uploadingSubtitle = $state("");
 
   const albumParent = $derived(
     $editMedia[0]?.parents?.find((p) => p.parent.mediaType === MediaType.Album) ?? null
@@ -72,6 +80,62 @@
         grabbingArt = false;
       });
   };
+
+  // The media points at a subtitle through its `subtitle` metadata field; the file
+  // name carries the language, which is what the player labels the track with.
+  const subtitleFile = $derived(subtitleFileName($editMedia[0]?.name ?? "", subtitleLang));
+
+  const currentSubtitle = $derived(
+    String(formValues["subtitle"]?.value ?? "")
+      .split("/")
+      .pop()
+  );
+
+  const handleSubtitleUpload = (file: File | undefined) => {
+    if (!file || !subtitleLang.trim() || uploadingSubtitle) return;
+
+    const fName = subtitleFile;
+
+    fetchGraphQL<CreateSubtitleUrlsMutationData, CreateSubtitleUrlsMutationVars>(
+      createSubtitleUrlsMutation,
+      { fileNames: [fName] }
+    ).then((res) => {
+      const url = res?.createSubtitleUrls[0];
+
+      if (!url) return;
+
+      const id = crypto.randomUUID();
+
+      navNotifications.addNavNotification({
+        id,
+        operation: NavOperationType.Upload,
+        note: `Uploading subtitle ${fName}`,
+        // The URL is signed for text/vtt, but a picked .vtt usually reports an empty
+        // type — send it under the signed name and type or the PUT fails to verify.
+        file: new File([file], fName, { type: "text/vtt" }),
+        url,
+        completed: false,
+        loaded: 0,
+        total: 0,
+        failed: false,
+        // The notification provider writes the `subtitle` metadata once the upload
+        // lands; the path is bucket-relative and the API prefixes it on read.
+        extraInfo: {
+          id: $editMedia.map((m) => m._id),
+          update: "subtitle",
+          subtitle: `/subtitles/${fName}`
+        }
+      });
+
+      uploadingSubtitle = id;
+    });
+  };
+
+  const unsubscribe = on("uploadComplete", ({ notificationId }) => {
+    if (notificationId === uploadingSubtitle) uploadingSubtitle = "";
+  });
+
+  onDestroy(unsubscribe);
 
   $effect(() => {
     if ($editMedia.length && $editMedia[0]._id) {
@@ -111,6 +175,11 @@
             edit: MediaUpdateType.Unchanged
           };
         }
+
+        // Show the language of the subtitle already on the media, so replacing it
+        // keeps the same one unless it is deliberately changed.
+        const subs = formValues["subtitle"]?.value;
+        subtitleLang = subs ? subtitleLangFromUri(String(subs)) : SUBTITLE_FALLBACK_LANG;
       });
     }
   });
@@ -338,6 +407,63 @@
             </Button.Root>
           {/if}
         </div>
+        {#if $editMedia[0].mediaType === MediaType.VideoTrack}
+          <Separator.Root class="my-4 border-b-2 border-zinc-600" />
+          <div class="marginContainer">
+            <h5 class="text-xs text-zinc-400">Subtitle</h5>
+            {#if formValues["subtitle"]}
+              <div class="flex flex-row items-center">
+                <p
+                  class="truncate text-zinc-800 dark:text-zinc-200 {formValues['subtitle'].edit ===
+                  MediaUpdateType.Delete
+                    ? 'line-through'
+                    : 'no-underline'}">
+                  {currentSubtitle}
+                </p>
+                <Button.Root
+                  class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                  onclick={() => handleInputDelete("subtitle")}>
+                  <i class="material-icons text-zinc-800 dark:text-zinc-200">
+                    {formValues["subtitle"].edit === MediaUpdateType.Delete
+                      ? "restore_from_trash"
+                      : "delete"}
+                  </i>
+                </Button.Root>
+              </div>
+            {:else}
+              <p class="text-zinc-800 dark:text-zinc-200">No subtitle</p>
+            {/if}
+            <div class="flex flex-row items-center gap-2">
+              <FormInput
+                class="w-24"
+                name="subtitleLang"
+                label="Language"
+                bind:value={subtitleLang} />
+              <p class="truncate text-xs text-zinc-400">{subtitleFile}</p>
+              {#if uploadingSubtitle}
+                <CircularProgress
+                  size={32}
+                  strokeWidth={4}
+                  color="#e4e4e7"
+                  bgColor="#00000000"
+                  class="ml-auto p-2"
+                  indeterminate />
+              {:else}
+                <label
+                  class="material-icons ml-auto cursor-pointer rounded-full p-2 text-zinc-800 hover:bg-zinc-400 dark:text-zinc-200">
+                  subtitles
+                  <input
+                    type="file"
+                    accept=".vtt,text/vtt"
+                    onchange={(e) => {
+                      handleSubtitleUpload(e.currentTarget.files?.[0]);
+                      e.currentTarget.value = "";
+                    }} />
+                </label>
+              {/if}
+            </div>
+          </div>
+        {/if}
         <Separator.Root class="my-4 border-b-2 border-zinc-600" />
         <div class="flex flex-row items-center gap-1.5">
           <h5 class="text-xs text-zinc-400">Metadata</h5>
@@ -429,6 +555,10 @@
 <style>
   .marginContainer {
     margin: 10px 0px;
+  }
+
+  input[type="file"] {
+    display: none;
   }
 
   .metaName {

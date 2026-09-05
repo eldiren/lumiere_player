@@ -209,6 +209,14 @@ const s3KeyFromPath = (p: string) => {
   return v.replace(/^\/+/, "");
 };
 
+// Inverse of the `addLocation()` prefixing: a value read back by a client carries
+// `${STORAGE_URL}/media`, but the bucket-relative form is what belongs in the DB.
+const stripStorageUrl = (p: unknown) => {
+  if (typeof p !== "string" || !env.STORAGE_URL) return p;
+  const prefix = `${env.STORAGE_URL}/media`;
+  return p.startsWith(prefix) ? p.slice(prefix.length) : p;
+};
+
 const getS3Object = async (s3: S3Client, key: string) => {
   const res = await s3.send(new GetObjectCommand({ Bucket: "media", Key: key }));
   if (!res.Body) throw new Error(`Empty body for ${key}`);
@@ -634,6 +642,29 @@ export class MediaResolvers {
   }
 
   @Authorized()
+  @Mutation(() => [String])
+  async createSubtitleUrls(
+    @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
+  ) {
+    const pUrls: string[] = [];
+    const s3 = makeS3Client();
+
+    for (const f of fileNames) {
+      const cmd = new PutObjectCommand({
+        Bucket: "media",
+        Key: "subtitles/" + f,
+        ContentType: "text/vtt"
+      });
+
+      const pUrl = await getSignedUrl(s3, cmd, { expiresIn: 180 });
+
+      pUrls.push(pUrl);
+    }
+
+    return pUrls;
+  }
+
+  @Authorized()
   @Mutation(() => Media)
   async addPlay(
     @Ctx() context: Context,
@@ -895,6 +926,10 @@ export class MediaResolvers {
           ].includes(metaVal.name)
         )
           continue;
+
+        // Subtitles are stored bucket-relative so addLocation() can re-apply the
+        // storage prefix on read; a value round-tripped from a client still has it.
+        if (metaVal.name === "subtitle") metaVal.value = stripStorageUrl(metaVal.value);
 
         switch (updates[j].edit) {
           case MediaUpdateType.ADD:

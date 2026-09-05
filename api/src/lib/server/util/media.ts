@@ -75,6 +75,14 @@ export const addLocation = (mediaList: Media[]) => {
     for (let i = 0; i < m.metadata.length; i++) {
       if (m.metadata[i].name === "location")
         m.metadata[i].value = `${env.STORAGE_URL}/media${m.metadata[i].value}`;
+      // Subtitles uploaded through the app are stored bucket-relative ("/subtitles/x_en.vtt").
+      // Entries typed in by hand may already be a full URL, so only prefix the relative form.
+      else if (
+        m.metadata[i].name === "subtitle" &&
+        typeof m.metadata[i].value === "string" &&
+        m.metadata[i].value.startsWith("/")
+      )
+        m.metadata[i].value = `${env.STORAGE_URL}/media${m.metadata[i].value}`;
     }
 
     return m;

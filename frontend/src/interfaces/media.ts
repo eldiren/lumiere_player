@@ -176,6 +176,14 @@ export type CreateArtUrlsMutationVars = {
   fileNames: string[];
 };
 
+export type CreateSubtitleUrlsMutationData = {
+  createSubtitleUrls: string[];
+};
+
+export type CreateSubtitleUrlsMutationVars = {
+  fileNames: string[];
+};
+
 export type AddBookmarkMutationData = {
   addBookmark: Media;
 };

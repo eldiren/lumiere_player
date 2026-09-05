@@ -274,6 +274,12 @@ export const createArtUrlsMutation = gql`
   }
 `;
 
+export const createSubtitleUrlsMutation = gql`
+  mutation createSubtitleUrls($fileNames: [String]!) {
+    createSubtitleUrls(fileNames: $fileNames)
+  }
+`;
+
 export const reorderPlaylistMutation = gql`
   mutation reorderPlaylist(
     $playlist: PlaylistInput!
