@@ -12,11 +12,17 @@
   import { viewport } from "../utils/useViewportAction";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
 
+  import { checkConnection, isOnline } from "../utils/connectivity";
+
   import {
     currentUser,
+    failedMutations,
     MediaListStore,
     navNotifications,
-    notificationDrawerOpen
+    notificationDrawerOpen,
+    openFailedChanges,
+    pendingMutations,
+    syncingMutations
   } from "./AppStore.svelte";
 
   // The select works in strings; the mutation wants the numeric MediaType.
@@ -98,6 +104,45 @@
               >Logout</Tooltip.Content>
           </Tooltip.Root>
         </div>
+        <!-- Only shown when there is something to say: the connection is down, edits made
+             offline are still waiting, or some were rejected outright. Clicking opens the
+             failed-changes view when there is one to open, otherwise it retries the
+             connection immediately instead of waiting out the reconnect backoff. -->
+        {#if !$isOnline || $pendingMutations || $failedMutations.length}
+          <div class="flex items-center">
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                class="relative flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
+                onclick={() =>
+                  $failedMutations.length ? openFailedChanges.set(true) : checkConnection()}>
+                <i
+                  class="material-icons {$failedMutations.length
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-zinc-800 dark:text-zinc-200'}">
+                  {#if $failedMutations.length}sync_problem{:else if !$isOnline}cloud_off{:else if $syncingMutations}sync{:else}cloud_queue{/if}
+                </i>
+                {#if $pendingMutations || $failedMutations.length}
+                  <span
+                    class="absolute -right-0.5 -top-0.5 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white">
+                    {$pendingMutations + $failedMutations.length}
+                  </span>
+                {/if}
+              </Tooltip.Trigger>
+              <Tooltip.Content side="bottom" class="rounded bg-black/70 p-2 text-xs text-white">
+                {#if $failedMutations.length}
+                  {$failedMutations.length} change{$failedMutations.length === 1 ? "" : "s"} couldn't
+                  be saved — click to review
+                {:else if $syncingMutations}
+                  Syncing offline changes…
+                {:else if !$isOnline}
+                  Offline — {$pendingMutations} change{$pendingMutations === 1 ? "" : "s"} waiting
+                {:else}
+                  {$pendingMutations} change{$pendingMutations === 1 ? "" : "s"} waiting to sync
+                {/if}
+              </Tooltip.Content>
+            </Tooltip.Root>
+          </div>
+        {/if}
       </div>
       <p class="text-zinc-800 dark:text-zinc-200">|</p>
       <Popover.Root>

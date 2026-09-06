@@ -6,7 +6,13 @@ import moment, { type MomentInput } from "moment";
 import { nanoid } from "nanoid";
 import type { GetUserInfoData, GetUserInfoVars } from "../interfaces/user";
 import { getUserInfoQuery } from "../graphql";
-import { fetchGraphQL } from "../utils/fetchGraphQL";
+import {
+  fetchGraphQL,
+  isAuthError,
+  isNetworkError,
+  isUnreachableError
+} from "../utils/fetchGraphQL";
+import { isOnline, onReconnect } from "../utils/connectivity";
 import { emit } from "../utils/eventBus";
 import { serverRelPath } from "../utils/localFile";
 import { SUBTITLE_FALLBACK_LANG, subtitleLabel, subtitleLangFromUri } from "../utils/subtitle";
@@ -144,6 +150,13 @@ export const listenBrainzToken = writable(localStorage.getItem("listenBrainzToke
 export const mediaDir = writable(localStorage.getItem("mediaDir") || "");
 export const remoteAddress = writable("");
 export const activeView = writable<"media" | "recommendations">("recommendations");
+
+// Offline queue telemetry for the UI: how many mutations are waiting to be replayed,
+// whether a replay is running right now, and the ones the server has rejected for good.
+export const pendingMutations = writable(0);
+export const syncingMutations = writable(false);
+export const failedMutations = writable<MediaMutationItem[]>([]);
+export const openFailedChanges = writable(false);
 
 export const createPlayer = () => {
   let accumulatedTime = 0;
@@ -453,12 +466,15 @@ export const getUserInfo = () => {
     fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {
       id: cuser._id,
       username: cuser.username
-    }).then((res) => {
-      if (res) {
-        currentUser.set(res.getUserInfo);
-        localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
-      }
-    });
+    })
+      .then((res) => {
+        if (res) {
+          currentUser.set(res.getUserInfo);
+          localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
+        }
+      })
+      // Offline: keep whatever the last session cached rather than clearing the user.
+      .catch(() => {});
   }
 };
 
@@ -502,6 +518,65 @@ const createNavigation = () => {
     }
   };
 };
+
+/**
+ * Every mutation that may be replayed from the offline queue, keyed by name.
+ *
+ * Queue entries are persisted to IndexedDB, so they store one of these keys instead of the
+ * GraphQL document itself: a parsed AST that has been through a JSON round-trip is fragile
+ * to replay, while a name stays valid even after the document is edited in a later release.
+ * A mutation missing from this map can never be queued.
+ */
+const offlineMutations = {
+  addBookmark: addBookmarkMutation,
+  removeBookmark: removeBookmarkMutation,
+  updateBookmark: updateBookmarkMutation,
+  changeRating: changeRatingMutation,
+  deleteMedia: deleteMediaMutation,
+  reorderPlaylist: reorderPlaylistMutation,
+  addToCollection: addToCollectionMutation,
+  deleteCollection: deleteCollectionMutation,
+  updateMedia: updateMediaMutation,
+  addPlay: addPlayMutation,
+  setPermissions: setPermissionsMutation,
+  addPlaylist: addPlaylistMutation,
+  updatePlaylistRules: updatePlaylistRulesMutation
+} as const;
+
+export type OfflineMutation = keyof typeof offlineMutations;
+
+// How each queued mutation is named to the user — in the toast when it fails, and in the
+// failed-changes view. Single source of truth so a parked entry written by an older build
+// still reads correctly.
+const mutationLabels: Record<string, string> = {
+  addBookmark: "Add note",
+  removeBookmark: "Remove note",
+  updateBookmark: "Edit note",
+  changeRating: "Change rating",
+  deleteMedia: "Delete",
+  reorderPlaylist: "Reorder",
+  addToCollection: "Add to collection",
+  deleteCollection: "Remove from collection",
+  updateMedia: "Edit info",
+  addPlay: "Play count",
+  setPermissions: "Permissions",
+  addPlaylist: "Create playlist",
+  updatePlaylistRules: "Playlist rules"
+};
+
+export const mutationLabel = (op?: string) => mutationLabels[op ?? ""] ?? "Change";
+
+// A queued mutation the server keeps rejecting is poison: it can never succeed, and
+// retrying it forever would keep the queue permanently dirty and block everything behind
+// it. Attempts are only spent when a server actually answered, so a long offline stretch
+// costs nothing; combined with the backoff below this gives a real outage or a mid-deploy
+// 502 a bit over an hour to come good before the change is discarded.
+const MAX_MUTATION_ATTEMPTS = 5;
+
+// Retry cadence for a queue held up by a server that is reachable but failing. Escalates
+// so a persistently broken gateway is not hammered every half minute for the whole session.
+const RETRY_MIN_DELAY = 30_000;
+const RETRY_MAX_DELAY = 30 * 60_000;
 
 export class MediaListStore {
   static db: Loki;
@@ -730,18 +805,21 @@ export class MediaListStore {
 
     fetchGraphQL<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
       mediaID
-    }).then((res) => {
-      if (res.getMedia) {
-        mItem = mItem || MediaListStore.mediaColl.findOne({ _id: res.getMedia._id });
+    })
+      .then((res) => {
+        if (res.getMedia) {
+          mItem = mItem || MediaListStore.mediaColl.findOne({ _id: res.getMedia._id });
 
-        mItem = mItem
-          ? MediaListStore.mediaColl.update({ ...mItem, ...res.getMedia })
-          : MediaListStore.mediaColl.insert(res.getMedia) || null;
+          mItem = mItem
+            ? MediaListStore.mediaColl.update({ ...mItem, ...res.getMedia })
+            : MediaListStore.mediaColl.insert(res.getMedia) || null;
 
-        setHead && mItem && mediaListHead.set(mItem);
-        setCurrent && currentMedia.set(res.getMedia);
-      }
-    });
+          setHead && mItem && mediaListHead.set(mItem);
+          setCurrent && currentMedia.set(res.getMedia);
+        }
+      })
+      // Offline the local mirror already supplied the item; nothing more to do.
+      .catch(() => {});
   }
   static getCollections() {
     collections.set(
@@ -752,19 +830,22 @@ export class MediaListStore {
 
     fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
       mediaType: [MediaType.Playlist, MediaType.Collection]
-    }).then((res) => {
-      if (res) {
-        res.getMediaByType.forEach((c) => {
-          const mItem = MediaListStore.mediaColl.findOne({ _id: c._id });
+    })
+      .then((res) => {
+        if (res) {
+          res.getMediaByType.forEach((c) => {
+            const mItem = MediaListStore.mediaColl.findOne({ _id: c._id });
 
-          if (mItem) MediaListStore.mediaColl.update({ ...mItem, ...c });
-          else MediaListStore.mediaColl.insert(c);
+            if (mItem) MediaListStore.mediaColl.update({ ...mItem, ...c });
+            else MediaListStore.mediaColl.insert(c);
 
-          MediaListStore.playlistsColl.insert({ _id: c._id, name: c.name, items: [] });
-        });
-        collections.set(res.getMediaByType);
-      }
-    });
+            MediaListStore.playlistsColl.insert({ _id: c._id, name: c.name, items: [] });
+          });
+          collections.set(res.getMediaByType);
+        }
+      })
+      // The locally-cached collections were already published above.
+      .catch(() => {});
   }
   getPlaylists() {
     const pLists = MediaListStore.mediaColl.find({ mediaType: MediaType.Playlist });
@@ -796,13 +877,15 @@ export class MediaListStore {
     const uList = MediaListStore.usersColl.find({});
     usersList.set({ data: uList, fetching: true });
 
-    fetchGraphQL<GetUsersData, {}>(getUsersQuery, {}).then((res) => {
-      if (res) {
-        MediaListStore.usersColl.findAndRemove({});
-        MediaListStore.usersColl.insert(res.getUsers);
-        usersList.set({ data: res.getUsers, fetching: false });
-      }
-    });
+    fetchGraphQL<GetUsersData, {}>(getUsersQuery, {})
+      .then((res) => {
+        if (res) {
+          MediaListStore.usersColl.findAndRemove({});
+          MediaListStore.usersColl.insert(res.getUsers);
+          usersList.set({ data: res.getUsers, fetching: false });
+        }
+      })
+      .catch(() => usersList.set({ data: uList, fetching: false }));
   }
   refreshPlaylists() {
     const pLists = MediaListStore.mediaColl.find({ mediaType: MediaType.Playlist });
@@ -811,12 +894,15 @@ export class MediaListStore {
 
     fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
       mediaType: [MediaType.Playlist]
-    }).then((res) => {
-      if (res) {
-        this.data = res.getMediaByType;
-        this.fetching = false;
-      }
-    });
+    })
+      .then((res) => {
+        if (res) {
+          this.data = res.getMediaByType;
+          this.fetching = false;
+        }
+      })
+      // Keep the locally-cached playlists on screen and drop the spinner.
+      .catch(() => (this.fetching = false));
   }
   inQuickPlay(mediaID: string) {
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
@@ -930,24 +1016,27 @@ export class MediaListStore {
         fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
           ...vars,
           limit: pList.items.length
-        }).then((res) => {
-          pList.items = [];
+        })
+          .then((res) => {
+            pList.items = [];
 
-          res.getPlaylistMedia.forEach((m) => {
-            const mItem = MediaListStore.mediaColl.findOne({ _id: m._id });
+            res.getPlaylistMedia.forEach((m) => {
+              const mItem = MediaListStore.mediaColl.findOne({ _id: m._id });
 
-            mItem
-              ? MediaListStore.mediaColl.update({ ...mItem, ...m })
-              : MediaListStore.mediaColl.insert(m);
+              mItem
+                ? MediaListStore.mediaColl.update({ ...mItem, ...m })
+                : MediaListStore.mediaColl.insert(m);
 
-            pList.items.push(m._id);
-          });
+              pList.items.push(m._id);
+            });
 
-          MediaListStore.playlistsColl.update(pList);
+            MediaListStore.playlistsColl.update(pList);
 
-          this.data = this.resolveMedia(vars.playlist.id);
-          this.fetching = false;
-        });
+            this.data = this.resolveMedia(vars.playlist.id);
+            this.fetching = false;
+          })
+          // Offline: the list already shows the cached items, just stop the spinner.
+          .catch(() => (this.fetching = false));
       }
     }
   };
@@ -987,14 +1076,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.reorderPlaylist });
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl)
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: reorderPlaylistMutation,
-            vars
-          });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "reorderPlaylist", vars));
   };
   reorderQuickPlay = (vars: ReorderQuickPlayVars) => {
     const mItem = MediaListStore.mediaColl.findOne({ _id: vars.mediaID });
@@ -1024,15 +1106,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.changeRating });
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: changeRatingMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "changeRating", vars));
   };
   // Loads the recycle bin ("Recently Deleted"). These items live in a separate
   // server collection and are never written into the local media/playlists store.
@@ -1111,15 +1185,7 @@ export class MediaListStore {
 
         toast.success("Moved to Recently Deleted");
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: deleteMediaMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "deleteMedia", vars));
   };
   static addBookmark = (vars: AddBookmarkMutationVars) => {
     const mItem = MediaListStore.mediaColl?.findOne({ _id: vars.mediaID });
@@ -1135,13 +1201,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.addBookmark });
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: addBookmarkMutation,
-          vars
-        });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "addBookmark", vars));
   };
   static removeBookmark = (vars: RemoveBookmarkMutationVars) => {
     const mItem = MediaListStore.mediaColl?.findOne({ _id: vars.mediaID });
@@ -1159,15 +1219,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.removeBookmark });
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: removeBookmarkMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "removeBookmark", vars));
   };
   static updateBookmark = (vars: UpdateBookmarkMutationVars) => {
     const mItem = MediaListStore.mediaColl?.findOne({ _id: vars.mediaID });
@@ -1187,15 +1239,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.updateBookmark });
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: updateBookmarkMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "updateBookmark", vars));
   };
   static addCollection = (vars: AddToCollectionMutationVars) => {
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl?.findOne({
@@ -1245,15 +1289,7 @@ export class MediaListStore {
           });
         }
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: addToCollectionMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "addToCollection", vars));
   };
   static deleteCollection = (vars: DeleteCollectionMutationVars) => {
     let pList = MediaListStore.playlistsColl?.findOne({
@@ -1292,15 +1328,7 @@ export class MediaListStore {
             if (mItem) MediaListStore.mediaColl.update({ ...mItem, m });
           });
       })
-      .catch(() => {
-        if (MediaListStore.mutationsColl) {
-          MediaListStore.mutationsColl.insert({
-            _id: nanoid(10),
-            query: deleteCollectionMutation,
-            vars
-          });
-        }
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "deleteCollection", vars));
   };
   static updateMedia = (vars: UpdateMediaMutationVars) => {
     const parseVal = (val: unknown) => {
@@ -1388,14 +1416,17 @@ export class MediaListStore {
           );
         }
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: updateMediaMutation,
-          vars
-        });
+      .catch((err) => {
+        if (!isNetworkError(err) && !isAuthError(err)) {
+          console.error("updateMedia failed", err);
+          toast.error("Update failed");
+          return;
+        }
 
-        toast.error("Update failed — will retry when back online");
+        MediaListStore.queueMutation("updateMedia", vars);
+        // Reachable-but-failing (a 502) is queued the same way as offline, so don't claim
+        // which one it was — only that the change is kept and will be retried.
+        toast.error("Couldn't reach the server — the update will be retried");
       });
   };
   static addQuickPlay = (vars: QuickAddVars) => {
@@ -1446,13 +1477,7 @@ export class MediaListStore {
       .then((res) => {
         if (res) MediaListStore.mediaColl.update({ ...mItem, ...res.addPlay });
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: addPlayMutation,
-          vars
-        });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "addPlay", vars));
   };
   static setPermissions = (vars: SetPermissionsMutationVars) => {
     fetchGraphQL<SetPermissionsMutationData, SetPermissionsMutationVars>(
@@ -1467,26 +1492,14 @@ export class MediaListStore {
           });
         }
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: setPermissionsMutation,
-          vars
-        });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "setPermissions", vars));
   };
   static addPlaylist = (vars: AddPlaylistMutationVars) => {
     fetchGraphQL<AddPlaylistMutationData, AddPlaylistMutationVars>(addPlaylistMutation, vars)
       .then((res) => {
         if (res) MediaListStore.getCollections();
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: addPlaylistMutation,
-          vars
-        });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "addPlaylist", vars));
   };
   static updatePlaylistRules = (vars: UpdatePlaylistRulesMutationVars) => {
     fetchGraphQL<UpdatePlaylistRulesMutationData, UpdatePlaylistRulesMutationVars>(
@@ -1500,19 +1513,17 @@ export class MediaListStore {
           MediaListStore.getCollections();
         }
       })
-      .catch(() => {
-        MediaListStore.mutationsColl.insert({
-          _id: nanoid(10),
-          query: updatePlaylistRulesMutation,
-          vars
-        });
-      });
+      .catch((err) => MediaListStore.handleMutationError(err, "updatePlaylistRules", vars));
   };
   static addMedia = (vars: AddMediaMutationVars) => {
-    fetchGraphQL<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars).then((res) => {
-      if (res && vars.testRun && typeof window.api !== "undefined")
-        window.api.invokeSaveTestRun(res.addMedia);
-    });
+    fetchGraphQL<AddMediaMutationData, AddMediaMutationVars>(addMediaMutation, vars)
+      .then((res) => {
+        if (res && vars.testRun && typeof window.api !== "undefined")
+          window.api.invokeSaveTestRun(res.addMedia);
+      })
+      // Not queued: the media file itself only exists on the server side of an upload
+      // that has already happened, so replaying this later has nothing to point at.
+      .catch(() => toast.error("Could not add media"));
   };
   searchMedia = (vars: GetSearchResultsQueryVars) => {
     if (!vars.offset) {
@@ -1553,24 +1564,303 @@ export class MediaListStore {
 
     if (mItem.length < 1) MediaListStore.localColl.insert(lMedia);
   };
-  static sendOfflineMutations = () => {
-    if (!navigator.onLine) return;
+  // Guards against two replays running at once — the flush is triggered from several
+  // places (reconnect, startup, tab focus) and they can easily overlap.
+  static flushing = false;
 
-    let mutations = MediaListStore.mutationsColl.find({});
+  static retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const processMutations = async () => {
-      for (const mutation of mutations) {
-        const res = await fetchGraphQL(mutation.query, mutation.vars);
+  static retryDelay = RETRY_MIN_DELAY;
+
+  /** Keep the badge and the failed-changes view in step with what is really queued. */
+  static refreshPendingCount = () => {
+    if (!MediaListStore.mutationsColl) {
+      pendingMutations.set(0);
+      failedMutations.set([]);
+      return;
+    }
+
+    pendingMutations.set(MediaListStore.mutationsColl.count({ failed: { $ne: true } }));
+
+    // Copied out of Loki rather than handed over live, so the dialog renders a stable
+    // snapshot instead of documents that mutate under it during a replay.
+    failedMutations.set(
+      MediaListStore.mutationsColl
+        .find({ failed: true })
+        .map((m) => ({ ...m }))
+        .sort((a, b) => (b.failedAt ?? "").localeCompare(a.failedAt ?? ""))
+    );
+  };
+
+  /**
+   * A one-line description of what a queued change was going to do, for the failed-changes
+   * view. Every queued mutation carries its target in `vars.mediaID` (one id or several),
+   * so the names come out of the local mirror — which still holds them, because the
+   * optimistic local write is what made the change visible in the first place.
+   */
+  static describeMutation = (mutation: MediaMutationItem) => {
+    const raw = mutation.vars?.mediaID;
+    const ids: string[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+
+    if (!ids.length) return mutation.vars?.name ?? "";
+
+    const names = ids.map(
+      (id) => MediaListStore.mediaColl?.findOne({ _id: id })?.name || "Unknown item"
+    );
+
+    return names.length > 2
+      ? `${names.slice(0, 2).join(", ")} +${names.length - 2} more`
+      : names.join(", ");
+  };
+
+  /** `lastError` is stored as the JSON envelope every caller parses; unwrap it for display. */
+  static mutationError = (mutation: MediaMutationItem) => {
+    if (!mutation.lastError) return "Unknown error";
+
+    try {
+      const parsed = JSON.parse(mutation.lastError);
+      return parsed.general ?? Object.values(parsed).join(", ");
+    } catch {
+      return mutation.lastError;
+    }
+  };
+
+  /** Put a parked change back in the queue and try it straight away. */
+  static retryFailedMutation = (id: string) => {
+    const entry = MediaListStore.mutationsColl?.findOne({ _id: id });
+    if (!entry) return;
+
+    MediaListStore.mutationsColl.update({ ...entry, failed: false, attempts: 0 });
+    MediaListStore.lokidb.saveDatabase();
+    MediaListStore.resetRetryDelay();
+    MediaListStore.refreshPendingCount();
+
+    void MediaListStore.sendOfflineMutations();
+  };
+
+  static retryAllFailed = () => {
+    const entries = MediaListStore.mutationsColl?.find({ failed: true }) ?? [];
+    if (!entries.length) return;
+
+    entries.forEach((entry) =>
+      MediaListStore.mutationsColl.update({ ...entry, failed: false, attempts: 0 })
+    );
+
+    MediaListStore.lokidb.saveDatabase();
+    MediaListStore.resetRetryDelay();
+    MediaListStore.refreshPendingCount();
+
+    void MediaListStore.sendOfflineMutations();
+  };
+
+  /**
+   * Throw a parked change away. The local mirror keeps whatever the optimistic write put
+   * there, so the item is left showing an edit the server never took — a refetch of that
+   * media is what puts the two back in step.
+   */
+  static discardFailedMutation = (id: string) => {
+    MediaListStore.mutationsColl?.findAndRemove({ _id: id });
+    MediaListStore.lokidb.saveDatabase();
+    MediaListStore.refreshPendingCount();
+  };
+
+  static discardAllFailed = () => {
+    MediaListStore.mutationsColl?.findAndRemove({ failed: true });
+    MediaListStore.lokidb.saveDatabase();
+    MediaListStore.refreshPendingCount();
+  };
+
+  /**
+   * Try the queue again later. Needed for failures that are retryable but *not* offline —
+   * a 502 while the API is up, say — because those never produce a reconnect event to ride
+   * back in on, and the queue would otherwise sit until the next launch.
+   *
+   * The delay escalates on each consecutive scheduling and is reset by `resetRetryDelay`
+   * once something gets through.
+   */
+  static scheduleRetry = () => {
+    if (MediaListStore.retryTimer) return;
+
+    const delay = MediaListStore.retryDelay;
+    MediaListStore.retryDelay = Math.min(delay * 4, RETRY_MAX_DELAY);
+
+    MediaListStore.retryTimer = setTimeout(() => {
+      MediaListStore.retryTimer = null;
+      void MediaListStore.sendOfflineMutations();
+    }, delay);
+  };
+
+  /** Back to a prompt retry — the server is evidently answering again. */
+  static resetRetryDelay = () => {
+    MediaListStore.retryDelay = RETRY_MIN_DELAY;
+  };
+
+  /**
+   * Park a mutation until the app is back online.
+   *
+   * Only ever called for network failures — an application error (validation, permissions)
+   * would fail the same way on every replay, so queueing it would wedge the queue.
+   */
+  static queueMutation = (op: OfflineMutation, vars: any) => {
+    if (!MediaListStore.mutationsColl) return;
+
+    MediaListStore.mutationsColl.insert({
+      _id: nanoid(10),
+      op,
+      vars,
+      createdAt: new Date().toISOString(),
+      attempts: 0
+    });
+
+    // Loki only autosaves every few seconds; a queued change must survive the user closing
+    // the app immediately after making it, so force the write now.
+    MediaListStore.lokidb.saveDatabase();
+    MediaListStore.refreshPendingCount();
+
+    if (get(isOnline)) MediaListStore.scheduleRetry();
+  };
+
+  /** Handle a failed mutation: queue it if it can be retried, otherwise surface it. */
+  static handleMutationError = (err: unknown, op: OfflineMutation, vars: any) => {
+    // Both are "try again later": no connection, or a session that needs renewing.
+    if (isNetworkError(err) || isAuthError(err)) {
+      MediaListStore.queueMutation(op, vars);
+      return;
+    }
+
+    console.error(`${op} failed`, err);
+    toast.error(`${mutationLabel(op)} failed`);
+  };
+
+  /**
+   * Fold a mutation response back into the local mirror. Every media mutation returns
+   * either a Media or a list of them, so the shape is walked generically — that keeps the
+   * queue replay honest without needing a per-mutation reconciler.
+   */
+  static reconcileMedia = (res: unknown) => {
+    if (!res || typeof res !== "object") return;
+
+    Object.values(res as Record<string, unknown>).forEach((value) => {
+      const docs = Array.isArray(value) ? value : [value];
+
+      docs.forEach((doc: any) => {
+        if (!doc || typeof doc !== "object" || !doc._id) return;
+
+        const mItem = MediaListStore.mediaColl?.findOne({ _id: doc._id });
+        if (mItem) MediaListStore.mediaColl.update({ ...mItem, ...doc });
+      });
+    });
+  };
+
+  /**
+   * Replay everything queued while offline, oldest first.
+   *
+   * Order matters — an add followed by an edit of the same bookmark only makes sense in
+   * the order the user made them — so entries go one at a time in insertion order. A
+   * network failure stops the run and leaves the rest of the queue intact for the next
+   * reconnect; an application failure only drops that one entry, so a single bad mutation
+   * can never block the bookmarks queued behind it.
+   */
+  static sendOfflineMutations = async () => {
+    if (MediaListStore.flushing || !MediaListStore.mutationsColl) return;
+    if (!get(isOnline)) return;
+
+    // `$loki` is the insertion counter, so this is the order the user made the changes in.
+    // Parked entries are left out — they are the user's to retry or discard by hand.
+    const pending = MediaListStore.mutationsColl
+      .find({ failed: { $ne: true } })
+      .slice()
+      .sort((a, b) => (a.$loki ?? 0) - (b.$loki ?? 0));
+
+    if (!pending.length) {
+      MediaListStore.refreshPendingCount();
+      return;
+    }
+
+    MediaListStore.flushing = true;
+    syncingMutations.set(true);
+
+    let sent = 0;
+    let parked = 0;
+
+    try {
+      for (const mutation of pending) {
+        // Older builds stored the document inline; newer ones store its name.
+        const doc = mutation.op ? offlineMutations[mutation.op as OfflineMutation] : mutation.query;
+
+        // An entry naming a mutation this build no longer has cannot be replayed by
+        // anything but a downgrade, so park it rather than replaying or deleting it.
+        if (!doc) {
+          MediaListStore.mutationsColl.update({
+            ...mutation,
+            failed: true,
+            failedAt: new Date().toISOString(),
+            lastError: JSON.stringify({ general: "This app version can no longer send it" })
+          });
+          parked++;
+          continue;
+        }
 
         try {
-          res && MediaListStore.mutationsColl.remove(mutation);
-        } catch (e) {
-          return;
+          const res = await fetchGraphQL<Record<string, unknown>, any>(doc, mutation.vars);
+
+          MediaListStore.reconcileMedia(res);
+          MediaListStore.mutationsColl.remove(mutation);
+          sent++;
+        } catch (err) {
+          // Nothing answered, or the session is gone: nothing behind this entry can get
+          // through either, so keep the whole queue for the next reconnect / sign-in.
+          // Deliberately does not count an attempt — the entry never had its turn.
+          if (isUnreachableError(err) || isAuthError(err)) break;
+
+          // Everything else means a server answered and turned this one request down — a
+          // 502 from a gateway, an older API that chokes on a mutation this client sent,
+          // or a plain application error. It says nothing about the rest of the queue, so
+          // count the attempt against this entry and carry on to the others.
+          const attempts = (mutation.attempts ?? 0) + 1;
+
+          if (attempts >= MAX_MUTATION_ATTEMPTS) {
+            console.error(
+              `Parking offline ${mutation.op ?? "mutation"} after ${attempts} attempts`,
+              err
+            );
+            MediaListStore.mutationsColl.update({
+              ...mutation,
+              attempts,
+              failed: true,
+              failedAt: new Date().toISOString(),
+              lastError: (err as Error)?.message
+            });
+            parked++;
+          } else {
+            MediaListStore.mutationsColl.update({
+              ...mutation,
+              attempts,
+              lastError: (err as Error)?.message
+            });
+          }
         }
       }
-    };
+    } finally {
+      MediaListStore.lokidb.saveDatabase();
+      MediaListStore.refreshPendingCount();
+      MediaListStore.flushing = false;
+      syncingMutations.set(false);
+    }
 
-    processMutations();
+    // Something got through, so the server is answering — go back to a prompt retry.
+    if (sent) MediaListStore.resetRetryDelay();
+
+    // Anything still queued while the app believes it is online failed for a reason that
+    // may clear on its own; come back for it rather than waiting for a reconnect.
+    if (get(pendingMutations) && get(isOnline)) MediaListStore.scheduleRetry();
+
+    if (sent) toast.success(`Synced ${sent} offline change${sent === 1 ? "" : "s"}`);
+    if (parked)
+      toast.error(
+        `${parked} change${parked === 1 ? "" : "s"} couldn't be saved — open Failed changes to review`,
+        { duration: 8000 }
+      );
   };
   static isLocal = (mid: string) => {
     const mItem = MediaListStore.mediaColl.findOne({ _id: mid });

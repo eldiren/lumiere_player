@@ -70,7 +70,6 @@
 
   $effect(() => {
     database.getPlaylists();
-    if (navigator.onLine) MediaListStore.sendOfflineMutations();
   });
 
   const handleDrop = (e: CustomEvent<{ acceptedFiles: File[] }>) => {
@@ -107,11 +106,6 @@
     });
   };
 </script>
-
-<svelte:window
-  ononline={() => {
-    if (navigator.onLine) MediaListStore.sendOfflineMutations();
-  }} />
 
 <section class={className} {style}>
   <ul>

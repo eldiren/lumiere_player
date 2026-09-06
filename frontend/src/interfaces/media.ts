@@ -356,10 +356,24 @@ export type LocalPlaylist = {
   items: string[];
 };
 
+// One entry in the offline mutation queue. `op` is the registry key of the mutation to
+// replay (see `offlineMutations` in AppStore) rather than its parsed GraphQL document —
+// the queue is persisted to IndexedDB, and a name survives that round-trip where an AST
+// does not. `query` is only present on entries written by older builds, which stored the
+// document itself; those are still replayed, then drained away.
 export type MediaMutationItem = {
   _id: string;
-  query: DocumentNode;
+  op?: string;
+  query?: DocumentNode;
   vars: any;
+  createdAt?: string;
+  attempts?: number;
+  lastError?: string;
+  // Set once the server has rejected the entry enough times to give up on it. A parked
+  // entry is skipped by the replay loop and surfaced in the failed-changes view, where the
+  // user can retry it by hand or throw it away — it is never deleted behind their back.
+  failed?: boolean;
+  failedAt?: string;
 };
 
 export const emptyMedia: Media = {
