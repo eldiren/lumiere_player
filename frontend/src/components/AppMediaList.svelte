@@ -6,6 +6,7 @@
   import { MediaType, type Media, IDQuickPlay, IDTrash } from "../interfaces/media";
   import { NavOperationType } from "../interfaces/navnotification";
   import { viewport } from "../utils/useViewportAction";
+  import { isOnline } from "../utils/connectivity";
   import { untrack, tick } from "svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
 
@@ -302,7 +303,8 @@
         {$collectionStack.currentScreen.playlist.name}
       </p>
       <Button.Root
-        class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-400"
+        class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-400 disabled:opacity-40"
+        disabled={!$isOnline}
         onclick={() => {
           $collectionStack.currentScreen.refreshPlaylistMedia({
             playlist: {
@@ -326,7 +328,7 @@
       </Button.Root>
       <Button.Root
         class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
-        disabled={$collectionStack.currentScreen.syncing}
+        disabled={$collectionStack.currentScreen.syncing || !$isOnline}
         onclick={() => {
           $collectionStack.currentScreen.getPlaylistMedia({
             playlist: {
@@ -446,7 +448,7 @@
           {/each}
         </div>
       {/if}
-      {#if $collectionStack.currentScreen.data.length && !$collectionStack.currentScreen.fetching && !$isPlaylistEnd}
+      {#if $isOnline && $collectionStack.currentScreen.data.length && !$collectionStack.currentScreen.fetching && !$isPlaylistEnd}
         <div
           use:viewport
           onenter={() => {

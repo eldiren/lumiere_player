@@ -106,6 +106,18 @@ import {
   type EmptyTrashData
 } from "../interfaces/media";
 
+/**
+ * Reads short-circuit to the local mirror while the app believes it is offline.
+ *
+ * Every list, refresh and paging trigger in the UI is re-armed by the `fetching` flag it
+ * watches, so a request that can only fail comes straight back around: the pager sentinel
+ * re-enters the viewport the moment the spinner clears, and the user refresh re-publishes
+ * `currentUser`. Offline that turns into a request loop hammering a server we already know
+ * is unreachable. The connectivity probe is the one thing allowed to talk to it, and that
+ * probe (on its own backoff) is what flips us back online.
+ */
+const offline = () => !get(isOnline);
+
 export const signup = writable(false);
 export const forgot = writable(false);
 export const fetchingUser = writable(false);
@@ -462,6 +474,10 @@ export const currentUser = writable<User>({
 export const getUserInfo = () => {
   const cuser = get(currentUser);
 
+  // Offline the cached user is the only one there is, and asking for a fresher copy would
+  // only re-publish that same cached user (see `fetchGraphQL`) and wake whatever watches it.
+  if (offline()) return;
+
   if (cuser._id) {
     fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {
       id: cuser._id,
@@ -578,6 +594,11 @@ const MAX_MUTATION_ATTEMPTS = 5;
 const RETRY_MIN_DELAY = 30_000;
 const RETRY_MAX_DELAY = 30 * 60_000;
 
+// How long a failed page of playlist media is left alone before the pager may ask for it
+// again. Long enough that a failing server isn't hammered, short enough that the next scroll
+// past the bottom of a recovered list still pages in.
+const PAGE_RETRY_COOLDOWN = 15_000;
+
 export class MediaListStore {
   static db: Loki;
   static mediaColl: Collection<Media>;
@@ -645,6 +666,11 @@ export class MediaListStore {
   fetching = $state(false);
   // true while fetching the whole playlist/collection at once (cloud_sync), distinct from paging.
   syncing = $state(false);
+  // Keys of the playlist-media requests this screen currently has in the air, and when a
+  // page last failed. Deliberately not reactive — they only ever gate requests, nothing
+  // renders from them.
+  inFlight = new Set<string>();
+  pageFailedAt = new Map<string, number>();
   data: Media[] = $state([]);
   playlist: PlaylistClient = {
     id: IDLibrary,
@@ -803,6 +829,9 @@ export class MediaListStore {
       setCurrent && currentMedia.set(mItem);
     }
 
+    // Offline: whatever the mirror held is already published above.
+    if (offline()) return;
+
     fetchGraphQL<GetMediaQueryData, GetMediaQueryVars>(getMediaQuery, {
       mediaID
     })
@@ -828,6 +857,9 @@ export class MediaListStore {
       })
     );
 
+    // The locally-cached collections were just published; offline there is nothing to add.
+    if (offline()) return;
+
     fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
       mediaType: [MediaType.Playlist, MediaType.Collection]
     })
@@ -851,6 +883,12 @@ export class MediaListStore {
     const pLists = MediaListStore.mediaColl.find({ mediaType: MediaType.Playlist });
     this.data = pLists;
     this.fetching = true;
+
+    // Offline: show the cached playlists and drop the spinner rather than spending a request.
+    if (offline()) {
+      this.fetching = false;
+      return;
+    }
 
     fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
       mediaType: [MediaType.Playlist]
@@ -877,6 +915,11 @@ export class MediaListStore {
     const uList = MediaListStore.usersColl.find({});
     usersList.set({ data: uList, fetching: true });
 
+    if (offline()) {
+      usersList.set({ data: uList, fetching: false });
+      return;
+    }
+
     fetchGraphQL<GetUsersData, {}>(getUsersQuery, {})
       .then((res) => {
         if (res) {
@@ -891,6 +934,11 @@ export class MediaListStore {
     const pLists = MediaListStore.mediaColl.find({ mediaType: MediaType.Playlist });
     this.data = pLists;
     this.fetching = true;
+
+    if (offline()) {
+      this.fetching = false;
+      return;
+    }
 
     fetchGraphQL<GetMediaByTypeQueryData, GetMediaByTypeQueryVars>(getMediaByTypeQuery, {
       mediaType: [MediaType.Playlist]
@@ -920,6 +968,19 @@ export class MediaListStore {
       if (!vars.mediaID) this.getDeletedMedia();
       return;
     }
+
+    // The pager sentinel is only rendered while `fetching` is false, so it re-arms itself
+    // every time a request settles — and the load effect can fire alongside it. Collapse a
+    // request that is already on its way rather than sending the same page twice.
+    const requestKey = `${vars.playlist.id}:${vars.mediaID}:${vars.limit}`;
+    if (this.inFlight.has(requestKey)) return;
+
+    // Same story for a page that just failed against a server that *is* answering — a 502
+    // from a gateway, say. Nothing flips the app offline there, so only a cooldown stops the
+    // sentinel asking for that page as fast as the server can refuse it. Paging is the
+    // automatic trigger, so it is the only one held back; a load the user asked for goes now.
+    const failedAt = vars.mediaID ? this.pageFailedAt.get(requestKey) : undefined;
+    if (failedAt && Date.now() - failedAt < PAGE_RETRY_COOLDOWN) return;
 
     let pList: LocalPlaylist | null = MediaListStore.playlistsColl.findOne({
       _id: vars.playlist.id
@@ -962,6 +1023,21 @@ export class MediaListStore {
       return;
     }
 
+    // Offline: the mirror resolved above is the whole list we can show. Stop the spinner
+    // and mark the playlist ended so the pager sentinel doesn't re-arm into a retry loop —
+    // reconnect lifts that again (see the `onReconnect` below the class).
+    if (offline()) {
+      this.fetching = false;
+      this.syncing = false;
+      MediaListStore.pagingPausedOffline = true;
+      isPlaylistEnd.set(true);
+
+      return;
+    }
+
+    this.inFlight.add(requestKey);
+    this.pageFailedAt.delete(requestKey);
+
     fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars)
       .then((res) => {
         if (res) {
@@ -992,9 +1068,11 @@ export class MediaListStore {
         }
       })
       .catch(() => {
+        this.pageFailedAt.set(requestKey, Date.now());
         this.fetching = false;
         this.syncing = false;
-      });
+      })
+      .finally(() => this.inFlight.delete(requestKey));
   }
   refreshPlaylistMedia = (vars: GetPlaylistMediaVars) => {
     if (vars.playlist.id === IDTrash) {
@@ -1009,6 +1087,9 @@ export class MediaListStore {
     if (pList) {
       this.data = this.resolveMedia(vars.playlist.id);
       this.fetching = false;
+
+      // Nothing to refresh against while offline; the cached list is already on screen.
+      if (offline()) return;
 
       if (pList.items.length) {
         this.fetching = true;
@@ -1115,6 +1196,12 @@ export class MediaListStore {
     this.fetching = true;
     this.syncing = false;
     isPlaylistEnd.set(true);
+
+    // The recycle bin is never mirrored locally, so offline it is simply empty.
+    if (offline()) {
+      this.fetching = false;
+      return;
+    }
 
     fetchGraphQL<GetDeletedMediaData, {}>(getDeletedMediaQuery, {})
       .then((res) => {
@@ -1534,6 +1621,13 @@ export class MediaListStore {
     }
 
     this.fetching = true;
+
+    // Offline search is whatever the mirror matched above.
+    if (offline()) {
+      this.fetching = false;
+      return;
+    }
+
     fetchGraphQL<GetSearchResultsQueryData, GetSearchResultsQueryVars>(getSearchResultsQuery, vars)
       .then((res) => {
         if (res) {
@@ -1571,6 +1665,10 @@ export class MediaListStore {
   static retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   static retryDelay = RETRY_MIN_DELAY;
+
+  // Set when paging was cut short because the app was offline, rather than because the
+  // server said there was nothing left. Reconnect uses it to put the pager back to work.
+  static pagingPausedOffline = false;
 
   /** Keep the badge and the failed-changes view in step with what is really queued. */
   static refreshPendingCount = () => {
@@ -1902,6 +2000,16 @@ export class MediaListStore {
 
 export const player = createPlayer();
 export const collectionStack = createNavigation();
+
+// Offline, `getPlaylistMedia` marks the visible list as ended so the pager stops asking for
+// a page nothing can serve. That is a lie the moment the API answers again, so take it back
+// — the sentinel is then free to fetch the next page as soon as it is scrolled into view.
+onReconnect(() => {
+  if (!MediaListStore.pagingPausedOffline) return;
+
+  MediaListStore.pagingPausedOffline = false;
+  isPlaylistEnd.set(false);
+});
 
 // Toggle shuffle. Turning it on snapshots the current queue into a shuffled
 // order (current track first); turning it off clears it so playback returns to

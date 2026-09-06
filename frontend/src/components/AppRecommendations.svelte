@@ -3,6 +3,7 @@
   import { CircularProgress } from "./lumiere-ui";
   import { getRecommendationsQuery } from "../graphql";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
+  import { isOnline } from "../utils/connectivity";
   import {
     MediaType,
     type Media,
@@ -73,8 +74,11 @@
     }
   };
 
+  // Recommendations are server-side only — there is nothing cached to fall back on — so
+  // offline this waits rather than spending a request on every mount of the view. Reading
+  // `$isOnline` also means the suggestions fill in by themselves once the API is back.
   $effect(() => {
-    fetchRecommendations();
+    if ($isOnline) fetchRecommendations();
   });
 </script>
 

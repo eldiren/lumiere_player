@@ -16,7 +16,9 @@
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { fetchGraphQL } from "../utils/fetchGraphQL";
   import { toLocalFileUrl } from "../utils/localFile";
+  import { isOnline } from "../utils/connectivity";
   import { get } from "svelte/store";
+  import { untrack } from "svelte";
 
   import {
     activeView,
@@ -53,12 +55,33 @@
     if ($activeView === "recommendations") selectedTab = tabs[0];
   });
 
+  // Refresh the cached user once per signed-in session, not on every write to the store.
+  // A failed request re-publishes the cached user (`fetchGraphQL` does that to keep an
+  // offline reload signed in), which lands back here as a change — so without this guard a
+  // dropped connection turned the refresh into a request loop. Going offline clears the
+  // guard so the user is refreshed again on the way back up.
+  let refreshedUser = "";
+
   $effect(() => {
-    if ($currentUser._id) {
-      fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {}).then((res) => {
-        localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
-      });
-    }
+    const id = $currentUser._id;
+    const online = $isOnline;
+
+    untrack(() => {
+      if (!online) {
+        refreshedUser = "";
+        return;
+      }
+
+      if (!id || refreshedUser === id) return;
+      refreshedUser = id;
+
+      fetchGraphQL<GetUserInfoData, GetUserInfoVars>(getUserInfoQuery, {})
+        .then((res) => {
+          localStorage.setItem("user", JSON.stringify({ ...res.getUserInfo }));
+        })
+        // Nothing to store — the cached user stays as it is.
+        .catch(() => {});
+    });
   });
 
   if (typeof window.api !== "undefined") {
