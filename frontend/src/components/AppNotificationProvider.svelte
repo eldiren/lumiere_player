@@ -93,10 +93,9 @@
                   }
                 })
                 .catch(() => {
-                  navNotifications.editNotification(activeID, {
-                    note: "Failed: " + newNotitifications[0].note,
-                    failed: true
-                  });
+                  // Leave `note` alone — the drawer renders the failed state, and a
+                  // retry would otherwise keep stacking "Failed:" onto the name.
+                  navNotifications.editNotification(activeID, { failed: true });
                   activeID = "";
                 });
             }
@@ -125,10 +124,9 @@
                   activeID = "";
                 })
                 .catch(() => {
-                  navNotifications.editNotification(activeID, {
-                    note: "Failed: " + newNotitifications[0].note,
-                    failed: true
-                  });
+                  // Leave `note` alone — the drawer renders the failed state, and a
+                  // retry would otherwise keep stacking "Failed:" onto the name.
+                  navNotifications.editNotification(activeID, { failed: true });
                   activeID = "";
                 });
             } else {

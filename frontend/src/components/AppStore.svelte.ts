@@ -455,14 +455,18 @@ export const navNotifications = (() => {
       update((val) => val.filter((n) => n.id !== nId));
     },
 
-    editNotification: (activeID: string, edits: any) => {
-      update((val) => {
-        let editItm = val.filter((n) => n.id === activeID);
-        let nVal = val.filter((n) => n.id !== activeID);
-        nVal = [...nVal, { ...editItm[0], ...edits }];
+    // Puts a failed transfer back in the queue: clearing `failed` makes
+    // AppNotificationProvider pick it up again as pending work.
+    retryNavNotification: (nId: string) => {
+      update((val) =>
+        val.map((n) => (n.id === nId ? { ...n, failed: false, completed: false, loaded: 0 } : n))
+      );
+    },
 
-        return nVal;
-      });
+    editNotification: (activeID: string, edits: any) => {
+      // Edit in place — the list order is what the user sees, so a progress
+      // update must not shuffle the item to the bottom of the drawer.
+      update((val) => val.map((n) => (n.id === activeID ? { ...n, ...edits } : n)));
     }
   };
 })();
