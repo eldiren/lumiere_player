@@ -737,8 +737,14 @@ export class PlaylistsResolvers {
     for (let i = 0; i < mediaID.length; i++) {
       if (collectionID.toString() === mediaID[i]) continue;
 
-      const uMedia = await MediaModel.findByIdAndUpdate(
-        mediaID[i],
+      // Membership is a set: an item is in a collection or it isn't. The `$ne` guard makes
+      // this the condition of the write itself rather than a read-then-write, so a repeat
+      // add — a double tap, a replayed offline mutation, the same id twice in `mediaID` —
+      // can never land a second `parents` entry for this collection. A duplicate entry
+      // would also break reordering: `parents.$` only ever updates the first match, so the
+      // stale copy keeps deciding where the item sorts.
+      const uMedia = await MediaModel.findOneAndUpdate(
+        { _id: mediaID[i], "parents.parent": { $ne: collectionID } },
         {
           $push: {
             parents: { parent: collectionID, order: nOrder }
@@ -746,6 +752,19 @@ export class PlaylistsResolvers {
         },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
+
+      if (!uMedia) {
+        // Already a member (or no such media). Return the item as it stands so the client
+        // still syncs its current state, and leave `nOrder` unspent — nothing was inserted,
+        // so the next item takes the key this one didn't use.
+        const eMedia = await MediaModel.findOne({
+          _id: mediaID[i],
+          "parents.parent": collectionID
+        }).populate({ path: "parents.parent", model: "Media" });
+
+        if (eMedia) nMedia.push(eMedia);
+        continue;
+      }
 
       switch (position) {
         case CollectionPositionType.FRONT:
@@ -756,7 +775,7 @@ export class PlaylistsResolvers {
           break;
       }
 
-      if (uMedia) nMedia.push(uMedia);
+      nMedia.push(uMedia);
     }
 
     return addLocation(nMedia);

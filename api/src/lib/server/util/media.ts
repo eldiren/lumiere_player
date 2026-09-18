@@ -1,4 +1,5 @@
 import { env } from "$env/dynamic/private";
+import mongoose from "mongoose";
 import { Media, MediaModel } from "$lib/server/models/Media";
 import { parseFromTokenizer, type IAudioMetadata } from "music-metadata";
 import https from "https";
@@ -91,6 +92,20 @@ export const addLocation = (mediaList: Media[]) => {
   return media;
 };
 
+// Add `parentID` to a media item's parents, once. The `$ne` guard is the condition of the
+// write itself rather than a read-then-write, so re-running ingest over a track that is
+// already filed under the album is a no-op instead of a second, identical parent entry.
+// A duplicate would also break reordering: `parents.$` only updates the first match.
+const linkParent = async (
+  mediaID: mongoose.Types.ObjectId,
+  parentID: mongoose.Types.ObjectId,
+  order = ""
+) =>
+  MediaModel.updateOne(
+    { _id: mediaID, "parents.parent": { $ne: parentID } },
+    { $push: { parents: { parent: parentID, order } } }
+  );
+
 export const addAlbum = async (media: Media[]) => {
   for (let i = 0; i < media.length; i++) {
     const album = media[i].metadata?.filter((m) => m.name === "album").pop();
@@ -134,25 +149,9 @@ export const addAlbum = async (media: Media[]) => {
 
         const nAlbum = await MediaModel.findById(nAlbumID.insertedId);
 
-        if (nAlbum) {
-          await MediaModel.findByIdAndUpdate(media[i]._id, {
-            $push: {
-              parents: {
-                parent: nAlbum._id,
-                order: ""
-              }
-            }
-          });
-        }
+        if (nAlbum) await linkParent(media[i]._id, nAlbum._id);
       } else {
-        await MediaModel.findByIdAndUpdate(media[i]._id, {
-          $push: {
-            parents: {
-              parent: albumMedia._id,
-              order: ""
-            }
-          }
-        });
+        await linkParent(media[i]._id, albumMedia._id);
       }
     }
   }

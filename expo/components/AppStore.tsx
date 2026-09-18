@@ -775,23 +775,56 @@ export const useStore = () => {
     });
 
     vars.mediaID.forEach((mID) => {
-      if (!playlistsColl.current || !mediaColl.current) return;
+      if (!mediaColl.current) return;
 
       const mItem = mediaColl.current.findOne({ _id: mID });
+      const cItem = mediaColl.current.findOne({ _id: vars.collectionID });
 
-      if (mItem) {
+      if (mItem && cItem) {
+        // File the item under the collection locally, the same way the web store does, so
+        // the info screen lists it straight away. Any existing entry for this collection is
+        // dropped first, so a re-add replaces rather than stacks. `order` stays empty: the
+        // server owns the fractional-index key and sends the real one back on the response.
+        const filteredParents = mItem.parents.filter((p) => p.parent._id !== vars.collectionID);
+
         mediaColl.current.update({
           ...mItem,
-          parents: mItem.parents.filter((p) => p.parent._id !== mID)
+          parents: [
+            ...filteredParents,
+            {
+              parent: {
+                _id: vars.collectionID,
+                name: cItem.name,
+                mediaType: cItem.mediaType
+              } as MediaItemType,
+              order: ""
+            }
+          ]
         });
       }
     });
 
     if (pList) {
-      if (vars.position === CollectionPositionType.Front) pList.items.unshift(...vars.mediaID);
-      else pList.items.push(...vars.mediaID);
+      // Membership is a set: the API refuses a second parents entry for a collection, so
+      // the local list has to refuse one too — otherwise re-adding an item shows it twice
+      // here until the playlist is fetched again. Covers the same id arriving twice in one
+      // request as well.
+      const seen = new Set(pList.items);
+      const nItems: string[] = [];
 
-      playlistsColl.current.update(pList);
+      vars.mediaID.forEach((mID) => {
+        if (seen.has(mID)) return;
+
+        seen.add(mID);
+        nItems.push(mID);
+      });
+
+      if (nItems.length) {
+        if (vars.position === CollectionPositionType.Front) pList.items.unshift(...nItems);
+        else pList.items.push(...nItems);
+
+        playlistsColl.current.update(pList);
+      }
     }
 
     fetchGraphQL<AddToCollectionMutationData, AddToCollectionMutationVars>(
