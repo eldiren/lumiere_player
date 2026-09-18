@@ -62,6 +62,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     favicon: "./assets/images/favicon.png"
   },
   plugins: [
+    // Adopts the UIScene life cycle, which iOS 27 requires or it aborts the app at launch.
+    "./plugins/withIosSceneLifecycle",
     "expo-router",
     [
       "expo-dev-client",

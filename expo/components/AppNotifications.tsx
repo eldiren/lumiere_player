@@ -32,112 +32,109 @@ const AppNotification: React.FC = () => {
   };
 
   useEffect(() => {
+    // A transfer that ends — however it ends — has to release the queue, and only
+    // the transfer still holding it may do so: a late callback from an abandoned
+    // one must not clear the slot out from under whatever started after it.
+    const releaseActive = (nId: string) => {
+      if (activeID.current === nId) activeID.current = "";
+    };
+
+    // Leave `note` alone — the drawer renders the failed state, and a retry would
+    // otherwise keep stacking "Failed:" onto the name. Releasing the queue here is
+    // what keeps the remaining transfers going after one of them fails.
+    const failNotification = (nId: string) => {
+      editNotification(nId, { failed: true });
+      releaseActive(nId);
+    };
+
     if (notifications.length > 0) {
-      if (notifications.find((n) => n.id === activeID.current)?.completed) activeID.current = "";
+      const active = notifications.find((n) => n.id === activeID.current);
+      // Done, failed, or dismissed by the user — either way the slot is free.
+      if (!active || active.completed || active.failed) activeID.current = "";
 
       if (!activeID.current) {
         const newNotitifications = notifications.filter((n) => !n.completed && !n.failed);
         if (newNotitifications.length > 0) {
-          activeID.current = newNotitifications[0].id;
+          const notification = newNotitifications[0];
+          // Hold the id locally: every callback below belongs to THIS transfer, even
+          // if the queue has already moved on by the time it fires.
+          const nId = notification.id;
+          activeID.current = nId;
 
-          if (newNotitifications[0].operation == NotificationOperationType.Upload) {
-            if (newNotitifications[0].fileUri) {
+          if (notification.operation === NotificationOperationType.Upload) {
+            if (notification.fileUri) {
               // Files picked on device are read off disk and PUT straight to the
               // presigned URL; only the web build ever has a real File to hand to axios.
-              const upload = new File(newNotitifications[0].fileUri).createUploadTask(
-                newNotitifications[0].url,
-                {
-                  httpMethod: "PUT",
-                  uploadType: UploadType.BINARY_CONTENT,
-                  headers: newNotitifications[0].mimeType
-                    ? { "Content-Type": newNotitifications[0].mimeType }
-                    : undefined,
-                  onProgress: ({ bytesSent, totalBytes }) => {
-                    editNotification(activeID.current, {
-                      loaded: bytesSent,
-                      total: totalBytes
-                    });
-                  }
+              const upload = new File(notification.fileUri).createUploadTask(notification.url, {
+                httpMethod: "PUT",
+                uploadType: UploadType.BINARY_CONTENT,
+                headers: notification.mimeType
+                  ? { "Content-Type": notification.mimeType }
+                  : undefined,
+                onProgress: ({ bytesSent, totalBytes }) => {
+                  editNotification(nId, {
+                    loaded: bytesSent,
+                    total: totalBytes
+                  });
                 }
-              );
+              });
 
               upload
                 .uploadAsync()
                 .then((res) => {
                   if (res.status >= 400) throw new Error(`Upload failed: ${res.status}`);
 
-                  editNotification(activeID.current, { completed: true });
-                  finishUpload(newNotitifications[0]);
-                  activeID.current = "";
+                  editNotification(nId, { completed: true });
+                  finishUpload(notification);
+                  releaseActive(nId);
                 })
-                .catch(() => {
-                  editNotification(activeID.current, {
-                    note: "Failed: " + newNotitifications[0].note,
-                    failed: true
-                  });
-                  activeID.current = "";
-                });
-            } else if (newNotitifications[0].file) {
+                .catch(() => failNotification(nId));
+            } else if (notification.file) {
               axios
-                .put(newNotitifications[0].url, newNotitifications[0].file, {
-                  headers: { "Content-Type": newNotitifications[0].file.type },
+                .put(notification.url, notification.file, {
+                  headers: { "Content-Type": notification.file.type },
                   onUploadProgress: (progressEvent: AxiosProgressEvent) => {
                     const { loaded, total } = progressEvent;
-                    editNotification(activeID.current, {
+                    editNotification(nId, {
                       loaded,
                       total
                     });
                   }
                 })
                 .then(() => {
-                  editNotification(activeID.current, {
+                  editNotification(nId, {
                     completed: true
                   });
-                  finishUpload(newNotitifications[0]);
-                  activeID.current = "";
+                  finishUpload(notification);
+                  releaseActive(nId);
                 })
-                .catch(() => {
-                  editNotification(activeID.current, {
-                    note: "Failed: " + newNotitifications[0].note,
-                    failed: true
-                  });
-                  activeID.current = "";
-                });
+                .catch(() => failNotification(nId));
             } else {
               // Nothing to send — drop it rather than leaving the queue pinned to it.
-              editNotification(activeID.current, {
-                note: "Failed: " + newNotitifications[0].note,
-                failed: true
-              });
-              activeID.current = "";
+              failNotification(nId);
             }
-          } else if (newNotitifications[0].operation == NotificationOperationType.Download) {
-            if (newNotitifications[0].extraInfo?.id) {
+          } else if (notification.operation == NotificationOperationType.Download) {
+            if (notification.extraInfo?.id) {
               // Mirror the server's path layout under `media/` and append the media id
               // (e.g. media/Artist/Album/track-<id>.mp3). Only the RELATIVE path is
               // persisted (see localMedia.ts) so it survives container-UUID rotation.
-              const relPath = localRelPath(
-                newNotitifications[0].url,
-                newNotitifications[0].extraInfo.id
-              );
+              const relPath = localRelPath(notification.url, notification.extraInfo.id);
 
               if (!relPath) {
-                editNotification(activeID.current, {
-                  note: "Failed: " + newNotitifications[0].note,
-                  failed: true
-                });
-                activeID.current = "";
+                failNotification(nId);
                 return;
               }
 
               ensureParentDir(relPath);
               const destination = localFile(relPath);
               // createDownloadTask is not idempotent; clear any prior download first.
+              // This also clears the partial file left behind by a failed attempt,
+              // so a retry starts clean.
               if (destination.exists) destination.delete();
 
-              const downloadTask = File.createDownloadTask(newNotitifications[0].url, destination, {
+              const downloadTask = File.createDownloadTask(notification.url, destination, {
                 onProgress: ({ bytesWritten, totalBytes }) => {
-                  editNotification(activeID.current, {
+                  editNotification(nId, {
                     loaded: bytesWritten,
                     total: totalBytes
                   });
@@ -147,21 +144,24 @@ const AppNotification: React.FC = () => {
               downloadTask
                 .downloadAsync()
                 .then(() => {
-                  addStorageMedia(newNotitifications[0].extraInfo.id, relPath);
+                  addStorageMedia(notification.extraInfo.id, relPath);
 
-                  editNotification(activeID.current, {
+                  editNotification(nId, {
                     completed: true
                   });
-                  activeID.current = "";
+                  releaseActive(nId);
                 })
                 .catch((err) => {
                   console.log("download error: ", err);
-                  editNotification(activeID.current, {
-                    note: "Failed: " + newNotitifications[0].note,
-                    failed: true
-                  });
+                  failNotification(nId);
                 });
+            } else {
+              // No media to attach the file to — fail it so the queue moves on.
+              failNotification(nId);
             }
+          } else {
+            // Unknown operation: nothing can run it, so don't let it block the queue.
+            failNotification(nId);
           }
         }
       }

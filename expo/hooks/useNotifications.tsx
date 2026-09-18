@@ -12,6 +12,16 @@ export const useNotifications = () => {
     setNotifications((existingData) => existingData.filter((n) => n.id !== nId));
   };
 
+  // Puts a failed transfer back in the queue: clearing `failed` makes
+  // AppNotifications pick it up again as pending work.
+  const retryNotification = (nId: string) => {
+    setNotifications((existingData) =>
+      existingData.map((n) =>
+        n.id !== nId ? n : { ...n, failed: false, completed: false, loaded: 0 }
+      )
+    );
+  };
+
   const editNotification = (activeID: string, edits: any) => {
     setNotifications((existingData) => {
       let newData = existingData.map((n) => (n.id !== activeID ? n : { ...n, ...edits }));
@@ -24,6 +34,7 @@ export const useNotifications = () => {
     addNotification,
     editNotification,
     removeNotification,
+    retryNotification,
     notifications,
     setNotifications
   };

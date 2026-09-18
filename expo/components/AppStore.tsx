@@ -83,6 +83,42 @@ import {
   ChangeRatingMutationData
 } from "@/interfaces/types";
 
+// Upper bound on how many rows a pull-to-refresh re-requests. Refresh re-fetches the window the
+// user has already paged in, which on a fully-synced playlist means everything: Road Music Mix
+// (1924 rows) pulled 2.3 MB and ~3.6 s of fetch+parse on every pull. Past this cap we reconcile
+// the top of the list and leave the rows below it cached; the cloud-sync button (limit 0) remains
+// the way to reconcile a whole collection.
+const REFRESH_MAX_ROWS = 200;
+
+// Bulk list loads (paging, pull-to-refresh, full sync, search) upsert a whole response array in
+// one synchronous pass. Loki emits "update" per document, and every mounted useStore() consumer
+// registers its own listener, so refreshing a 1924-item playlist fired ~11.5k handler runs — each
+// one an O(n) setData map plus a full-database serialize and a *synchronous* file write. Loki's
+// throttledSaves cannot coalesce those, because lokiExpoAdapter writes with file.write() and calls
+// back synchronously, so no save is ever still pending when the next one is requested. The result
+// was gigabytes rewritten and the JS thread pegged for minutes on a single pull-to-refresh.
+//
+// Every bulk path already calls setData(...) itself once the pass finishes, so the per-document
+// handler has nothing to add there — suppress it for the duration of a pass. Single-item paths
+// (editing media, permissions, collection membership) have no setData of their own and still
+// depend on the handler, so they deliberately stay outside this.
+//
+// Nothing saves explicitly here: the rows are a cache of the server, and the db is already
+// configured with autosave on a 5s interval (AppProvider), which a bulk pass marks dirty. Saving
+// per pass instead would put a full serialize of the whole database on every 10-row page-in while
+// the user scrolls.
+let bulkDepth = 0;
+
+const runBulk = <T,>(fn: () => T): T => {
+  bulkDepth++;
+
+  try {
+    return fn();
+  } finally {
+    bulkDepth--;
+  }
+};
+
 export const useStore = () => {
   const [data, setData] = useState<MediaItemType[]>([]);
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -110,18 +146,30 @@ export const useStore = () => {
     playlistsColl.current = lokidb.getCollection<LocalPlaylist>("playlists");
     mutationsColl.current = lokidb.getCollection<MediaMutationItem>("mutations");
 
-    mediaColl.current.on("update", (updatedDoc: MediaItemType) => {
+    const onMediaUpdate = (updatedDoc: MediaItemType) => {
+      // A bulk pass rebuilds the whole list once it finishes; doing per-document work here would
+      // repeat that thousands of times over. See runBulk.
+      if (bulkDepth) return;
+
       setEditMedia(editMedia.map((m) => (m._id === updatedDoc._id ? updatedDoc : m)));
       setData((existingData) =>
         existingData.map((m) => (m._id === updatedDoc._id ? updatedDoc : m))
       );
       lokidb.saveDatabase();
-    });
+    };
+
+    const coll = mediaColl.current;
+    coll.on("update", onMediaUpdate);
 
     // Sync the local-download flags to what's actually on disk now that the persisted
     // DB is loaded (files may have moved containers, been deleted, or been added by hand
     // since last run).
     reconcileLocalMedia();
+
+    // Without this the listener outlives the component: useStore() is called from eight screens
+    // and every mount added another copy, so one document update ran the handler once per
+    // listener ever registered.
+    return () => coll.removeListener("update", onMediaUpdate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lokidb]);
 
@@ -220,14 +268,16 @@ export const useStore = () => {
         mediaType: [MediaType.PLAYLIST, MediaType.COLLECTION]
       }).then((res) => {
         if (res) {
-          res.getMediaByType.forEach((c) => {
-            if (!mediaColl.current || !playlistsColl.current) return;
+          runBulk(() =>
+            res.getMediaByType.forEach((c) => {
+              if (!mediaColl.current || !playlistsColl.current) return;
 
-            const mItem = mediaColl.current.findOne({ _id: c._id });
-            if (mItem) mediaColl.current.update({ ...mItem, ...c });
-            else mediaColl.current.insert(c);
-            playlistsColl.current.insert({ _id: c._id, name: c.name, items: [] });
-          });
+              const mItem = mediaColl.current.findOne({ _id: c._id });
+              if (mItem) mediaColl.current.update({ ...mItem, ...c });
+              else mediaColl.current.insert(c);
+              playlistsColl.current.insert({ _id: c._id, name: c.name, items: [] });
+            })
+          );
           setData(res.getMediaByType);
         }
       });
@@ -246,14 +296,16 @@ export const useStore = () => {
     })
       .then((res) => {
         if (res) {
-          res.getMediaByType.forEach((p) => {
-            if (!mediaColl.current || !playlistsColl.current) return;
+          runBulk(() =>
+            res.getMediaByType.forEach((p) => {
+              if (!mediaColl.current || !playlistsColl.current) return;
 
-            const mItem = mediaColl.current.findOne({ _id: p._id });
-            if (mItem) mediaColl.current.update({ ...mItem, ...p });
-            else mediaColl.current.insert(p);
-            playlistsColl.current.insert({ _id: p._id, name: p.name, items: [] });
-          });
+              const mItem = mediaColl.current.findOne({ _id: p._id });
+              if (mItem) mediaColl.current.update({ ...mItem, ...p });
+              else mediaColl.current.insert(p);
+              playlistsColl.current.insert({ _id: p._id, name: p.name, items: [] });
+            })
+          );
 
           setData(res.getMediaByType);
           setLoading(false);
@@ -294,6 +346,14 @@ export const useStore = () => {
       _id: vars.playlist.id
     });
 
+    // An album has no user-defined order: the server sorts it by the tracks' disk/track tags, so
+    // the cached item list is only a snapshot of that sort — and one cached by a build that asked
+    // for the album as a plain playlist is in the wrong order entirely. Re-fetch the whole cached
+    // window on the first load of an album and rebuild the list from the response, instead of
+    // short-circuiting on cache and leaving the stale order on screen. Offline the cache is all
+    // there is, so keep serving it rather than starting a request that can only fail.
+    const rebuildOrder = isOnline && vars.playlist.mediaType === MediaType.ALBUM && !vars.mediaID;
+
     // limit === 0 grabs the whole playlist/collection at once; show a dedicated sync indicator.
     if (vars.limit === 0) setSyncing(true);
 
@@ -306,7 +366,8 @@ export const useStore = () => {
 
     if (pList) {
       // limit === 0 forces a full re-fetch of the whole playlist, so never short-circuit on cache.
-      const changeListExists = pList.items.length && vars.mediaID === "" && vars.limit !== 0;
+      const changeListExists =
+        pList.items.length && vars.mediaID === "" && vars.limit !== 0 && !rebuildOrder;
       setData(resolveMedia(vars.playlist.id));
       setLoading(!changeListExists);
 
@@ -335,27 +396,40 @@ export const useStore = () => {
       return;
     }
 
-    fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, vars)
+    // Re-sorting a cached album covers everything already paged in, so ask for at least that
+    // many rows back — a plain page would drop the rest of the list off the screen.
+    const limit =
+      rebuildOrder && vars.limit !== 0
+        ? Math.max(pList?.items.length ?? 0, vars.limit)
+        : vars.limit;
+
+    fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
+      ...vars,
+      limit
+    })
       .then((res) => {
         if (res && mediaColl.current && playlistsColl.current) {
           // limit === 0 fetched the whole playlist, so there is nothing left to page in.
           finishedResults.current = vars.limit === 0 || res.getPlaylistMedia.length === 0;
 
-          res.getPlaylistMedia.forEach((m) => {
-            if (!mediaColl.current || !playlistsColl.current) return;
+          runBulk(() =>
+            res.getPlaylistMedia.forEach((m) => {
+              if (!mediaColl.current || !playlistsColl.current) return;
 
-            const mItem = mediaColl.current.findOne({ _id: m._id });
+              const mItem = mediaColl.current.findOne({ _id: m._id });
 
-            if (mItem) mediaColl.current.update({ ...mItem, ...m });
-            else mediaColl.current.insert(m);
-            pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
-          });
+              if (mItem) mediaColl.current.update({ ...mItem, ...m });
+              else mediaColl.current.insert(m);
+              pList && !pList.items.find((itm) => itm === m._id) && pList.items.push(m._id);
+            })
+          );
 
           // A full sync (limit === 0) returns the whole playlist in server order, so rebuild the
           // item list from the response instead of only appending new ids. This reflects items
           // added, removed, or reordered on the server rather than stacking new ones at the
           // bottom and leaving deleted ones behind.
-          if (pList && vars.limit === 0) pList.items = res.getPlaylistMedia.map((m) => m._id);
+          if (pList && (vars.limit === 0 || rebuildOrder))
+            pList.items = res.getPlaylistMedia.map((m) => m._id);
 
           pList && playlistsColl.current.update(pList);
 
@@ -394,8 +468,9 @@ export const useStore = () => {
     }
 
     // Re-request at least the window already paged in, so a refresh never shrinks the list the
-    // user is looking at back down to a single page.
-    const limit = vars.limit === 0 ? 0 : Math.max(pList.items.length, vars.limit);
+    // user is looking at back down to a single page — bounded by REFRESH_MAX_ROWS.
+    const limit =
+      vars.limit === 0 ? 0 : Math.min(Math.max(pList.items.length, vars.limit), REFRESH_MAX_ROWS);
 
     fetchGraphQL<GetPlaylistMediaData, GetPlaylistMediaVars>(getPlaylistMediaQuery, {
       ...vars,
@@ -405,18 +480,33 @@ export const useStore = () => {
       .then((res) => {
         if (!res || !mediaColl.current || !playlistsColl.current) return;
 
-        res.getPlaylistMedia.forEach((m) => {
-          if (!mediaColl.current) return;
+        runBulk(() =>
+          res.getPlaylistMedia.forEach((m) => {
+            if (!mediaColl.current) return;
 
-          const mItem = mediaColl.current.findOne({ _id: m._id });
+            const mItem = mediaColl.current.findOne({ _id: m._id });
 
-          if (mItem) mediaColl.current.update({ ...mItem, ...m });
-          else mediaColl.current.insert(m);
-        });
+            if (mItem) mediaColl.current.update({ ...mItem, ...m });
+            else mediaColl.current.insert(m);
+          })
+        );
 
         // Rebuild the item list from the response instead of appending to it, so items added,
         // removed or reordered on the server are all reflected.
-        pList.items = res.getPlaylistMedia.map((m) => m._id);
+        const refreshedIDs = res.getPlaylistMedia.map((m) => m._id);
+
+        // A response that exactly fills the limit means there is more past the refreshed window,
+        // so carry those cached rows across rather than truncating the list to the cap. A short
+        // response is the whole remainder, so anything still below it was deleted server-side and
+        // is meant to disappear. Ids the refresh pulled up into the window are dropped from the
+        // tail so they cannot show up twice.
+        const refreshed = new Set(refreshedIDs);
+        const tail =
+          limit !== 0 && refreshedIDs.length === limit
+            ? pList.items.slice(limit).filter((_id) => !refreshed.has(_id))
+            : [];
+
+        pList.items = [...refreshedIDs, ...tail];
         playlistsColl.current.update(pList);
 
         finishedResults.current = limit === 0 || res.getPlaylistMedia.length < limit;
@@ -978,13 +1068,15 @@ export const useStore = () => {
       )
         .then((res) => {
           if (res) {
-            res.search.forEach((m) => {
-              if (!mediaColl.current) return;
-              const mItem = mediaColl.current.findOne({ _id: m._id });
+            runBulk(() =>
+              res.search.forEach((m) => {
+                if (!mediaColl.current) return;
+                const mItem = mediaColl.current.findOne({ _id: m._id });
 
-              if (mItem) mediaColl.current.update({ ...mItem, ...m });
-              else mediaColl.current.insert(m);
-            });
+                if (mItem) mediaColl.current.update({ ...mItem, ...m });
+                else mediaColl.current.insert(m);
+              })
+            );
 
             setData([...new Map([...data, ...res.search].map((m) => [m._id, m])).values()]);
             setLoading(false);

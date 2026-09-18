@@ -39,7 +39,12 @@ const Playlist: React.FC = () => {
     mediaType?: string;
     revealID?: string;
   }>();
-  const inAlbum = Number(params.mediaType) === MediaType.ALBUM;
+  // The server derives a collection's row order from its type — a playlist/collection sorts by
+  // its stored fractional-index keys, an album by its disk/track tags — so every request has to
+  // carry the real mediaType. Navigation that doesn't pass one (the playlists list, the trash)
+  // is always a plain playlist.
+  const playlistMediaType = params.mediaType ? Number(params.mediaType) : MediaType.PLAYLIST;
+  const inAlbum = playlistMediaType === MediaType.ALBUM;
   const flatListRef = useRef<FlatList<MediaItemType>>(null);
   const [highlightId, setHighlightId] = useState("");
   // Index to reveal. Set once the target's collection has loaded; drives the FlatList's
@@ -82,7 +87,7 @@ const Playlist: React.FC = () => {
       playlist: {
         id: params.playlistId,
         name: params.name,
-        mediaType: MediaType.PLAYLIST
+        mediaType: playlistMediaType
       },
       limit: params.revealID && !cached ? 0 : 10,
       mediaID: ""
@@ -110,7 +115,7 @@ const Playlist: React.FC = () => {
       playlist: {
         id: params.playlistId,
         name: params.name,
-        mediaType: MediaType.PLAYLIST
+        mediaType: playlistMediaType
       },
       limit: 0,
       mediaID: ""
@@ -308,7 +313,7 @@ const Playlist: React.FC = () => {
                 playlist: {
                   id: params.playlistId,
                   name: params.name,
-                  mediaType: MediaType.PLAYLIST
+                  mediaType: playlistMediaType
                 },
                 limit: 10,
                 mediaID: ""
@@ -323,7 +328,7 @@ const Playlist: React.FC = () => {
             playlist: {
               id: params.playlistId,
               name: params.name,
-              mediaType: MediaType.PLAYLIST
+              mediaType: playlistMediaType
             },
             limit: 10,
             mediaID: media.slice(-1)[0]._id
