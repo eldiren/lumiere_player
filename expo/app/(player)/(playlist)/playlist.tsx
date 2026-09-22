@@ -18,7 +18,7 @@ import { useAppProvider } from "@/components/AppProvider";
 import { useRemote } from "@/components/RemoteProvider";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/components/AppStore";
-import { colors, objectId } from "@/utils";
+import { colors, headerIconColor, objectId } from "@/utils";
 
 // Rows are a fixed single-line height. A constant fallback keeps getItemLayout defined from the very
 // first render (measured value refines it) so the list always knows its full content height — without
@@ -199,23 +199,19 @@ const Playlist: React.FC = () => {
           headerRight: () =>
             isTrash ? (
               <TouchableOpacity onPress={handleEmptyTrash} disabled={!media.length}>
-                <MaterialIcons name="delete-sweep" size={24} color={colors.iconsZinc500} />
+                <MaterialIcons name="delete-sweep" size={24} color={headerIconColor} />
               </TouchableOpacity>
             ) : (
               <View className="flex flex-row items-center gap-4">
                 {syncing ? (
-                  <ActivityIndicator size="small" color={colors.iconsZinc500} />
+                  <ActivityIndicator size="small" color={headerIconColor} />
                 ) : (
                   <TouchableOpacity onPress={handleSyncAll}>
-                    <MaterialIcons name="cloud-sync" size={24} color={colors.iconsZinc500} />
+                    <MaterialIcons name="cloud-sync" size={24} color={headerIconColor} />
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity onPress={handleDownloadAll}>
-                  <MaterialIcons
-                    name="download-for-offline"
-                    size={24}
-                    color={colors.iconsZinc500}
-                  />
+                  <MaterialIcons name="download-for-offline" size={24} color={headerIconColor} />
                 </TouchableOpacity>
               </View>
             )
