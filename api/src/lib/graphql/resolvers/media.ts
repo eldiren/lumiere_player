@@ -27,6 +27,7 @@ import {
   addAlbum,
   MediaUpdateType,
   MediaType,
+  safePathSegment,
   type ListenBrainzTrackDictType
 } from "$lib/server/util/media";
 
@@ -121,15 +122,20 @@ const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
 
   let prefix = "/Music/";
 
-  if (!eArtistDel && (artistIdx > -1 || nArtistIdx > -1)) {
-    prefix += `${nArtistIdx > -1 ? updates[nArtistIdx].value : media.metadata[artistIdx].value}/`;
-  } else {
-    prefix += "Unknown Artist/";
-  }
+  // Every metadata value goes through safePathSegment(): a `/` in a title would
+  // otherwise invent a folder level and a `?` would cut the playback URL short.
+  const artist = !eArtistDel
+    ? safePathSegment(
+        nArtistIdx > -1 ? updates[nArtistIdx].value : media.metadata[artistIdx]?.value
+      )
+    : "";
+  const album = !eAlbumDel
+    ? safePathSegment(nAlbumIdx > -1 ? updates[nAlbumIdx].value : media.metadata[albumIdx]?.value)
+    : "";
 
-  if (!eAlbumDel && (albumIdx > -1 || nAlbumIdx > -1)) {
-    prefix += `${nAlbumIdx > -1 ? updates[nAlbumIdx].value : media.metadata[albumIdx].value}/`;
-  }
+  prefix += `${artist || "Unknown Artist"}/`;
+
+  if (album) prefix += `${album}/`;
 
   if (!eDiskNumberDel && (diskNumberIdx > -1 || nDiskNumberIdx > -1)) {
     prefix += `${nDiskNumberIdx > -1 ? updates[nDiskNumberIdx].value : media.metadata[diskNumberIdx].value}`;
@@ -141,7 +147,7 @@ const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
     prefix += `${String(mediaNum).padStart(2, "0")} `;
   }
 
-  prefix += `${nameIdx > -1 ? updates[nameIdx].value : media.name}.mp3`;
+  prefix += `${safePathSegment(nameIdx > -1 ? updates[nameIdx].value : media.name) || "Untitled"}.mp3`;
 
   return prefix;
 };
@@ -506,9 +512,9 @@ export class MediaResolvers {
     let media = trimmedQuery
       ? await runTextSearch(trimmedQuery)
       : await MediaModel.find({ acl: aclQuery })
-        .skip(offset)
-        .limit(limit)
-        .populate("parents.parent");
+          .skip(offset)
+          .limit(limit)
+          .populate("parents.parent");
 
     if (trimmedQuery && media.length < limit) {
       const fuzzyQuery = buildFuzzyQuery(trimmedQuery);

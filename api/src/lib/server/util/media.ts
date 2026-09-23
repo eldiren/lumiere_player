@@ -28,6 +28,24 @@ export const CollectionPositionType = {
   BACK: 1
 };
 
+// A stored path is handed to clients as a bare URL (`addLocation()` only prefixes
+// STORAGE_URL, it never encodes), so any character with a meaning in a URL or a
+// filesystem breaks the file: `?`/`#` truncate the URL, `%` starts an escape, `/`
+// and `\` invent folder levels, and `: * " < > |` are illegal on Windows. Spaces
+// are deliberately kept — they survive both fine and the layout depends on them.
+//
+// Separators become "-" so the words either side stay apart; the rest are
+// dropped. Keep this in sync with `scripts/fix-media-paths.mjs`, which repairs
+// paths written before this existed.
+export const safePathSegment = (value: unknown) =>
+  String(value ?? "")
+    .replace(/\s*[/\\:]+\s*/g, "-")
+    .replace(/[?#%*"<>|\u0000-\u001f]+/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.]+|[\s.]+$/g, "")
+    .slice(0, 150)
+    .trim();
+
 export type ListenBrainzTrackDictType = {
   track_name: string;
   media_player?: string;
