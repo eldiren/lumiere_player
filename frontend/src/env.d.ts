@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { Media, MediaAddType, MediaInput } from "./interfaces/media";
+import type { YtDlpStatus, YtDownloadJob, YtProbeResult, YtProgress } from "./interfaces/youtube";
 
 export type RemoteCommand =
   | { type: "playMedia"; mediaID: string }
@@ -44,7 +45,7 @@ declare global {
       onSyncMedia: (
         callback: (data: { processPath: string; addType: MediaAddType; files: string[] }) => void
       ) => void;
-      onYoutubeEntry: (callback: (processPath: string) => void) => void;
+      onYoutubeEntry: (callback: (data: { mediaDir: string }) => void) => void;
       onScreenshot: (callback: () => void) => void;
       invokeSaveScreenshot: (data: string) => Promise<void>;
       invokeLocalMediaPick: () => Promise<string>;
@@ -59,22 +60,22 @@ declare global {
         artist?: string;
         year?: number;
       }) => Promise<MediaInput[]>;
-      invokeYoutubeFetch: (data: {
-        processPath: string;
-        yID: string;
-        isPlaylist: boolean;
-        downloadMedia?: MediaInput[];
-      }) => Promise<MediaInput[]>;
-      invokeDownloadMedia: (data: {
-        id: string;
-        url: string;
-        location: string;
-      }) => Promise<string>;
+      invokeYtDlpStatus: () => Promise<YtDlpStatus>;
+      invokeYtDlpUpdate: () => Promise<YtDlpStatus>;
+      invokeYtDlpCheck: () => Promise<YtDlpStatus>;
+      invokeFfmpegInstall: () => Promise<YtDlpStatus>;
+      invokeReadClipboard: () => Promise<string>;
+      invokeYoutubePickFolder: (data: { defaultPath: string }) => Promise<string>;
+      invokeYoutubeProbe: (data: { url: string; noPlaylist: boolean }) => Promise<YtProbeResult>;
+      invokeYoutubeDownload: (data: YtDownloadJob) => Promise<MediaInput>;
+      invokeYoutubeCancel: (data: { jobID: string }) => Promise<void>;
+      onYtDlpStatus: (callback: (status: YtDlpStatus) => void) => void;
+      invokeDownloadMedia: (data: { id: string; url: string; location: string }) => Promise<string>;
       invokeClearDownload: (data: { location: string }) => Promise<boolean>;
       invokeResolveDownload: (data: { location: string; stored?: string }) => Promise<string>;
       invokeSaveTestRun: (data: Media[]) => Promise<void>;
       onAddMediaProgress: (callback: (data: { progress: number; file: string }) => void) => void;
-      onYoutubeProgress: (callback: (data: { vID: string; progress: number }) => void) => void;
+      onYoutubeProgress: (callback: (data: YtProgress) => void) => void;
       onDownloadProgress: (
         callback: (data: { id: string; loaded: number; total: number }) => void
       ) => void;

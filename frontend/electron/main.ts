@@ -1,9 +1,8 @@
-import { app, BrowserWindow, protocol, ipcMain, dialog, Menu, MenuItem } from "electron";
+import { app, BrowserWindow, protocol, ipcMain, dialog, Menu, MenuItem, clipboard } from "electron";
 import path from "path";
 import fs from "fs";
 import Store from "electron-store";
 import { Media, MediaAddType, MediaInput, MediaType } from "./interfaces/types.js";
-import sanitize from "sanitize-filename";
 import * as mime from "mime-types";
 import { IAudioMetadata, parseFile } from "music-metadata";
 import { randomUUID } from "crypto";
@@ -17,13 +16,22 @@ import {
   upsertKeyValue,
   isMac,
   encodeFromFile,
-  ytGetInfo,
-  ytDownload,
-  getFileExtension,
   LOCAL_FILE_SCHEME,
   toLocalFileUrl,
   localFileUrlToPath
 } from "./utils.js";
+import {
+  YtDownloadJob,
+  cancelDownload,
+  checkYtDlpUpdate,
+  downloadMedia,
+  ensureYtDlp,
+  getYtDlpStatus,
+  installFfmpeg,
+  installYtDlp,
+  onYtDlpStatus,
+  probeUrl
+} from "./ytdlp.js";
 
 const storage = new Store();
 const bonjour = new Bonjour();
@@ -127,6 +135,13 @@ app.on("ready", async () => {
       type: "lumiereplayer",
       port: REMOTE_PORT
     });
+
+    // Fetch yt-dlp on first run and look for a newer release; status changes are pushed
+    // to the renderer, which shows the update prompt.
+    onYtDlpStatus((status) => {
+      if (!mainWindow.isDestroyed()) mainWindow.webContents.send("onYtDlpStatus", status);
+    });
+    void ensureYtDlp();
 
     if (!remoteServer) {
       remoteServer = new WebSocketServer({ port: REMOTE_PORT });
@@ -355,22 +370,7 @@ app.on("ready", async () => {
           {
             label: "Add Youtube Video or Playlist",
             click: () => {
-              const localRoot = getLocalRoot();
-              if (!localRoot) {
-                dialog.showErrorBox("Not set", "You must set local media directory in preferences");
-                return;
-              }
-
-              dialog
-                .showOpenDialog({
-                  properties: ["openDirectory"],
-                  title: "Directory to download files"
-                })
-                .then((res) => {
-                  if (!res.canceled) {
-                    mainWindow.webContents.send("onYoutubeEntry", res.filePaths[0]);
-                  }
-                });
+              mainWindow.webContents.send("onYoutubeEntry", { mediaDir: getStoredLocalRoot() });
             }
           }
         ]
@@ -396,7 +396,7 @@ app.on("ready", async () => {
       responseHeaders: {
         ...details.responseHeaders,
         "Content-Security-Policy": [
-          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: blob: lofile:; connect-src * 'unsafe-inline' data: blob: lofile:;`
+          `default-src 'self' ${apiUrl} ${storageUrl} 'unsafe-inline' data: blob: lofile:; connect-src * 'unsafe-inline' data: blob: lofile:; img-src 'self' ${apiUrl} ${storageUrl} https: data: blob: lofile:;`
         ]
       }
     });
@@ -422,6 +422,14 @@ const getLocalRoot = (): string => {
   }
 
   return "";
+};
+
+// Unlike getLocalRoot this doesn't depend on a focused window, so long-running work (a
+// playlist download while the user is in another app) still sees the directory.
+const getStoredLocalRoot = (): string => {
+  const localRoot = storage.get("localMediaDir");
+
+  return typeof localRoot === "string" ? localRoot : "";
 };
 
 const getApiUrl = (): string => {
@@ -792,176 +800,46 @@ ipcMain.handle(
   }
 );
 
-ipcMain.handle(
-  "invokeYoutubeFetch",
-  async (
-    event,
-    data: {
-      yID: string;
-      isPlaylist: boolean;
-      processPath: string;
-      downloadMedia?: MediaInput[];
-    }
-  ) => {
-    const { yID, isPlaylist, processPath, downloadMedia } = data;
+ipcMain.handle("invokeYtDlpStatus", async () => getYtDlpStatus());
 
-    let ytMedia: MediaInput[] = [];
-    const localRoot = getLocalRoot();
+ipcMain.handle("invokeYtDlpUpdate", async () => {
+  await installYtDlp();
+  return checkYtDlpUpdate();
+});
 
-    if (downloadMedia) {
-      for (let idx = 0; idx < downloadMedia.length; idx++) {
-        const youtubeID = downloadMedia[idx].metadata.find((m) => m.name === "youtubeID")?.value;
+ipcMain.handle("invokeYtDlpCheck", async () => checkYtDlpUpdate());
 
-        if (youtubeID) {
-          try {
-            const ytInfo = await ytGetInfo(
-              app.getAppPath(),
-              `http://www.youtube.com/watch?v=${youtubeID}`
-            );
+ipcMain.handle("invokeFfmpegInstall", async () => installFfmpeg());
 
-            if (ytInfo._type === "playlist") throw new Error("Playlist instead of video");
+ipcMain.handle("invokeReadClipboard", async () => clipboard.readText());
 
-            const location = `${processPath.split(localRoot)[1]}/${sanitize(ytInfo.title)}.mp4`;
+ipcMain.handle("invokeYoutubePickFolder", async (event, data: { defaultPath: string }) => {
+  const res = await dialog.showOpenDialog({
+    properties: ["openDirectory", "createDirectory"],
+    defaultPath: data.defaultPath || getStoredLocalRoot() || undefined,
+    title: "Folder to save downloads"
+  });
 
-            const ext = getFileExtension(ytInfo.thumbnail);
-            const artLocation = `/artwork/${sanitize(ytInfo.title)}${ext}`;
+  return res.canceled ? "" : res.filePaths[0];
+});
 
-            ytMedia.push({
-              name: ytInfo.title,
-              artwork: [artLocation],
-              description: ytInfo.description || "",
-              dateAdded: new Date(ytInfo.timestamp * 1000),
-              bookmarks:
-                ytInfo.chapters?.map((c) => ({
-                  note: c.title,
-                  time: c.start_time
-                })) || [],
-              mediaType: MediaType.VideoTrack,
-              metadata: [
-                ...downloadMedia[idx].metadata,
-                {
-                  name: "location",
-                  value: location
-                },
-                {
-                  name: "year",
-                  value: new Date(ytInfo.timestamp * 1000).getFullYear()
-                }
-              ],
-              dateModified: new Date(),
-              rating: 0,
-              tags: ytInfo.tags
-            });
-
-            const res = await axios({
-              url: ytInfo.thumbnail,
-              method: "GET",
-              responseType: "stream"
-            });
-
-            const writer = fs.createWriteStream(localRoot + artLocation);
-            console.log(localRoot + artLocation);
-            res.data.pipe(writer);
-
-            await new Promise<void>((resolve, reject) => {
-              writer.on("finish", resolve);
-              writer.on("error", reject);
-            });
-
-            const code = await ytDownload(event, app.getAppPath(), youtubeID, localRoot + location);
-
-            if (!code) {
-              event.sender.send("onYoutubeProgress", {
-                vID: youtubeID,
-                progress: 1
-              });
-            }
-          } catch (err) {
-            console.log(err);
-          }
-        }
-      }
-
-      return ytMedia;
-    }
-
-    if (isPlaylist) {
-      try {
-        const ytPlaylist = await ytGetInfo(
-          app.getAppPath(),
-          `http://www.youtube.com/watch?v=${yID}`
-        );
-
-        if (ytPlaylist._type !== "playlist") throw new Error("Video instead of playlist");
-
-        ytMedia = ytPlaylist.entries.map((itm, idx) => ({
-          rating: 0,
-          name: itm.title,
-          bookmarks: [],
-          mediaType: MediaType.VideoTrack,
-          description: "",
-          artwork: [],
-          metadata: [
-            {
-              name: "artist",
-              value: itm.uploader
-            },
-            {
-              name: "youtubeID",
-              value: itm.id
-            },
-            { name: "album", value: ytPlaylist.title },
-            { name: "mediaNumber", value: idx + 1 },
-            { name: "mediaCount", value: ytPlaylist.entries.length }
-          ],
-          dateAdded: new Date(),
-          tags: [],
-          dateModified: new Date()
-        }));
-      } catch (err) {
-        console.log(err);
-      }
-    } else {
-      try {
-        const res = await ytGetInfo(app.getAppPath(), `http://www.youtube.com/watch?v=${yID}`);
-
-        if (res._type === "playlist") throw new Error("Playlist instead of video");
-
-        ytMedia = [
-          {
-            name: res.title,
-            artwork: [],
-            description: res.description || "",
-            dateAdded: new Date(res.timestamp * 1000),
-            bookmarks:
-              res.chapters?.map((c) => ({
-                note: c.title,
-                time: c.start_time
-              })) || [],
-            mediaType: MediaType.VideoTrack,
-            metadata: [
-              {
-                name: "artist",
-                value: res.uploader
-              },
-              {
-                name: "youtubeID",
-                value: res.id
-              }
-            ],
-            dateModified: new Date(),
-            rating: 0,
-            tags: res.tags ? res.tags : []
-          }
-        ];
-      } catch (err) {
-        console.log(err);
-      }
-    }
-
-    return ytMedia;
-  }
+ipcMain.handle("invokeYoutubeProbe", async (event, data: { url: string; noPlaylist: boolean }) =>
+  probeUrl(data.url, data.noPlaylist)
 );
+
+ipcMain.handle("invokeYoutubeDownload", async (event, job: YtDownloadJob) => {
+  const localRoot = getStoredLocalRoot();
+
+  if (!localRoot) throw new Error("Local media directory is not set");
+
+  return downloadMedia(job, localRoot, (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send("onYoutubeProgress", progress);
+  });
+});
+
+ipcMain.handle("invokeYoutubeCancel", async (event, data: { jobID: string }) => {
+  cancelDownload(data.jobID);
+});
 
 ipcMain.handle("invokeSaveTestRun", async (event, data: Media[]) => {
   dialog.showSaveDialog({ filters: [{ name: "JSON", extensions: ["json"] }] }).then((res) => {

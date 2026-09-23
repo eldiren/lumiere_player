@@ -49,6 +49,7 @@ import {
   emptyTrashMutation
 } from "../graphql";
 
+import type { YtDlpStatus } from "../interfaces/youtube";
 import toast from "svelte-french-toast";
 
 import {
@@ -161,6 +162,42 @@ export const storageUrl = writable(localStorage.getItem("storageUrl") || "");
 export const listenBrainzToken = writable(localStorage.getItem("listenBrainzToken") || "");
 export const mediaDir = writable(localStorage.getItem("mediaDir") || "");
 export const remoteAddress = writable("");
+
+// yt-dlp lives in the desktop app's main process; this mirrors its install/update state
+// for the YouTube dialog and Preferences.
+export const ytDlpStatus = writable<YtDlpStatus>({
+  state: "missing",
+  version: "",
+  latest: "",
+  updateAvailable: false,
+  progress: 0,
+  error: "",
+  ffmpeg: false,
+  ffmpegState: "missing",
+  ffmpegSource: "",
+  ffmpegProgress: 0,
+  ffmpegError: ""
+});
+
+export const updateYtDlp = async () => {
+  if (typeof window.api === "undefined") return;
+
+  const status = await window.api.invokeYtDlpUpdate();
+  ytDlpStatus.set(status);
+
+  if (status.error) toast.error(status.error);
+  else toast.success(`yt-dlp updated to ${status.version}`);
+};
+
+export const installFfmpeg = async () => {
+  if (typeof window.api === "undefined") return;
+
+  const status = await window.api.invokeFfmpegInstall();
+  ytDlpStatus.set(status);
+
+  if (status.ffmpegError) toast.error(status.ffmpegError);
+  else toast.success("ffmpeg installed");
+};
 export const activeView = writable<"media" | "recommendations">("recommendations");
 
 // Offline queue telemetry for the UI: how many mutations are waiting to be replayed,

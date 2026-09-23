@@ -148,15 +148,22 @@ export const addAlbum = async (media: Media[]) => {
       });
 
       if (!albumMedia) {
+        // Tracks downloaded from a YouTube playlist carry its ID; the album made for the
+        // playlist records it as its own youtubeID.
+        const playlistID = media[i].metadata?.find((m) => m.name === "youtubePlaylistID")?.value;
+
         const nAlbumID = await MediaModel.collection.insertOne({
           dateModified: new Date(),
           dateAdded: new Date(),
           mediaType: MediaType.ALBUM,
           rating: 0,
           name: album.value,
-          metadata: media[i].metadata?.filter((m) =>
-            ["artist", "artworkCount", "year"].includes(m.name)
-          ),
+          metadata: [
+            ...(media[i].metadata?.filter((m) =>
+              ["artist", "artworkCount", "year"].includes(m.name)
+            ) ?? []),
+            ...(playlistID ? [{ name: "youtubeID", value: playlistID }] : [])
+          ],
           tags: [],
           parents: [],
           bookmarks: [],
