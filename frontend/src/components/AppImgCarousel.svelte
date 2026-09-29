@@ -29,17 +29,19 @@
     loadingArt = loadingArt.filter((id) => id !== notificationId);
   });
 
-  const processFiles = (files: File[]) => {
+  // `asCover` uploads a single image under the `_cover` key and puts it first, replacing
+  // whatever cover the list had, instead of appending it as extra artwork.
+  const processFiles = (files: File[], asCover = false) => {
     if (!files.length) return;
 
     let pFiles: { fName: string; file: any }[] = [];
 
-    files.forEach((file: File, idx) => {
+    (asCover ? files.slice(0, 1) : files).forEach((file: File, idx) => {
       if (file.type.startsWith("image/")) {
         const ext = file.type.split("/").slice(-1);
         // Only the very first image claims the `_cover` key; anything added on top of an
         // existing image gets its own `_meta` key, otherwise it would overwrite the cover.
-        const position = artList.length + idx;
+        const position = asCover ? 0 : artList.length + idx;
 
         pFiles.push({
           fName: position >= 1 ? `${id}_meta${position - 1}.${ext}` : `${id}_cover.${ext}`,
@@ -48,21 +50,26 @@
       }
     });
 
+    if (!pFiles.length) return;
+
     fetchGraphQL<CreateArtUrlsMutationData, CreateArtUrlsMutationVars>(createArtUrlsMutation, {
       fileNames: pFiles.map((f) => f.fName)
     }).then((res) => {
       if (res) {
         // Each notification carries the artwork list as it will stand once that upload
         // lands, so a batch doesn't have earlier files dropped by the last one to finish.
-        const pending = artList.map((a) => {
-          let fName = a.fileName.split("/artwork/").slice(-1)[0];
-          return `/artwork/${fName}`;
-        });
+        const pending = artList
+          .map((a) => {
+            let fName = a.fileName.split("/artwork/").slice(-1)[0];
+            return `/artwork/${fName}`;
+          })
+          .filter((a) => !asCover || !a.includes(`${id}_cover.`));
 
         res.createArtUrls.forEach((url, idx) => {
           const id = crypto.randomUUID();
 
-          pending.push(`/artwork/queue/${pFiles[idx].fName}`);
+          if (asCover) pending.unshift(`/artwork/queue/${pFiles[idx].fName}`);
+          else pending.push(`/artwork/queue/${pFiles[idx].fName}`);
 
           navNotifications.addNavNotification({
             id,
@@ -86,6 +93,8 @@
       }
     });
   };
+
+  export const setCover = (file: File) => processFiles([file], true);
 
   const handleDrop = (e: DragEvent) => {
     e.preventDefault();

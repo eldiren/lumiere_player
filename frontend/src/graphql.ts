@@ -274,6 +274,25 @@ export const createArtUrlsMutation = gql`
   }
 `;
 
+export const findArtworkQuery = gql`
+  query findArtwork($album: String!, $artist: String) {
+    findArtwork(album: $album, artist: $artist) {
+      url
+      thumbnail
+      source
+      title
+      artist
+      size
+    }
+  }
+`;
+
+export const fetchArtworkQuery = gql`
+  query fetchArtwork($url: String!) {
+    fetchArtwork(url: $url)
+  }
+`;
+
 export const createSubtitleUrlsMutation = gql`
   mutation createSubtitleUrls($fileNames: [String]!) {
     createSubtitleUrls(fileNames: $fileNames)

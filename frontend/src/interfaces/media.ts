@@ -176,6 +176,32 @@ export type CreateArtUrlsMutationVars = {
   fileNames: string[];
 };
 
+export type ArtworkCandidate = {
+  url: string;
+  thumbnail: string;
+  source: string;
+  title: string;
+  artist: string;
+  size: number;
+};
+
+export type FindArtworkQueryData = {
+  findArtwork: ArtworkCandidate[];
+};
+
+export type FindArtworkQueryVars = {
+  album: string;
+  artist?: string;
+};
+
+export type FetchArtworkQueryData = {
+  fetchArtwork: string;
+};
+
+export type FetchArtworkQueryVars = {
+  url: string;
+};
+
 export type CreateSubtitleUrlsMutationData = {
   createSubtitleUrls: string[];
 };

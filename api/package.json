@@ -1,11 +1,12 @@
 {
   "name": "lumiereplayerapi",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "scripts": {
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "fix:album-art": "node --env-file=.env scripts/fix-placeholder-album-art.mjs",
     "fix:paths": "node --env-file=.env scripts/fix-media-paths.mjs",
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
