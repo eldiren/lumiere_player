@@ -1,0 +1,1294 @@
+//! Media playback. The web client leaned on a `<video>` element; natively the same job is
+//! done by AVFoundation on macOS — one `AVPlayer` for audio and video, local files and
+//! remote streams alike. Decoded video frames are handed to GPUI as `CVPixelBuffer`s and
+//! painted through its `surface` element, so the video sits inside the normal UI tree.
+//!
+//! Linux and Windows use the ffmpeg backend at the bottom: `ffmpeg` processes decode to raw
+//! PCM and BGRA over pipes, `cpal` plays the audio (and is the clock), and the frames are
+//! painted through GPUI's `img` element. macOS falls back to the same backend for whatever
+//! AVFoundation cannot decode (VP9, Opus, AV1, Matroska/WebM...).
+
+use std::sync::Arc;
+
+use gpui_kit::RenderImage;
+
+/// A decoded video frame, in whichever form the backend that made it produces.
+#[derive(Clone)]
+pub enum VideoFrame {
+    /// An AVFoundation pixel buffer, painted through GPUI's `surface` element.
+    #[cfg(target_os = "macos")]
+    Surface(core_video::pixel_buffer::CVPixelBuffer),
+    /// A BGRA image from the ffmpeg backend, painted through `img`.
+    Image(Arc<RenderImage>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemStatus {
+    /// Nothing loaded, or still loading.
+    Unknown,
+    Ready,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeControl {
+    Paused,
+    /// Wants to play but is waiting on data (buffering).
+    Waiting,
+    Playing,
+}
+
+#[cfg(target_os = "macos")]
+pub use fallback::Player;
+
+#[cfg(not(target_os = "macos"))]
+pub use ffmpeg::Player;
+
+/// macOS: AVFoundation first, for its hardware decoding and its handling of streams, with
+/// the ffmpeg backend taking over a source AVFoundation cannot open or fully decode.
+#[cfg(target_os = "macos")]
+mod fallback {
+    use std::collections::HashSet;
+
+    use super::{ItemStatus, TimeControl, VideoFrame, ffmpeg, macos};
+    use crate::ytdlp::media_tool;
+
+    pub struct Player {
+        native: macos::Player,
+        // Only exists while it is the one playing: its output stream keeps the audio
+        // device running.
+        ffmpeg: Option<ffmpeg::Player>,
+        source: String,
+        // AVFoundation got the current source going, so a later failure is a real one
+        // (a network drop, say) for the usual recovery rather than a reason to switch.
+        native_ready: bool,
+        // Sources only ffmpeg could play, which go straight to it the next time.
+        unsupported: HashSet<String>,
+        volume: f32,
+        muted: bool,
+        rate: f32,
+    }
+
+    impl Player {
+        /// Must be created — and only ever used — on the main thread.
+        pub fn new() -> Self {
+            Self {
+                native: macos::Player::new(),
+                ffmpeg: None,
+                source: String::new(),
+                native_ready: false,
+                unsupported: HashSet::new(),
+                volume: 1.0,
+                muted: false,
+                rate: 1.0,
+            }
+        }
+
+        // Hand the current source to ffmpeg. False when ffmpeg isn't available (it is
+        // downloaded at startup when the system has none), leaving AVFoundation's verdict.
+        fn switch_to_ffmpeg(&mut self) -> bool {
+            if media_tool("ffmpeg").is_none() || media_tool("ffprobe").is_none() {
+                return false;
+            }
+
+            self.native.clear();
+
+            let mut player = ffmpeg::Player::new();
+            player.set_volume(self.volume);
+            player.set_muted(self.muted);
+            player.set_rate(self.rate, false);
+            player.set_source(&self.source, true);
+
+            self.ffmpeg = Some(player);
+            true
+        }
+
+        pub fn set_source(&mut self, source: &str, is_file: bool) -> bool {
+            self.ffmpeg = None;
+            self.native_ready = false;
+            self.source = source.to_string();
+
+            if self.unsupported.contains(source) && self.switch_to_ffmpeg() {
+                return true;
+            }
+
+            self.native.set_source(source, is_file)
+        }
+
+        pub fn clear(&mut self) {
+            self.ffmpeg = None;
+            self.native_ready = false;
+            self.source.clear();
+            self.native.clear();
+        }
+
+        pub fn play(&mut self) {
+            match &mut self.ffmpeg {
+                Some(player) => player.play(),
+                None => self.native.play(),
+            }
+        }
+
+        pub fn pause(&mut self) {
+            match &mut self.ffmpeg {
+                Some(player) => player.pause(),
+                None => self.native.pause(),
+            }
+        }
+
+        pub fn seek(&mut self, seconds_from_start: f64) {
+            match &mut self.ffmpeg {
+                Some(player) => player.seek(seconds_from_start),
+                None => self.native.seek(seconds_from_start),
+            }
+        }
+
+        pub fn set_volume(&mut self, volume: f32) {
+            self.volume = volume;
+            match &mut self.ffmpeg {
+                Some(player) => player.set_volume(volume),
+                None => self.native.set_volume(volume),
+            }
+        }
+
+        pub fn set_muted(&mut self, muted: bool) {
+            self.muted = muted;
+            match &mut self.ffmpeg {
+                Some(player) => player.set_muted(muted),
+                None => self.native.set_muted(muted),
+            }
+        }
+
+        pub fn set_rate(&mut self, rate: f32, playing: bool) {
+            self.rate = rate;
+            match &mut self.ffmpeg {
+                Some(player) => player.set_rate(rate, playing),
+                None => self.native.set_rate(rate, playing),
+            }
+        }
+
+        pub fn current_time(&self) -> f64 {
+            match &self.ffmpeg {
+                Some(player) => player.current_time(),
+                None => self.native.current_time(),
+            }
+        }
+
+        pub fn duration(&self) -> f64 {
+            match &self.ffmpeg {
+                Some(player) => player.duration(),
+                None => self.native.duration(),
+            }
+        }
+
+        /// Also where the switch happens: AVFoundation failing to open the source, or
+        /// readying it with a track it has no decoder for, hands it to ffmpeg. The store
+        /// sees `Unknown` meanwhile, so it is only told `Ready` by the backend that plays.
+        pub fn status(&mut self) -> ItemStatus {
+            if let Some(player) = &self.ffmpeg {
+                let status = player.status();
+                if status == ItemStatus::Ready {
+                    self.unsupported.insert(self.source.clone());
+                }
+                return status;
+            }
+
+            let status = self.native.status();
+            let unplayable = !self.native_ready
+                && match status {
+                    ItemStatus::Failed => true,
+                    ItemStatus::Ready => !self.native.decodes_all_tracks(),
+                    ItemStatus::Unknown => false,
+                };
+
+            if unplayable && !self.source.is_empty() && self.switch_to_ffmpeg() {
+                return ItemStatus::Unknown;
+            }
+
+            if status == ItemStatus::Ready {
+                self.native_ready = true;
+            }
+
+            status
+        }
+
+        pub fn time_control(&self) -> TimeControl {
+            match &self.ffmpeg {
+                Some(player) => player.time_control(),
+                None => self.native.time_control(),
+            }
+        }
+
+        pub fn video_frame(&mut self) -> Option<VideoFrame> {
+            match &mut self.ffmpeg {
+                Some(player) => player.video_frame(),
+                None => self.native.video_frame(),
+            }
+        }
+
+        pub fn snapshot(&mut self) -> Option<image::RgbImage> {
+            match &mut self.ffmpeg {
+                Some(player) => player.snapshot(),
+                None => self.native.snapshot(),
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use core_foundation::base::TCFType;
+    use core_video::pixel_buffer::{
+        CVPixelBuffer, CVPixelBufferRef, kCVPixelBufferLock_ReadOnly,
+    };
+    use objc2::{AnyThread, MainThreadMarker};
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2_av_foundation::{
+        AVMediaTypeAudio, AVMediaTypeVideo, AVPlayer, AVPlayerItem, AVPlayerItemStatus,
+        AVPlayerItemVideoOutput, AVPlayerTimeControlStatus,
+    };
+    use objc2_core_media::CMTime;
+    use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
+
+    use super::{ItemStatus, TimeControl, VideoFrame};
+
+    // kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ('420f') — the one format GPUI's
+    // Metal renderer accepts for surfaces.
+    const PIXEL_FORMAT_420F: u32 = 0x3432_3066;
+    const TIMESCALE: i32 = 600;
+
+    pub struct Player {
+        player: Retained<AVPlayer>,
+        output: Option<Retained<AVPlayerItemVideoOutput>>,
+        frame: Option<CVPixelBuffer>,
+        rate: f32,
+    }
+
+    fn seconds(time: CMTime) -> f64 {
+        let seconds = unsafe { time.seconds() };
+        if seconds.is_finite() { seconds } else { 0.0 }
+    }
+
+    fn time(seconds: f64) -> CMTime {
+        unsafe { CMTime::with_seconds(seconds.max(0.0), TIMESCALE) }
+    }
+
+    impl Player {
+        /// Must be created — and only ever used — on the main thread.
+        pub fn new() -> Self {
+            let mtm = MainThreadMarker::new().expect("the player lives on the main thread");
+            let player = unsafe { AVPlayer::new(mtm) };
+
+            Self {
+                player,
+                output: None,
+                frame: None,
+                rate: 1.0,
+            }
+        }
+
+        fn video_output() -> Retained<AVPlayerItemVideoOutput> {
+            let format: Retained<AnyObject> =
+                unsafe { Retained::cast_unchecked(NSNumber::new_u32(PIXEL_FORMAT_420F)) };
+            let metal: Retained<AnyObject> =
+                unsafe { Retained::cast_unchecked(NSNumber::new_bool(true)) };
+
+            // kCVPixelBufferPixelFormatTypeKey / kCVPixelBufferMetalCompatibilityKey.
+            let attributes: Retained<NSDictionary<NSString, AnyObject>> =
+                NSDictionary::from_retained_objects(
+                    &[
+                        &*NSString::from_str("PixelFormatType"),
+                        &*NSString::from_str("MetalCompatibility"),
+                    ],
+                    &[format, metal],
+                );
+
+            unsafe {
+                AVPlayerItemVideoOutput::initWithPixelBufferAttributes(
+                    AVPlayerItemVideoOutput::alloc(),
+                    Some(&attributes),
+                )
+            }
+        }
+
+        /// Load a remote URL or an absolute path on disk. Returns false when the source
+        /// cannot even be expressed as a URL.
+        pub fn set_source(&mut self, source: &str, is_file: bool) -> bool {
+            let mtm = MainThreadMarker::new().expect("the player lives on the main thread");
+
+            self.frame = None;
+            self.output = None;
+
+            let url = if is_file {
+                Some(NSURL::fileURLWithPath(&NSString::from_str(source)))
+            } else {
+                NSURL::URLWithString(&NSString::from_str(source))
+            };
+
+            let Some(url) = url else {
+                unsafe { self.player.replaceCurrentItemWithPlayerItem(None) };
+                return false;
+            };
+
+            unsafe {
+                let item = AVPlayerItem::playerItemWithURL(&url, mtm);
+                let output = Self::video_output();
+
+                item.addOutput(&output);
+                self.player.replaceCurrentItemWithPlayerItem(Some(&item));
+                self.output = Some(output);
+            }
+
+            true
+        }
+
+        pub fn clear(&mut self) {
+            self.frame = None;
+            self.output = None;
+            unsafe { self.player.replaceCurrentItemWithPlayerItem(None) };
+        }
+
+        pub fn play(&mut self) {
+            unsafe {
+                self.player.play();
+                // `play` always starts at 1x; put the chosen speed back.
+                if (self.rate - 1.0).abs() > f32::EPSILON {
+                    self.player.setRate(self.rate);
+                }
+            }
+        }
+
+        pub fn pause(&mut self) {
+            unsafe { self.player.pause() };
+        }
+
+        pub fn seek(&mut self, seconds_from_start: f64) {
+            let zero = time(0.0);
+            unsafe {
+                self.player.seekToTime_toleranceBefore_toleranceAfter(
+                    time(seconds_from_start),
+                    zero,
+                    zero,
+                );
+            }
+        }
+
+        pub fn set_volume(&mut self, volume: f32) {
+            unsafe { self.player.setVolume(volume.clamp(0.0, 1.0)) };
+        }
+
+        pub fn set_muted(&mut self, muted: bool) {
+            unsafe { self.player.setMuted(muted) };
+        }
+
+        /// Takes effect immediately when playing, and is re-applied on the next `play`.
+        pub fn set_rate(&mut self, rate: f32, playing: bool) {
+            self.rate = rate;
+            if playing {
+                unsafe { self.player.setRate(rate) };
+            }
+        }
+
+        pub fn current_time(&self) -> f64 {
+            seconds(unsafe { self.player.currentTime() })
+        }
+
+        pub fn duration(&self) -> f64 {
+            unsafe { self.player.currentItem() }
+                .map(|item| seconds(unsafe { item.duration() }))
+                .unwrap_or(0.0)
+        }
+
+        pub fn status(&self) -> ItemStatus {
+            match unsafe { self.player.currentItem() }.map(|item| unsafe { item.status() }) {
+                Some(AVPlayerItemStatus::ReadyToPlay) => ItemStatus::Ready,
+                Some(AVPlayerItemStatus::Failed) => ItemStatus::Failed,
+                _ => ItemStatus::Unknown,
+            }
+        }
+
+        pub fn time_control(&self) -> TimeControl {
+            match unsafe { self.player.timeControlStatus() } {
+                AVPlayerTimeControlStatus::Playing => TimeControl::Playing,
+                AVPlayerTimeControlStatus::WaitingToPlayAtSpecifiedRate => TimeControl::Waiting,
+                _ => TimeControl::Paused,
+            }
+        }
+
+        /// Whether AVFoundation can decode every audio and video track of a ready item. A
+        /// file whose video it has no decoder for still readies, and plays only the audio.
+        pub fn decodes_all_tracks(&self) -> bool {
+            let Some(item) = (unsafe { self.player.currentItem() }) else {
+                return true;
+            };
+            let kinds = unsafe { [AVMediaTypeAudio, AVMediaTypeVideo] };
+
+            unsafe { item.tracks() }.iter().all(|track| {
+                let Some(asset) = (unsafe { track.assetTrack() }) else {
+                    return true;
+                };
+                let kind = unsafe { asset.mediaType() };
+                let audiovisual = kinds.into_iter().flatten().any(|av| kind.isEqualToString(av));
+
+                !audiovisual || unsafe { asset.isPlayable() }
+            })
+        }
+
+        /// The most recent decoded video frame, pulling a newer one if the decoder has it.
+        /// `None` for audio, or before the first frame arrives.
+        pub fn video_frame(&mut self) -> Option<VideoFrame> {
+            self.pixel_buffer().map(VideoFrame::Surface)
+        }
+
+        fn pixel_buffer(&mut self) -> Option<CVPixelBuffer> {
+            if let Some(output) = &self.output {
+                unsafe {
+                    let now = self.player.currentTime();
+
+                    if output.hasNewPixelBufferForItemTime(now)
+                        && let Some(buffer) = output
+                            .copyPixelBufferForItemTime_itemTimeForDisplay(now, std::ptr::null_mut())
+                    {
+                        // Ownership of the +1 reference moves to the CoreFoundation wrapper
+                        // GPUI's renderer takes.
+                        let raw = Retained::into_raw(buffer) as CVPixelBufferRef;
+                        self.frame = Some(CVPixelBuffer::wrap_under_create_rule(raw));
+                    }
+                }
+            }
+
+            self.frame.clone()
+        }
+
+        /// The frame on screen as RGB, for saving a screenshot.
+        pub fn snapshot(&mut self) -> Option<image::RgbImage> {
+            let frame = self.pixel_buffer()?;
+
+            if frame.lock_base_address(kCVPixelBufferLock_ReadOnly) != 0 {
+                return None;
+            }
+
+            let width = frame.get_width();
+            let height = frame.get_height();
+            let mut rgb = image::RgbImage::new(width as u32, height as u32);
+
+            // The buffer is bi-planar full-range YCbCr: a luma plane, then interleaved
+            // half-resolution chroma. HD material is BT.709, anything smaller BT.601.
+            let (cr_r, cb_g, cr_g, cb_b) = if height >= 720 {
+                (1.5748, 0.1873, 0.4681, 1.8556)
+            } else {
+                (1.402, 0.344_136, 0.714_136, 1.772)
+            };
+
+            unsafe {
+                let luma = frame.get_base_address_of_plane(0) as *const u8;
+                let chroma = frame.get_base_address_of_plane(1) as *const u8;
+                let luma_stride = frame.get_bytes_per_row_of_plane(0);
+                let chroma_stride = frame.get_bytes_per_row_of_plane(1);
+
+                if !luma.is_null() && !chroma.is_null() {
+                    for y in 0..height {
+                        let luma_row = luma.add(y * luma_stride);
+                        let chroma_row = chroma.add((y / 2) * chroma_stride);
+
+                        for x in 0..width {
+                            let luminance = *luma_row.add(x) as f32;
+                            let cb = *chroma_row.add((x / 2) * 2) as f32 - 128.;
+                            let cr = *chroma_row.add((x / 2) * 2 + 1) as f32 - 128.;
+
+                            rgb.put_pixel(
+                                x as u32,
+                                y as u32,
+                                image::Rgb([
+                                    (luminance + cr_r * cr).clamp(0., 255.) as u8,
+                                    (luminance - cb_g * cb - cr_g * cr).clamp(0., 255.) as u8,
+                                    (luminance + cb_b * cb).clamp(0., 255.) as u8,
+                                ]),
+                            );
+                        }
+                    }
+                }
+            }
+
+            frame.unlock_base_address(kCVPixelBufferLock_ReadOnly);
+
+            Some(rgb)
+        }
+    }
+}
+
+mod ffmpeg {
+    use std::collections::VecDeque;
+    use std::io::Read;
+    use std::path::PathBuf;
+    use std::process::{Child, ChildStdout, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+    use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+    use std::time::{Duration, Instant};
+
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use gpui_kit::RenderImage;
+
+    use super::{ItemStatus, TimeControl, VideoFrame};
+    use crate::ytdlp::media_tool;
+
+    // Decoded video is scaled down to fit this; anything larger only costs pipe throughput.
+    const MAX_WIDTH: f64 = 1920.;
+    const MAX_HEIGHT: f64 = 1080.;
+    // How much decoded audio is kept ahead of the playhead.
+    const AUDIO_BUFFER_SECONDS: usize = 1;
+    // A frame this far behind the clock is skipped rather than shown.
+    const LATE_FRAME: f64 = 0.1;
+    // A stream ending this far short of its duration died instead of finishing.
+    const EARLY_END: f64 = 3.0;
+
+    #[derive(Clone, Copy)]
+    struct Video {
+        width: u32,
+        height: u32,
+        fps: f64,
+    }
+
+    #[derive(Clone, Copy)]
+    struct Info {
+        duration: f64,
+        has_audio: bool,
+        video: Option<Video>,
+    }
+
+    struct State {
+        source: String,
+        info: Option<Info>,
+        failed: bool,
+        // Where the running decoders were started, in media seconds.
+        base: f64,
+        rate: f32,
+        children: Vec<Child>,
+        // Whether the audio device is the clock; otherwise the wall clock below is.
+        audio_clock: bool,
+        wall_elapsed: f64,
+        wall_since: Option<Instant>,
+        video_ended: bool,
+        frame: Option<Arc<RenderImage>>,
+    }
+
+    #[derive(Default)]
+    struct AudioBuffer {
+        samples: VecDeque<f32>,
+        generation: u64,
+        // Samples handed to the device since the decoders were started.
+        played: u64,
+        ended: bool,
+    }
+
+    struct Shared {
+        state: Mutex<State>,
+        audio: Mutex<AudioBuffer>,
+        audio_space: Condvar,
+        // Bumped on every load, seek and clear; decoder threads of an older one retire.
+        generation: AtomicU64,
+        playing: AtomicBool,
+        muted: AtomicBool,
+        volume: AtomicU32,
+    }
+
+    pub struct Player {
+        shared: Arc<Shared>,
+        // Keeps the output device open; `None` when there is no usable device.
+        stream: Option<cpal::Stream>,
+        sample_rate: u32,
+        channels: u16,
+    }
+
+    fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+        mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn command(tool: &PathBuf) -> Command {
+        let mut command = Command::new(tool);
+        command.stdin(Stdio::null()).stderr(Stdio::null());
+
+        // CREATE_NO_WINDOW: no console flashing up behind the app.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+
+        command
+    }
+
+    fn fraction(value: &str) -> f64 {
+        let mut parts = value.split(['/', ':']);
+        let numerator: f64 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
+        let denominator: f64 = parts.next().and_then(|d| d.parse().ok()).unwrap_or(1.0);
+
+        if denominator > 0.0 { numerator / denominator } else { 0.0 }
+    }
+
+    // Ask ffprobe what the source holds. `None` when it cannot be opened at all.
+    fn probe(source: &str) -> Option<Info> {
+        let output = command(&media_tool("ffprobe")?)
+            .args(["-v", "error", "-of", "json", "-show_entries"])
+            .arg(
+                "format=duration:stream=codec_type,width,height,avg_frame_rate,\
+                 sample_aspect_ratio:stream_disposition=attached_pic",
+            )
+            .arg(source)
+            .output()
+            .ok()?;
+
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+        let streams = json["streams"].as_array()?;
+
+        let has_audio = streams.iter().any(|stream| stream["codec_type"] == "audio");
+
+        // Cover art embedded in an audio file shows up as a one-frame video stream.
+        let video = streams
+            .iter()
+            .find(|stream| {
+                stream["codec_type"] == "video" && stream["disposition"]["attached_pic"] != 1
+            })
+            .and_then(|stream| {
+                let aspect = match fraction(stream["sample_aspect_ratio"].as_str().unwrap_or("")) {
+                    aspect if aspect > 0.0 => aspect,
+                    _ => 1.0,
+                };
+                let width = stream["width"].as_f64()? * aspect;
+                let height = stream["height"].as_f64()?;
+                let fps = fraction(stream["avg_frame_rate"].as_str().unwrap_or(""));
+
+                if width < 2.0 || height < 2.0 {
+                    return None;
+                }
+
+                let scale = (MAX_WIDTH / width).min(MAX_HEIGHT / height).min(1.0);
+                // Even dimensions, as the scaler prefers.
+                let even = |value: f64| ((value * scale / 2.0).round() as u32).max(1) * 2;
+
+                Some(Video {
+                    width: even(width),
+                    height: even(height),
+                    fps: if fps > 0.0 { fps.min(60.0) } else { 25.0 },
+                })
+            });
+
+        if !has_audio && video.is_none() {
+            return None;
+        }
+
+        Some(Info {
+            duration: json["format"]["duration"]
+                .as_str()
+                .and_then(|duration| duration.parse().ok())
+                .unwrap_or(0.0),
+            has_audio,
+            video,
+        })
+    }
+
+    impl Shared {
+        fn is_current(&self, generation: u64) -> bool {
+            self.generation.load(Ordering::SeqCst) == generation
+        }
+
+        // Media seconds played since the decoders were started, before the rate is applied.
+        fn elapsed(&self, state: &State, sample_rate: u32, channels: u16) -> f64 {
+            if state.audio_clock {
+                lock(&self.audio).played as f64 / (sample_rate as f64 * channels as f64)
+            } else {
+                state.wall_elapsed
+                    + state
+                        .wall_since
+                        .map(|since| since.elapsed().as_secs_f64())
+                        .unwrap_or(0.0)
+            }
+        }
+
+        fn time(&self, state: &State, sample_rate: u32, channels: u16) -> f64 {
+            let time = state.base + self.elapsed(state, sample_rate, channels) * state.rate as f64;
+
+            match state.info {
+                Some(info) if info.duration > 0.0 => time.min(info.duration),
+                _ => time,
+            }
+        }
+
+        fn ended(&self, state: &State, sample_rate: u32, channels: u16) -> bool {
+            let Some(info) = state.info else { return false };
+
+            if state.audio_clock {
+                let audio = lock(&self.audio);
+                audio.ended && audio.samples.is_empty()
+            } else {
+                state.video_ended
+                    || (info.duration > 0.0
+                        && self.time(state, sample_rate, channels) >= info.duration)
+            }
+        }
+    }
+
+    // Feed the device from the buffer. Runs on the audio thread.
+    fn fill<T: cpal::SizedSample + cpal::FromSample<f32>>(shared: &Shared, output: &mut [T]) {
+        let mut written = 0;
+
+        if shared.playing.load(Ordering::Relaxed) {
+            let gain = if shared.muted.load(Ordering::Relaxed) {
+                0.0
+            } else {
+                f32::from_bits(shared.volume.load(Ordering::Relaxed))
+            };
+
+            let mut audio = lock(&shared.audio);
+            written = output.len().min(audio.samples.len());
+
+            for (slot, sample) in output.iter_mut().zip(audio.samples.drain(..written)) {
+                *slot = T::from_sample(sample * gain);
+            }
+
+            audio.played += written as u64;
+            drop(audio);
+            shared.audio_space.notify_one();
+        }
+
+        // Paused, or the decoder has fallen behind: silence.
+        for slot in &mut output[written..] {
+            *slot = T::from_sample(0.0f32);
+        }
+    }
+
+    // The hosts to try, best first. On Linux ALSA's own default is the first sound card,
+    // which is not necessarily where the desktop is sending audio; the sound server
+    // (PulseAudio, or PipeWire speaking its protocol) knows the output the user picked.
+    fn hosts() -> Vec<cpal::Host> {
+        let mut hosts = Vec::new();
+
+        #[cfg(target_os = "linux")]
+        hosts.extend(cpal::host_from_id(cpal::HostId::PulseAudio));
+
+        hosts.push(cpal::default_host());
+        hosts
+    }
+
+    fn open_stream(shared: &Arc<Shared>) -> Option<(cpal::Stream, u32, u16)> {
+        hosts()
+            .into_iter()
+            .find_map(|host| open_stream_on(&host, shared))
+    }
+
+    fn open_stream_on(host: &cpal::Host, shared: &Arc<Shared>) -> Option<(cpal::Stream, u32, u16)> {
+        let device = host.default_output_device()?;
+        let supported = device.default_output_config().ok()?;
+        let format = supported.sample_format();
+        let config: cpal::StreamConfig = supported.into();
+        let failed = |_| {};
+
+        macro_rules! build {
+            ($sample:ty) => {{
+                let shared = shared.clone();
+                device.build_output_stream(
+                    config.clone(),
+                    move |output: &mut [$sample], _: &cpal::OutputCallbackInfo| {
+                        fill(&shared, output)
+                    },
+                    failed,
+                    None,
+                )
+            }};
+        }
+
+        let stream = match format {
+            cpal::SampleFormat::F32 => build!(f32),
+            cpal::SampleFormat::I16 => build!(i16),
+            cpal::SampleFormat::U16 => build!(u16),
+            cpal::SampleFormat::I32 => build!(i32),
+            _ => return None,
+        }
+        .ok()?;
+
+        stream.play().ok()?;
+
+        Some((stream, config.sample_rate, config.channels))
+    }
+
+    // Decoded PCM from ffmpeg into the buffer, holding back while the buffer is full.
+    fn read_audio(
+        shared: Arc<Shared>,
+        mut pipe: ChildStdout,
+        generation: u64,
+        capacity: usize,
+        // Samples the source should still yield from where decoding started, if known.
+        expected: Option<f64>,
+    ) {
+        let mut chunk = [0u8; 16 * 1024];
+        let mut pending: Vec<u8> = Vec::new();
+        let mut total = 0u64;
+
+        loop {
+            let read = match pipe.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(read) => read,
+            };
+
+            pending.extend_from_slice(&chunk[..read]);
+            let whole = pending.len() / 4 * 4;
+
+            let mut audio = lock(&shared.audio);
+            while audio.generation == generation && audio.samples.len() >= capacity {
+                audio = shared
+                    .audio_space
+                    .wait_timeout(audio, Duration::from_millis(100))
+                    .map(|(audio, _)| audio)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner().0);
+            }
+
+            if audio.generation != generation {
+                return;
+            }
+
+            audio.samples.extend(
+                pending[..whole]
+                    .chunks_exact(4)
+                    .map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])),
+            );
+            drop(audio);
+
+            total += (whole / 4) as u64;
+            pending.drain(..whole);
+        }
+
+        // Stopped well short of the end: the stream broke rather than finished.
+        if expected.is_some_and(|expected| (total as f64) < expected) && shared.is_current(generation) {
+            lock(&shared.state).failed = true;
+        }
+
+        let mut audio = lock(&shared.audio);
+        if audio.generation == generation {
+            audio.ended = true;
+        }
+    }
+
+    // Raw BGRA frames from ffmpeg, each published once the clock reaches it.
+    fn read_video(
+        shared: Arc<Shared>,
+        mut pipe: ChildStdout,
+        generation: u64,
+        video: Video,
+        start: f64,
+        sample_rate: u32,
+        channels: u16,
+    ) {
+        let size = video.width as usize * video.height as usize * 4;
+        let mut index = 0u64;
+
+        loop {
+            let mut pixels = vec![0u8; size];
+            if pipe.read_exact(&mut pixels).is_err() {
+                break;
+            }
+
+            let due = start + index as f64 / video.fps;
+            let first = index == 0;
+            index += 1;
+
+            // The first frame goes up at once, so a seek while paused shows where it landed.
+            let late = loop {
+                if !shared.is_current(generation) {
+                    return;
+                }
+
+                let (now, rate) = {
+                    let state = lock(&shared.state);
+                    (shared.time(&state, sample_rate, channels), state.rate as f64)
+                };
+
+                if first || now >= due {
+                    break !first && now - due > LATE_FRAME;
+                }
+
+                let wait = ((due - now) / rate.max(0.1)).clamp(0.001, 0.02);
+                std::thread::sleep(Duration::from_secs_f64(wait));
+            };
+
+            if late {
+                continue;
+            }
+
+            let Some(buffer) = image::RgbaImage::from_raw(video.width, video.height, pixels) else {
+                break;
+            };
+            let frame = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]));
+
+            let mut state = lock(&shared.state);
+            if !shared.is_current(generation) {
+                return;
+            }
+            state.frame = Some(frame);
+        }
+
+        let mut state = lock(&shared.state);
+        if shared.is_current(generation) {
+            state.video_ended = true;
+        }
+    }
+
+    impl Player {
+        pub fn new() -> Self {
+            let shared = Arc::new(Shared {
+                state: Mutex::new(State {
+                    source: String::new(),
+                    info: None,
+                    failed: false,
+                    base: 0.0,
+                    rate: 1.0,
+                    children: Vec::new(),
+                    audio_clock: false,
+                    wall_elapsed: 0.0,
+                    wall_since: None,
+                    video_ended: false,
+                    frame: None,
+                }),
+                audio: Mutex::default(),
+                audio_space: Condvar::new(),
+                generation: AtomicU64::new(0),
+                playing: AtomicBool::new(false),
+                muted: AtomicBool::new(false),
+                volume: AtomicU32::new(1.0f32.to_bits()),
+            });
+
+            let (stream, sample_rate, channels) = match open_stream(&shared) {
+                Some((stream, sample_rate, channels)) => (Some(stream), sample_rate, channels),
+                None => (None, 48_000, 2),
+            };
+
+            Self {
+                shared,
+                stream,
+                sample_rate,
+                channels,
+            }
+        }
+
+        // Stop the running decoders and invalidate their threads.
+        fn stop(shared: &Shared, state: &mut State) -> u64 {
+            let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
+
+            for mut child in state.children.drain(..) {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+
+            let mut audio = lock(&shared.audio);
+            audio.samples.clear();
+            audio.generation = generation;
+            audio.played = 0;
+            audio.ended = false;
+            drop(audio);
+            shared.audio_space.notify_all();
+
+            state.video_ended = false;
+            state.wall_elapsed = 0.0;
+            state.wall_since = None;
+
+            generation
+        }
+
+        // (Re)start decoding at `position`. Used for the initial load, seeks and rate changes.
+        fn start(
+            shared: &Arc<Shared>,
+            state: &mut State,
+            position: f64,
+            has_device: bool,
+            sample_rate: u32,
+            channels: u16,
+        ) {
+            let generation = Self::stop(shared, state);
+            let Some(info) = state.info else { return };
+            let Some(ffmpeg) = media_tool("ffmpeg") else {
+                state.failed = true;
+                return;
+            };
+
+            let position = match info.duration {
+                duration if duration > 0.0 => position.clamp(0.0, duration),
+                _ => position.max(0.0),
+            };
+
+            state.base = position;
+            state.failed = false;
+            state.audio_clock = info.has_audio && has_device;
+
+            if shared.playing.load(Ordering::SeqCst) {
+                state.wall_since = Some(Instant::now());
+            }
+
+            let decoder = |arguments: &[&str]| {
+                command(&ffmpeg)
+                    .args(["-v", "error", "-ss", &format!("{position:.3}"), "-i", &state.source])
+                    .args(arguments)
+                    .arg("pipe:1")
+                    .stdout(Stdio::piped())
+                    .spawn()
+                    .ok()
+                    .and_then(|mut child| child.stdout.take().map(|pipe| (child, pipe)))
+            };
+
+            let mut children = Vec::new();
+
+            if state.audio_clock {
+                let rate = sample_rate.to_string();
+                let layout = channels.to_string();
+                let tempo = format!("atempo={}", state.rate);
+                let mut arguments = vec!["-vn", "-sn", "-f", "f32le", "-ar", &rate, "-ac", &layout];
+
+                if (state.rate - 1.0).abs() > f32::EPSILON {
+                    arguments.extend(["-af", &tempo]);
+                }
+
+                let Some((child, pipe)) = decoder(&arguments) else {
+                    state.failed = true;
+                    return;
+                };
+                children.push(child);
+
+                let per_second = sample_rate as usize * channels as usize;
+                let expected = (info.duration > 0.0).then(|| {
+                    (info.duration - position - EARLY_END).max(0.0) / state.rate as f64
+                        * per_second as f64
+                });
+                let shared = shared.clone();
+
+                std::thread::spawn(move || {
+                    read_audio(shared, pipe, generation, per_second * AUDIO_BUFFER_SECONDS, expected)
+                });
+            }
+
+            if let Some(video) = info.video {
+                let filter = format!(
+                    "fps={},scale={}:{},format=bgra",
+                    video.fps, video.width, video.height
+                );
+
+                match decoder(&["-an", "-sn", "-vf", &filter, "-f", "rawvideo"]) {
+                    Some((child, pipe)) => {
+                        children.push(child);
+                        let shared = shared.clone();
+
+                        std::thread::spawn(move || {
+                            read_video(shared, pipe, generation, video, position, sample_rate, channels)
+                        });
+                    }
+                    None => state.failed = !state.audio_clock,
+                }
+            }
+
+            state.children = children;
+        }
+
+        /// Load a remote URL or an absolute path on disk. The source is probed off the main
+        /// thread; `status` turns `Ready` (or `Failed`) once that is done.
+        pub fn set_source(&mut self, source: &str, _is_file: bool) -> bool {
+            let mut state = lock(&self.shared.state);
+            let generation = Self::stop(&self.shared, &mut state);
+
+            state.source = source.to_string();
+            state.info = None;
+            state.failed = false;
+            state.base = 0.0;
+            state.frame = None;
+            drop(state);
+
+            let shared = self.shared.clone();
+            let source = source.to_string();
+            let has_device = self.stream.is_some();
+            let (sample_rate, channels) = (self.sample_rate, self.channels);
+
+            std::thread::spawn(move || {
+                let info = probe(&source);
+
+                let mut state = lock(&shared.state);
+                if !shared.is_current(generation) {
+                    return;
+                }
+
+                match info {
+                    Some(info) => {
+                        state.info = Some(info);
+                        let position = state.base;
+                        Self::start(&shared, &mut state, position, has_device, sample_rate, channels);
+                    }
+                    None => state.failed = true,
+                }
+            });
+
+            true
+        }
+
+        pub fn clear(&mut self) {
+            let mut state = lock(&self.shared.state);
+            Self::stop(&self.shared, &mut state);
+
+            state.source.clear();
+            state.info = None;
+            state.failed = false;
+            state.base = 0.0;
+            state.frame = None;
+        }
+
+        pub fn play(&mut self) {
+            let mut state = lock(&self.shared.state);
+
+            // Played to the end (or broke off): start over from the top (or where it broke).
+            if state.info.is_some() {
+                if self.shared.ended(&state, self.sample_rate, self.channels) && !state.failed {
+                    self.restart(&mut state, 0.0);
+                } else if state.failed {
+                    let position = self.shared.time(&state, self.sample_rate, self.channels);
+                    self.restart(&mut state, position);
+                }
+            }
+
+            if !self.shared.playing.swap(true, Ordering::SeqCst) {
+                state.wall_since = Some(Instant::now());
+            }
+        }
+
+        pub fn pause(&mut self) {
+            let mut state = lock(&self.shared.state);
+
+            if self.shared.playing.swap(false, Ordering::SeqCst)
+                && let Some(since) = state.wall_since.take()
+            {
+                state.wall_elapsed += since.elapsed().as_secs_f64();
+            }
+        }
+
+        fn restart(&self, state: &mut State, position: f64) {
+            Self::start(
+                &self.shared,
+                state,
+                position,
+                self.stream.is_some(),
+                self.sample_rate,
+                self.channels,
+            );
+        }
+
+        pub fn seek(&mut self, seconds_from_start: f64) {
+            let mut state = lock(&self.shared.state);
+
+            if state.info.is_some() {
+                self.restart(&mut state, seconds_from_start);
+            } else {
+                // Still probing: the decoders start from here once it is done.
+                state.base = seconds_from_start.max(0.0);
+            }
+        }
+
+        pub fn set_volume(&mut self, volume: f32) {
+            self.shared
+                .volume
+                .store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        }
+
+        pub fn set_muted(&mut self, muted: bool) {
+            self.shared.muted.store(muted, Ordering::Relaxed);
+        }
+
+        /// The tempo is applied by the decoder, so a change restarts it at the playhead.
+        pub fn set_rate(&mut self, rate: f32, _playing: bool) {
+            let rate = rate.clamp(0.5, 4.0);
+            let mut state = lock(&self.shared.state);
+
+            if (state.rate - rate).abs() <= f32::EPSILON {
+                return;
+            }
+
+            let position = self.shared.time(&state, self.sample_rate, self.channels);
+            state.rate = rate;
+
+            if state.info.is_some() {
+                self.restart(&mut state, position);
+            }
+        }
+
+        pub fn current_time(&self) -> f64 {
+            let state = lock(&self.shared.state);
+
+            match state.info {
+                Some(info)
+                    if info.duration > 0.0
+                        && !state.failed
+                        && self.shared.ended(&state, self.sample_rate, self.channels) =>
+                {
+                    info.duration
+                }
+                Some(_) => self.shared.time(&state, self.sample_rate, self.channels),
+                None => 0.0,
+            }
+        }
+
+        pub fn duration(&self) -> f64 {
+            lock(&self.shared.state)
+                .info
+                .map(|info| info.duration)
+                .unwrap_or(0.0)
+        }
+
+        pub fn status(&self) -> ItemStatus {
+            let state = lock(&self.shared.state);
+
+            if state.failed {
+                ItemStatus::Failed
+            } else if state.info.is_some() {
+                ItemStatus::Ready
+            } else {
+                ItemStatus::Unknown
+            }
+        }
+
+        pub fn time_control(&self) -> TimeControl {
+            let state = lock(&self.shared.state);
+
+            if !self.shared.playing.load(Ordering::SeqCst)
+                || state.info.is_none()
+                || state.failed
+                || self.shared.ended(&state, self.sample_rate, self.channels)
+            {
+                TimeControl::Paused
+            } else if state.audio_clock && lock(&self.shared.audio).samples.is_empty() {
+                TimeControl::Waiting
+            } else {
+                TimeControl::Playing
+            }
+        }
+
+        /// The most recent decoded video frame. `None` for audio, or before the first frame
+        /// arrives.
+        pub fn video_frame(&mut self) -> Option<VideoFrame> {
+            lock(&self.shared.state).frame.clone().map(VideoFrame::Image)
+        }
+
+        /// The frame on screen as RGB, for saving a screenshot.
+        pub fn snapshot(&mut self) -> Option<image::RgbImage> {
+            let frame = lock(&self.shared.state).frame.clone()?;
+            let size = frame.size(0);
+            let bgra = frame.as_bytes(0)?;
+
+            image::RgbImage::from_raw(
+                size.width.0 as u32,
+                size.height.0 as u32,
+                bgra.chunks_exact(4)
+                    .flat_map(|pixel| [pixel[2], pixel[1], pixel[0]])
+                    .collect(),
+            )
+        }
+    }
+
+    impl Drop for Player {
+        fn drop(&mut self) {
+            self.clear();
+        }
+    }
+}

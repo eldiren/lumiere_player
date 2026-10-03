@@ -1,14 +1,20 @@
 # Lumiere Player
 
-Lumiere Player is a web and desktop based modern audio/video player. It supports users, notes, bookmarks, local, and remote play.
+Lumiere Player is a web, desktop and mobile modern audio/video player. It supports users, notes, bookmarks, local, and remote play.
+
+Current version: **0.6.7**
 
 ## Supported Platforms
 
-Lumiere Player uses Svelte, React Native, Expo, and Electron. It supports Windows, macOS, Linux, iOS, and Android.
+Lumiere Player supports Windows, macOS, Linux, iOS, and Android.
+
+- `api/` is the backend and the web client: SvelteKit, GraphQL Yoga and MongoDB. The web player is served from the same server as the API (`/`, `/login`, `/signup`).
+- `frontend/` is the desktop app: native Rust with [GPUI](https://www.gpui.rs/) and [GPUI Kit](https://gpui-kit.com/). As of 0.6.7 it no longer uses Electron or Svelte.
+- `expo/` is the mobile app: React Native and Expo.
 
 ## Dependencies
 
-The dependencies are documented in the package.json
+The dependencies are documented in `api/package.json`, `expo/package.json` and `frontend/Cargo.toml`
 
 ## Building and running
 
@@ -36,25 +42,89 @@ To build the production API Docker
 sudo COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=1 docker-compose up --build -d lumiere_player_api
 ```
 
-To test just web
+### Web client
+
+The web player lives in `api/` (`src/routes/(app)` plus `src/lib/{components,stores,client}`) and is served by the API server, so it needs no configuration: it talks to `/api/v1/graphql` on its own origin. Run it with the API:
 
 ```bash
-cd frontend
-pnpm start
+cd api && pnpm start   # http://localhost:3001
 ```
 
-To test desktop
+The web client is a client-only SvelteKit route group (`ssr = false`). It keeps an offline mirror of the library in IndexedDB, and stores its preferences (volume, repeat/shuffle, ListenBrainz token, cached user) in localStorage and its view state in sessionStorage. It doesn't include the desktop-only features: no importing local files, no offline downloads, no YouTube capture and no remote play target.
+
+### Desktop app (GPUI)
+
+`frontend/` is the native desktop client. Requirements: Rust (stable, 1.88 or newer)
 
 ```bash
-cd frontend
-pnpm run start:electron
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-To build final desktop app
+Per platform:
+
+- **macOS**: macOS 12+ and Xcode (for the Metal toolchain). Playback uses AVFoundation.
+- **Linux**: the development libraries GPUI and the audio output link against. On Debian/Ubuntu
+
+  ```bash
+  sudo apt install build-essential clang cmake libfontconfig-dev libfreetype-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libssl-dev libzstd-dev libvulkan-dev
+  ```
+
+- **Windows**: the MSVC build tools.
+
+On Linux and Windows playback is decoded by `ffmpeg`/`ffprobe`. A copy already on the system
+is used; otherwise install it from the app's preferences (the same one yt-dlp uses). The
+media keys and the system's now-playing display work through MPRIS on Linux and the System
+Media Transport Controls on Windows.
+
+To run it in development
 
 ```bash
 cd frontend
-pnpm run make:electron
+cargo run
+```
+
+To build the final macOS app (`target/release/bundle/Lumiere Player.app`), add `--dmg` to
+also get a disk image
+
+```bash
+cd frontend
+script/bundle-macos.sh
+script/bundle-macos.sh --dmg
+```
+
+The bundle is ad-hoc signed, which is enough to run it on the machine that built it. To
+distribute it, sign with your Developer ID
+
+```bash
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" script/bundle-macos.sh --dmg
+```
+
+To build the Linux AppImage (`target/release/bundle/Lumiere Player-<version>-<arch>.AppImage`)
+
+```bash
+cd frontend
+script/bundle-linux.sh
+```
+
+The AppImage does not bundle system libraries, so it needs a distribution at least as new as
+the one it was built on.
+
+Settings live in `~/Library/Application Support/lumiere-player-gpui` on macOS and
+`~/.local/share/lumiere-player-gpui` on Linux. On first launch the API url, storage url,
+local media directory and ListenBrainz token are copied from the old Electron app if it is
+installed; you will need to log in again. To run a second copy with its own profile (the
+remote play port must differ too)
+
+```bash
+LUMIERE_PLAYER_DATA_DIR=/tmp/lumiere-test LUMIERE_PLAYER_REMOTE_PORT=4556 cargo run
+```
+
+To check the code
+
+```bash
+cd frontend
+cargo check
+cargo clippy
 ```
 
 To make development build for mobile use expo doctor to check and make sure package are on the correct versions

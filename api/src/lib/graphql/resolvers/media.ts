@@ -631,12 +631,13 @@ export class MediaResolvers {
     });
 
     for (const f of fileNames) {
-      const ext = f.split(".").slice(-1);
+      const ext = f.split(".").pop()?.toLowerCase();
 
       const cmd = new PutObjectCommand({
         Bucket: "media",
         Key: "artwork/queue/" + f,
-        ContentType: `image/${ext}`
+        // `image/jpg` isn't a real type; clients send `image/jpeg` for .jpg files.
+        ContentType: `image/${ext === "jpg" ? "jpeg" : ext}`
       });
 
       const pUrl = await getSignedUrl(s3, cmd, { expiresIn: 180 });
