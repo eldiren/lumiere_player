@@ -69,7 +69,7 @@ impl Shell {
             signup: cx.new(|cx| SignUpView::new(store.clone(), window, cx)),
             nav: cx.new(|cx| NavBar::new(store.clone(), window, cx)),
             sidebar: cx.new(|_| Sidebar::new(store.clone())),
-            list: cx.new(|cx| MediaList::new(store.clone(), cx)),
+            list: cx.new(|cx| MediaList::new(store.clone(), window, cx)),
             recommendations: cx.new(|_| RecommendationsView::new(store.clone())),
             player: cx.new(|_| PlayerView::new(store.clone(), controls.clone())),
             controls,

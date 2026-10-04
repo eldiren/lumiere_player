@@ -1,5 +1,5 @@
 //! The media list for the current screen (`AppMediaList.svelte`): subheader actions, a
-//! virtualised list of rows, paging, selection and drag-to-reorder.
+//! virtualised list of rows, paging, selection, drag-to-reorder and a local filter.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -7,17 +7,21 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{
-    Disableable as _, Sizable as _, VirtualListScrollHandle, h_flex, v_flex, v_virtual_list,
+    Disableable as _, Icon, Sizable as _, VirtualListScrollHandle, h_flex, v_flex,
+    v_virtual_list,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Render, ScrollStrategy, Size, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, div, px, size,
+    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Render, ScrollStrategy, Size, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, div, px, size,
 };
+use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
+use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use super::{RowOptions, dialogs, icon_button, media_menu, media_row, palette};
 use crate::model::{ID_QUICK_PLAY, ID_TRASH, Media, media_type};
@@ -50,6 +54,22 @@ impl Render for DragPreview {
     }
 }
 
+/// The text a row is filtered on: its name and the tags shown on or behind it.
+fn filter_haystack(media: &Media, out: &mut String) {
+    out.clear();
+    out.push_str(&media.name);
+
+    for key in ["artist", "albumArtist", "album", "genre"] {
+        out.push('\n');
+        out.push_str(&media.meta_str(key));
+    }
+
+    for tag in &media.tags {
+        out.push('\n');
+        out.push_str(tag);
+    }
+}
+
 pub struct MediaList {
     store: Entity<Store>,
     scroll: VirtualListScrollHandle,
@@ -57,16 +77,33 @@ pub struct MediaList {
     selected: HashSet<String>,
     highlighted: Option<String>,
     screen_serial: u64,
+    /// The filter box; its words narrow the rows shown, each matched case- and
+    /// accent-insensitively anywhere in the row's name, artist, album, genre or tags.
+    query: Entity<InputState>,
+    filter: Pattern,
+    matcher: Matcher,
+    /// The filter box needs a window to be emptied, so clearing it waits for the next render.
+    clear_query: bool,
     _subscriptions: Vec<Subscription>,
 }
 
 impl MediaList {
-    pub fn new(store: Entity<Store>, cx: &mut Context<Self>) -> Self {
-        let _subscriptions = vec![cx.subscribe(&store, |this, _, event, cx| {
-            if let StoreEvent::Reveal(id) = event {
-                this.reveal(id.clone(), cx);
-            }
-        })];
+    pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+
+        let _subscriptions = vec![
+            cx.subscribe(&store, |this, _, event, cx| {
+                if let StoreEvent::Reveal(id) = event {
+                    this.reveal(id.clone(), cx);
+                }
+            }),
+            cx.subscribe(&query, |this, input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let query = input.read(cx).value().to_string();
+                    this.set_filter(&query, cx);
+                }
+            }),
+        ];
 
         Self {
             store,
@@ -75,18 +112,79 @@ impl MediaList {
             selected: HashSet::new(),
             highlighted: None,
             screen_serial: 0,
+            query,
+            filter: Pattern::default(),
+            matcher: Matcher::new(Config::DEFAULT),
+            clear_query: false,
             _subscriptions,
         }
     }
 
+    fn set_filter(&mut self, query: &str, cx: &mut Context<Self>) {
+        // Substring (not fuzzy) atoms: every word must appear somewhere in the row, in any
+        // order. Ignore case outright, and fold accents unless the word itself has them.
+        self.filter = Pattern::new(
+            query,
+            CaseMatching::Ignore,
+            Normalization::Smart,
+            AtomKind::Substring,
+        );
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    fn is_filtering(&self) -> bool {
+        !self.filter.atoms.is_empty()
+    }
+
+    fn reset_filter(&mut self) {
+        if self.is_filtering() {
+            self.filter = Pattern::default();
+            self.clear_query = true;
+        }
+    }
+
+    /// Indices into `screen_items()` of the rows that pass the filter, in list order.
+    fn visible_rows(&mut self, cx: &App) -> Vec<usize> {
+        let items = self.store.read(cx).screen_items();
+
+        if !self.is_filtering() {
+            return (0..items.len()).collect();
+        }
+
+        let mut haystack = String::new();
+        let mut chars = Vec::new();
+
+        items
+            .iter()
+            .enumerate()
+            .filter(|(_, media)| {
+                filter_haystack(media, &mut haystack);
+                self.filter
+                    .score(Utf32Str::new(&haystack, &mut chars), &mut self.matcher)
+                    .is_some()
+            })
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     // Scroll to and briefly highlight the "Show in Collection" target.
     fn reveal(&mut self, id: String, cx: &mut Context<Self>) {
-        let index = self
-            .store
-            .read(cx)
-            .screen_items()
-            .iter()
-            .position(|m| m.id == id);
+        let position = |this: &mut Self, cx: &mut Context<Self>| {
+            let items = this.store.read(cx).screen_items();
+            let rows = this.visible_rows(cx);
+            rows.iter().position(|&i| items.get(i).is_some_and(|m| m.id == id))
+        };
+
+        // A filter that hides the target gives way to it.
+        let index = match position(self, cx) {
+            Some(index) => Some(index),
+            None if self.is_filtering() => {
+                self.reset_filter();
+                position(self, cx)
+            }
+            None => None,
+        };
 
         let Some(index) = index else { return };
 
@@ -227,12 +325,13 @@ impl MediaList {
                     .when(fetching, |this| this.child(Spinner::new()))
                     .when(show_select, |this| {
                         this.child(Button::new("select-all").small().label("Select All").on_click(
+                            // Only what the filter leaves on screen.
                             cx.listener(|this, _, _, cx| {
-                                this.selected = this
-                                    .store
-                                    .read(cx)
-                                    .screen_items()
-                                    .iter()
+                                let rows = this.visible_rows(cx);
+                                let items = this.store.read(cx).screen_items();
+                                this.selected = rows
+                                    .into_iter()
+                                    .filter_map(|i| items.get(i))
                                     .map(|m| m.id.clone())
                                     .collect();
                                 cx.notify();
@@ -275,6 +374,13 @@ impl MediaList {
                         )
                     })
                     .child(
+                        Input::new(&self.query)
+                            .small()
+                            .w(px(200.))
+                            .cleanable(true)
+                            .prefix(Icon::new(IconName::Search).small()),
+                    )
+                    .child(
                         Button::new("toggle-select")
                             .small()
                             .label(if show_select { "Cancel" } else { "Select" })
@@ -302,21 +408,30 @@ impl MediaList {
 }
 
 impl Render for MediaList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = palette(cx);
 
-        // A different screen starts with a clean selection and at the top.
+        // A different screen starts with a clean selection, no filter and at the top.
         let serial = self.store.read(cx).screen().serial;
         if serial != self.screen_serial {
             self.screen_serial = serial;
             self.selected.clear();
             self.show_select = false;
             self.scroll = VirtualListScrollHandle::new();
+            self.reset_filter();
         }
+
+        if std::mem::take(&mut self.clear_query) {
+            self.query.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+
+        let filtering = self.is_filtering();
+        let rows = Rc::new(self.visible_rows(cx));
 
         let (count, is_album, heads) = {
             let state = self.store.read(cx);
-            let items = state.screen_items();
+            let all = state.screen_items();
+            let items: Vec<&Media> = rows.iter().filter_map(|&i| all.get(i).copied()).collect();
             let is_album = state.screen().playlist.media_type == media_type::ALBUM;
 
             // Albums get a heading wherever the disk number changes.
@@ -359,7 +474,7 @@ impl Render for MediaList {
             div()
                 .p_4()
                 .text_color(colors.text)
-                .child("No Media")
+                .child(if filtering { "No Matches" } else { "No Media" })
                 .into_any_element()
         } else {
             v_virtual_list(
@@ -370,8 +485,9 @@ impl Render for MediaList {
                     let colors = palette(cx);
                     let store = this.store.clone();
 
-                    // The end of the list scrolling into view pages in the next slice.
-                    if range.end + 2 >= count {
+                    // The end of the list scrolling into view pages in the next slice. A
+                    // filter only searches what is already loaded, so it never pages.
+                    if !filtering && range.end + 2 >= count {
                         let store = store.clone();
                         window.on_next_frame(move |_, cx| {
                             store.update(cx, |store, cx| store.load_more(cx))
@@ -382,13 +498,13 @@ impl Render for MediaList {
                         let state = store.read(cx);
                         let kind = state.screen().playlist.media_type;
 
+                        let all = state.screen_items();
+
                         (
-                            state
-                                .screen_items()
-                                .into_iter()
-                                .skip(range.start)
-                                .take(range.len())
-                                .cloned()
+                            rows.get(range.clone())
+                                .unwrap_or_default()
+                                .iter()
+                                .filter_map(|&i| all.get(i).map(|m| (*m).clone()))
                                 .collect(),
                             matches!(kind, media_type::PLAYLIST | media_type::COLLECTION),
                         )
