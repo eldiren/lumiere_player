@@ -12,9 +12,9 @@ use gpui_kit::{
     Window, canvas, deferred, div, px, relative, rgb, rgba, white,
 };
 
-use gpui_kit::component::ActiveTheme as _;
 use crate::store::Store;
 use crate::util::format_time;
+use gpui_kit::component::ActiveTheme as _;
 
 const BAR_HEIGHT: f32 = 6.;
 const HIT_HEIGHT: f32 = 16.;

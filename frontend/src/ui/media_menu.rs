@@ -8,8 +8,8 @@ use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt as _, h_flex,
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, px,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px,
 };
 
 use super::{artwork, dialogs, fallback_art, palette};
@@ -96,7 +96,11 @@ impl MediaMenu {
                     .on_click(move |_, window, cx| {
                         if let Some(delete_children) = children {
                             store.update(cx, |store, cx| {
-                                store.delete_media(vec![media_id.clone()], Some(delete_children), cx)
+                                store.delete_media(
+                                    vec![media_id.clone()],
+                                    Some(delete_children),
+                                    cx,
+                                )
                             });
                         }
                         window.close_dialog(cx);
@@ -110,8 +114,14 @@ impl MediaMenu {
                     v_flex()
                         .gap_2()
                         .child("Also delete everything inside it?")
-                        .child(choice("delete-all", "Delete it and its contents", Some(true)).danger())
-                        .child(choice("delete-only", "Delete it only (keep contents)", Some(false)))
+                        .child(
+                            choice("delete-all", "Delete it and its contents", Some(true)).danger(),
+                        )
+                        .child(choice(
+                            "delete-only",
+                            "Delete it only (keep contents)",
+                            Some(false),
+                        ))
                         .child(choice("delete-cancel", "Cancel", None).ghost()),
                 )
         });
@@ -172,18 +182,22 @@ impl Render for MediaMenu {
         v_flex()
             .size_full()
             .child(div().px_4().py_2().child(rating))
-            .child(self.item("menu-quick-play", "Add To Quick Play", false, false, cx, {
-                let id = media.id.clone();
-                move |this, _, cx| {
-                    this.store
-                        .update(cx, |store, cx| store.add_quick_play(vec![id.clone()], cx))
-                }
-            }))
-            .child(self.item("menu-info", "Info", false, false, cx, |this, window, cx| {
-                let media = this.store.read(cx).edit_media.clone();
-                window.close_sheet(cx);
-                dialogs::edit::open(&this.store, media, window, cx);
-            }))
+            .child(
+                self.item("menu-quick-play", "Add To Quick Play", false, false, cx, {
+                    let id = media.id.clone();
+                    move |this, _, cx| {
+                        this.store
+                            .update(cx, |store, cx| store.add_quick_play(vec![id.clone()], cx))
+                    }
+                }),
+            )
+            .child(
+                self.item("menu-info", "Info", false, false, cx, |this, window, cx| {
+                    let media = this.store.read(cx).edit_media.clone();
+                    window.close_sheet(cx);
+                    dialogs::edit::open(&this.store, media, window, cx);
+                }),
+            )
             // Already on disk — offer to remove it instead of re-fetching it.
             .child(if is_local {
                 self.item("menu-clear-download", "Clear Download", false, false, cx, {
@@ -285,9 +299,14 @@ impl Render for MediaMenu {
                 }))
             })
             .when(is_admin, |this| {
-                this.child(self.item("menu-delete", "Delete", false, true, cx, |this, window, cx| {
-                    this.delete(window, cx)
-                }))
+                this.child(self.item(
+                    "menu-delete",
+                    "Delete",
+                    false,
+                    true,
+                    cx,
+                    |this, window, cx| this.delete(window, cx),
+                ))
             })
             .child(
                 v_flex()

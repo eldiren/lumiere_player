@@ -11,8 +11,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{
-    Disableable as _, Icon, Sizable as _, VirtualListScrollHandle, h_flex, v_flex,
-    v_virtual_list,
+    Disableable as _, Icon, Sizable as _, VirtualListScrollHandle, h_flex, v_flex, v_virtual_list,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -173,7 +172,8 @@ impl MediaList {
         let position = |this: &mut Self, cx: &mut Context<Self>| {
             let items = this.store.read(cx).screen_items();
             let rows = this.visible_rows(cx);
-            rows.iter().position(|&i| items.get(i).is_some_and(|m| m.id == id))
+            rows.iter()
+                .position(|&i| items.get(i).is_some_and(|m| m.id == id))
         };
 
         // A filter that hides the target gives way to it.
@@ -309,7 +309,10 @@ impl MediaList {
                         }
                     }))
                     .child(if syncing {
-                        div().px_2().child(Spinner::new().small()).into_any_element()
+                        div()
+                            .px_2()
+                            .child(Spinner::new().small())
+                            .into_any_element()
                     } else {
                         icon_button("sync-screen", IconName::CloudSync)
                             .disabled(!online)
@@ -324,19 +327,24 @@ impl MediaList {
                     )
                     .when(fetching, |this| this.child(Spinner::new()))
                     .when(show_select, |this| {
-                        this.child(Button::new("select-all").small().label("Select All").on_click(
-                            // Only what the filter leaves on screen.
-                            cx.listener(|this, _, _, cx| {
-                                let rows = this.visible_rows(cx);
-                                let items = this.store.read(cx).screen_items();
-                                this.selected = rows
-                                    .into_iter()
-                                    .filter_map(|i| items.get(i))
-                                    .map(|m| m.id.clone())
-                                    .collect();
-                                cx.notify();
-                            }),
-                        ))
+                        this.child(
+                            Button::new("select-all")
+                                .small()
+                                .label("Select All")
+                                .on_click(
+                                    // Only what the filter leaves on screen.
+                                    cx.listener(|this, _, _, cx| {
+                                        let rows = this.visible_rows(cx);
+                                        let items = this.store.read(cx).screen_items();
+                                        this.selected = rows
+                                            .into_iter()
+                                            .filter_map(|i| items.get(i))
+                                            .map(|m| m.id.clone())
+                                            .collect();
+                                        cx.notify();
+                                    }),
+                                ),
+                        )
                     }),
             )
             .child(
@@ -422,7 +430,8 @@ impl Render for MediaList {
         }
 
         if std::mem::take(&mut self.clear_query) {
-            self.query.update(cx, |input, cx| input.set_value("", window, cx));
+            self.query
+                .update(cx, |input, cx| input.set_value("", window, cx));
         }
 
         let filtering = self.is_filtering();
@@ -462,7 +471,12 @@ impl Render for MediaList {
             heads
                 .iter()
                 .map(|head| {
-                    let height = ROW_HEIGHT + if head.is_some() { DISK_HEADER_HEIGHT } else { 0. };
+                    let height = ROW_HEIGHT
+                        + if head.is_some() {
+                            DISK_HEADER_HEIGHT
+                        } else {
+                            0.
+                        };
                     size(px(100.), px(height))
                 })
                 .collect(),
@@ -584,16 +598,13 @@ impl Render for MediaList {
             .into_any_element()
         };
 
-        v_flex()
-            .size_full()
-            .child(self.subheader(cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(list)
-                    .vertical_scrollbar(&self.scroll),
-            )
+        v_flex().size_full().child(self.subheader(cx)).child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(list)
+                .vertical_scrollbar(&self.scroll),
+        )
     }
 }

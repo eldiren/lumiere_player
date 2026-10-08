@@ -9,7 +9,11 @@
   import AppArtworkSearchDialog from "$lib/components/AppArtworkSearchDialog.svelte";
   import { onDestroy, untrack } from "svelte";
   import { fetchGraphQL } from "$lib/client/fetchGraphQL";
-  import { getMediaQuery, createSubtitleUrlsMutation } from "$lib/client/graphql";
+  import {
+    getMediaQuery,
+    createSubtitleUrlsMutation,
+    fetchArtworkQuery
+  } from "$lib/client/graphql";
   import { NavOperationType } from "$lib/interfaces/navnotification";
   import { on } from "$lib/client/eventBus.js";
   import {
@@ -36,6 +40,8 @@
     type MediaArt,
     type GetMediaQueryData,
     type GetMediaQueryVars,
+    type FetchArtworkQueryData,
+    type FetchArtworkQueryVars,
     type CreateSubtitleUrlsMutationData,
     type CreateSubtitleUrlsMutationVars
   } from "$lib/interfaces/media";
@@ -52,6 +58,7 @@
   let newPermissions: string[] = $state([]);
   let grabbingArt = $state(false);
   let findingArt = $state(false);
+  let grabbingThumbnail = $state(false);
   let carousel: ReturnType<typeof AppImgCarousel> | undefined = $state();
   let subtitleLang = $state(SUBTITLE_FALLBACK_LANG);
   let uploadingSubtitle = $state("");
@@ -86,6 +93,54 @@
       .finally(() => {
         grabbingArt = false;
       });
+  };
+
+  // Albums search by their own name; a track that belongs to no album searches by the
+  // album it is tagged with, or failing that its own name.
+  const findArtAlbum = $derived.by(() => {
+    const media = $editMedia[0];
+
+    if (media?.mediaType === MediaType.Album) return media.name;
+
+    if (media?.mediaType === MediaType.AudioTrack && !albumParent)
+      return String(formValues["album"]?.value ?? "") || media.name;
+
+    return null;
+  });
+
+  // A video's ID, as opposed to the playlist ID an album made from a YouTube playlist
+  // carries.
+  const youtubeVideoID = $derived.by(() => {
+    const id = String($editMedia[0]?.metadata?.find((m) => m.name === "youtubeID")?.value ?? "");
+
+    return /^[\w-]{11}$/.test(id) ? id : null;
+  });
+
+  // Not every video has the largest thumbnail, so fall through the sizes. The API fetches
+  // the image for us, as it does for the artwork search.
+  const handleGrabThumbnail = async () => {
+    if (!youtubeVideoID || grabbingThumbnail) return;
+
+    grabbingThumbnail = true;
+
+    try {
+      for (const size of ["maxresdefault", "sddefault", "hqdefault"]) {
+        const res = await fetchGraphQL<FetchArtworkQueryData, FetchArtworkQueryVars>(
+          fetchArtworkQuery,
+          { url: `https://i.ytimg.com/vi/${youtubeVideoID}/${size}.jpg` }
+        ).catch(() => null);
+
+        if (!res?.fetchArtwork) continue;
+
+        const blob = await (await fetch(res.fetchArtwork)).blob();
+        const ext = blob.type.split("/").slice(-1)[0];
+
+        carousel?.setCover(new File([blob], `cover.${ext}`, { type: blob.type }));
+        break;
+      }
+    } finally {
+      grabbingThumbnail = false;
+    }
   };
 
   // The media points at a subtitle through its `subtitle` metadata field; the file
@@ -413,7 +468,16 @@
               Use album artwork
             </Button.Root>
           {/if}
-          {#if $editMedia[0].mediaType === MediaType.Album}
+          {#if youtubeVideoID && artList.length === 0}
+            <Button.Root
+              class="flex items-center gap-1 self-end rounded-sm bg-zinc-400 px-3 py-1 text-black hover:bg-zinc-400/85 disabled:opacity-50"
+              disabled={grabbingThumbnail}
+              onclick={handleGrabThumbnail}>
+              <i class="material-icons text-base">smart_display</i>
+              Get thumbnail from YouTube
+            </Button.Root>
+          {/if}
+          {#if findArtAlbum !== null}
             <Button.Root
               class="flex items-center gap-1 self-end rounded-sm bg-zinc-400 px-3 py-1 text-black hover:bg-zinc-400/85"
               onclick={() => (findingArt = true)}>
@@ -422,7 +486,7 @@
             </Button.Root>
             <AppArtworkSearchDialog
               bind:open={findingArt}
-              album={$editMedia[0].name}
+              album={findArtAlbum}
               artist={String(formValues["artist"]?.value ?? "")}
               onpick={(file) => carousel?.setCover(file)} />
           {/if}

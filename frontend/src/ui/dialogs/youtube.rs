@@ -10,12 +10,14 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Global, InteractiveElement as _, IntoElement,
-    ParentElement as _, PathPromptOptions, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, rgba,
+    ParentElement as _, PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, div, px, rgba,
 };
 use serde_json::json;
 
@@ -24,9 +26,7 @@ use crate::assets;
 use crate::store::{Store, ToastKind};
 use crate::ui::{artwork, icon_button, palette};
 use crate::util::{new_id, plural};
-use crate::ytdlp::{
-    DownloadJob, FormatOptions, PlaylistRef, ProbeResult, YtDlp, cancel_download,
-};
+use crate::ytdlp::{DownloadJob, FormatOptions, PlaylistRef, ProbeResult, YtDlp, cancel_download};
 
 const VIDEO_CONTAINERS: &[(&str, &str)] = &[("MP4", "mp4"), ("MKV", "mkv"), ("WebM", "webm")];
 const AUDIO_CONTAINERS: &[(&str, &str)] = &[
@@ -59,7 +59,11 @@ const VIDEO_CODECS: &[(&str, &str)] = &[
     ("VP9", "vp9"),
     ("AV1", "av1"),
 ];
-const AUDIO_CODECS: &[(&str, &str)] = &[("Any (Best)", "any"), ("AAC (M4A)", "aac"), ("Opus", "opus")];
+const AUDIO_CODECS: &[(&str, &str)] = &[
+    ("Any (Best)", "any"),
+    ("AAC (M4A)", "aac"),
+    ("Opus", "opus"),
+];
 
 // YouTube only serves H.264 up to 1080p.
 const H264_MAX: u32 = 1080;
@@ -155,7 +159,10 @@ pub fn open(store: &Entity<Store>, window: &mut Window, cx: &mut App) {
     view.update(cx, |view, cx| view.opened(window, cx));
 
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title("Add New Download").w(px(680.)).child(view.clone())
+        dialog
+            .title("Add New Download")
+            .w(px(680.))
+            .child(view.clone())
     });
 }
 
@@ -217,16 +224,15 @@ impl YoutubeDialog {
 
         let url = cx.new(|cx| InputState::new(window, cx).placeholder("https://"));
 
-        let _subscriptions = vec![cx.subscribe_in(
-            &url,
-            window,
-            |this, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    let url = this.url.read(cx).value().to_string();
-                    this.probe(url, false, false, cx);
-                }
-            },
-        )];
+        let _subscriptions =
+            vec![
+                cx.subscribe_in(&url, window, |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        let url = this.url.read(cx).value().to_string();
+                        this.probe(url, false, false, cx);
+                    }
+                }),
+            ];
 
         let mut this = Self {
             store,
@@ -345,13 +351,21 @@ impl YoutubeDialog {
         let o = self.options.clone();
 
         self.container = Choice::new(
-            if video { VIDEO_CONTAINERS } else { AUDIO_CONTAINERS },
+            if video {
+                VIDEO_CONTAINERS
+            } else {
+                AUDIO_CONTAINERS
+            },
             &o.container,
             window,
             cx,
         );
         self.quality = Choice::new(
-            if video { VIDEO_QUALITIES } else { AUDIO_QUALITIES },
+            if video {
+                VIDEO_QUALITIES
+            } else {
+                AUDIO_QUALITIES
+            },
             &o.quality,
             window,
             cx,
@@ -359,13 +373,15 @@ impl YoutubeDialog {
         self.video_codec = Choice::new(VIDEO_CODECS, &o.video_codec, window, cx);
         self.audio_codec = Choice::new(AUDIO_CODECS, &o.audio_codec, window, cx);
 
-        let mut presets: Vec<(&str, &str)> = PRESETS.iter().map(|(name, _)| (*name, *name)).collect();
+        let mut presets: Vec<(&str, &str)> =
+            PRESETS.iter().map(|(name, _)| (*name, *name)).collect();
         presets.push(("Custom", "Custom"));
         self.presets = Choice::new(&presets, self.active_preset(), window, cx);
 
-        let on_format = |this: &mut Self, _: Entity<_>, window: &mut Window, cx: &mut Context<Self>| {
-            this.format_changed(window, cx)
-        };
+        let on_format =
+            |this: &mut Self, _: Entity<_>, window: &mut Window, cx: &mut Context<Self>| {
+                this.format_changed(window, cx)
+            };
 
         self._choice_subscriptions = vec![
             cx.observe_in(self.container.state(), window, on_format),
@@ -594,7 +610,9 @@ impl YoutubeDialog {
             return;
         }
 
-        let Some(info) = self.info.clone() else { return };
+        let Some(info) = self.info.clone() else {
+            return;
+        };
         let folder = self.save_folder(cx);
         let options = self.options.clone();
 
@@ -608,7 +626,11 @@ impl YoutubeDialog {
                     job_id: new_id(),
                     url: info.url.clone(),
                     folder,
-                    file_name: if name.is_empty() { info.title.clone() } else { name },
+                    file_name: if name.is_empty() {
+                        info.title.clone()
+                    } else {
+                        name
+                    },
                     options,
                     playlist: None,
                 },
@@ -747,7 +769,8 @@ impl YoutubeDialog {
                                     move |store, added, cx| {
                                         // The cover can only be keyed by the media's id, so
                                         // it goes up after the item exists.
-                                        let id = added.and_then(|a| a.into_iter().next()).map(|m| m.id);
+                                        let id =
+                                            added.and_then(|a| a.into_iter().next()).map(|m| m.id);
 
                                         if let (Some(id), Some(file)) = (id, thumbnail) {
                                             store.upload_cover(id, file, cx);
@@ -958,7 +981,10 @@ impl Render for YoutubeDialog {
                                                 [
                                                     format_duration(info.duration),
                                                     if info.view_count > 0 {
-                                                        format!("{} views", format_views(info.view_count))
+                                                        format!(
+                                                            "{} views",
+                                                            format_views(info.view_count)
+                                                        )
                                                     } else {
                                                         String::new()
                                                     },
@@ -972,14 +998,17 @@ impl Render for YoutubeDialog {
                                 ),
                         )
                         .when(self.single_from_playlist, |this| {
-                            this.child(h_flex().justify_end().child(
-                                Button::new("yt-entire").link().label("Entire Playlist").on_click(
-                                    cx.listener(|this, _, _, cx| {
-                                        let url = this.url.read(cx).value().to_string();
-                                        this.probe(url, false, false, cx);
-                                    }),
+                            this.child(
+                                h_flex().justify_end().child(
+                                    Button::new("yt-entire")
+                                        .link()
+                                        .label("Entire Playlist")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            let url = this.url.read(cx).value().to_string();
+                                            this.probe(url, false, false, cx);
+                                        })),
                                 ),
-                            ))
+                            )
                         })
                         .into_any_element()
                 } else {
@@ -999,14 +1028,16 @@ impl Render for YoutubeDialog {
                                 .child(
                                     Checkbox::new(("yt-entry", index))
                                         .checked(self.selected.contains(&entry.url))
-                                        .on_change(cx.listener(move |this, checked: &bool, _, cx| {
-                                            if *checked {
-                                                this.selected.insert(url.clone());
-                                            } else {
-                                                this.selected.remove(&url);
-                                            }
-                                            cx.notify();
-                                        })),
+                                        .on_change(cx.listener(
+                                            move |this, checked: &bool, _, cx| {
+                                                if *checked {
+                                                    this.selected.insert(url.clone());
+                                                } else {
+                                                    this.selected.remove(&url);
+                                                }
+                                                cx.notify();
+                                            },
+                                        )),
                                 )
                                 .child(
                                     v_flex()
@@ -1035,40 +1066,41 @@ impl Render for YoutubeDialog {
                                 .justify_between()
                                 .gap_2()
                                 .child(
-                                    v_flex()
-                                        .min_w_0()
-                                        .child(heading("Entire Playlist"))
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .text_sm()
-                                                .text_color(colors.text_muted)
-                                                .child(if info.uploader.is_empty() {
-                                                    info.title.clone()
-                                                } else {
-                                                    format!("{} · {}", info.title, info.uploader)
-                                                }),
-                                        ),
+                                    v_flex().min_w_0().child(heading("Entire Playlist")).child(
+                                        div()
+                                            .truncate()
+                                            .text_sm()
+                                            .text_color(colors.text_muted)
+                                            .child(if info.uploader.is_empty() {
+                                                info.title.clone()
+                                            } else {
+                                                format!("{} · {}", info.title, info.uploader)
+                                            }),
+                                    ),
                                 )
                                 .child(
-                                    Button::new("yt-single").link().label("Single Video").on_click(
-                                        cx.listener(|this, _, _, cx| {
+                                    Button::new("yt-single")
+                                        .link()
+                                        .label("Single Video")
+                                        .on_click(cx.listener(|this, _, _, cx| {
                                             let url = this.url.read(cx).value().to_string();
                                             this.probe(url, true, false, cx);
-                                        }),
-                                    ),
+                                        })),
                                 ),
                         )
                         .child(
                             h_flex()
                                 .gap_4()
                                 .items_center()
-                                .child(Button::new("yt-select-all").link().label("Select All").on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.selected = all.clone();
-                                        cx.notify();
-                                    }),
-                                ))
+                                .child(
+                                    Button::new("yt-select-all")
+                                        .link()
+                                        .label("Select All")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.selected = all.clone();
+                                            cx.notify();
+                                        })),
+                                )
                                 .child(
                                     Button::new("yt-deselect-all")
                                         .link()
@@ -1083,7 +1115,10 @@ impl Render for YoutubeDialog {
                                         .ml_auto()
                                         .text_sm()
                                         .text_color(colors.text_muted)
-                                        .child(format!("{selected_count} / {}", info.entries.len())),
+                                        .child(format!(
+                                            "{selected_count} / {}",
+                                            info.entries.len()
+                                        )),
                                 ),
                         )
                         .child(
@@ -1194,58 +1229,57 @@ impl Render for YoutubeDialog {
         });
 
         let destination = info.as_ref().map(|info| {
-            v_flex()
-                .gap_2()
-                .child(heading("Save Folder"))
-                .map(|this| {
-                    if media_dir.is_empty() {
-                        let store = store.clone();
+            v_flex().gap_2().child(heading("Save Folder")).map(|this| {
+                if media_dir.is_empty() {
+                    let store = store.clone();
 
-                        this.child(
-                            h_flex()
-                                .gap_3()
-                                .p_3()
-                                .rounded_lg()
-                                .justify_between()
-                                .text_sm()
-                                .text_color(colors.text)
-                                .bg(rgba(0xfe9a0026))
-                                .child("Set a Local Media Directory in Preferences to download.")
-                                .child(
-                                    Button::new("yt-preferences")
-                                        .link()
-                                        .label("Open Preferences")
-                                        .on_click(move |_, window, cx| {
-                                            window.close_dialog(cx);
-                                            open_preferences(&store, window, cx);
-                                        }),
-                                ),
-                        )
-                    } else {
-                        this.child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .px_3()
-                                        .py_1p5()
-                                        .rounded_md()
-                                        .truncate()
-                                        .border_1()
-                                        .border_color(colors.separator)
-                                        .text_color(colors.text_muted)
-                                        .child(save_folder.clone()),
-                                )
-                                .child(Button::new("yt-folder").label("Select…").on_click(
-                                    cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
-                                )),
-                        )
-                        .when(!info.is_playlist, |this| this.child(Input::new(&self.file_name)))
-                    }
-                })
+                    this.child(
+                        h_flex()
+                            .gap_3()
+                            .p_3()
+                            .rounded_lg()
+                            .justify_between()
+                            .text_sm()
+                            .text_color(colors.text)
+                            .bg(rgba(0xfe9a0026))
+                            .child("Set a Local Media Directory in Preferences to download.")
+                            .child(
+                                Button::new("yt-preferences")
+                                    .link()
+                                    .label("Open Preferences")
+                                    .on_click(move |_, window, cx| {
+                                        window.close_dialog(cx);
+                                        open_preferences(&store, window, cx);
+                                    }),
+                            ),
+                    )
+                } else {
+                    this.child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .px_3()
+                                    .py_1p5()
+                                    .rounded_md()
+                                    .truncate()
+                                    .border_1()
+                                    .border_color(colors.separator)
+                                    .text_color(colors.text_muted)
+                                    .child(save_folder.clone()),
+                            )
+                            .child(Button::new("yt-folder").label("Select…").on_click(
+                                cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
+                            )),
+                    )
+                    .when(!info.is_playlist, |this| {
+                        this.child(Input::new(&self.file_name))
+                    })
+                }
+            })
         });
 
         let downloads = (!self.queue.is_empty()).then(|| {
@@ -1358,17 +1392,22 @@ impl Render for YoutubeDialog {
                         .justify_between()
                         .items_center()
                         .child(heading("Downloads"))
-                        .child(Button::new("yt-clear").link().label("Clear Finished").on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.queue.retain(|item| {
-                                    matches!(
-                                        item.status,
-                                        Status::Queued | Status::Downloading | Status::Processing
-                                    )
-                                });
-                                cx.notify();
-                            }),
-                        )),
+                        .child(
+                            Button::new("yt-clear")
+                                .link()
+                                .label("Clear Finished")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.queue.retain(|item| {
+                                        matches!(
+                                            item.status,
+                                            Status::Queued
+                                                | Status::Downloading
+                                                | Status::Processing
+                                        )
+                                    });
+                                    cx.notify();
+                                })),
+                        ),
                 )
                 .child(
                     v_flex()
@@ -1382,7 +1421,9 @@ impl Render for YoutubeDialog {
 
         let has_info = info.is_some();
         let download_label: SharedString = match &info {
-            Some(info) if info.is_playlist => format!("Download Selected ({selected_count})").into(),
+            Some(info) if info.is_playlist => {
+                format!("Download Selected ({selected_count})").into()
+            }
             _ => "Download".into(),
         };
 
@@ -1452,7 +1493,9 @@ impl Render for YoutubeDialog {
                             .primary()
                             .label(download_label)
                             .disabled(!can_download)
-                            .on_click(cx.listener(|this, _, window, cx| this.start_download(window, cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.start_download(window, cx)),
+                            ),
                     ),
             )
     }

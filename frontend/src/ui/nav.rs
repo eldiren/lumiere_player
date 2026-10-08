@@ -68,8 +68,9 @@ impl AddPlaylistForm {
         let smart = self.smart;
         let rules = std::mem::take(&mut self.rules);
 
-        self.store
-            .update(cx, |store, cx| store.add_playlist(&name, kind, smart, rules, cx));
+        self.store.update(cx, |store, cx| {
+            store.add_playlist(&name, kind, smart, rules, cx)
+        });
 
         self.smart = false;
         self.name
@@ -158,28 +159,27 @@ impl SearchPanel {
     fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
 
-        let _subscriptions = vec![cx.subscribe_in(
-            &input,
-            window,
-            |this, input, event: &InputEvent, _, cx| {
-                let query = input.read(cx).value().to_string();
+        let _subscriptions =
+            vec![
+                cx.subscribe_in(&input, window, |this, input, event: &InputEvent, _, cx| {
+                    let query = input.read(cx).value().to_string();
 
-                match event {
-                    InputEvent::Change => {
-                        this.debounce = Some(cx.spawn(async move |this, cx| {
-                            cx.background_executor().timer(SEARCH_DEBOUNCE).await;
+                    match event {
+                        InputEvent::Change => {
+                            this.debounce = Some(cx.spawn(async move |this, cx| {
+                                cx.background_executor().timer(SEARCH_DEBOUNCE).await;
 
-                            this.update(cx, |this, cx| this.search(query, cx)).ok();
-                        }));
+                                this.update(cx, |this, cx| this.search(query, cx)).ok();
+                            }));
+                        }
+                        InputEvent::PressEnter { .. } => {
+                            this.debounce = None;
+                            this.search(query, cx);
+                        }
+                        _ => {}
                     }
-                    InputEvent::PressEnter { .. } => {
-                        this.debounce = None;
-                        this.search(query, cx);
-                    }
-                    _ => {}
-                }
-            },
-        )];
+                }),
+            ];
 
         Self {
             store,
@@ -360,7 +360,9 @@ impl Render for NavBar {
                             }
                         }),
                 )
-                .when(pending + failed > 0, |this| this.child(badge(pending + failed)))
+                .when(pending + failed > 0, |this| {
+                    this.child(badge(pending + failed))
+                })
         });
 
         h_flex()

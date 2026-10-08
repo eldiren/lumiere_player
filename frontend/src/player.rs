@@ -238,12 +238,10 @@ mod fallback {
 #[cfg(target_os = "macos")]
 mod macos {
     use core_foundation::base::TCFType;
-    use core_video::pixel_buffer::{
-        CVPixelBuffer, CVPixelBufferRef, kCVPixelBufferLock_ReadOnly,
-    };
-    use objc2::{AnyThread, MainThreadMarker};
+    use core_video::pixel_buffer::{CVPixelBuffer, CVPixelBufferRef, kCVPixelBufferLock_ReadOnly};
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
+    use objc2::{AnyThread, MainThreadMarker};
     use objc2_av_foundation::{
         AVMediaTypeAudio, AVMediaTypeVideo, AVPlayer, AVPlayerItem, AVPlayerItemStatus,
         AVPlayerItemVideoOutput, AVPlayerTimeControlStatus,
@@ -429,7 +427,10 @@ mod macos {
                     return true;
                 };
                 let kind = unsafe { asset.mediaType() };
-                let audiovisual = kinds.into_iter().flatten().any(|av| kind.isEqualToString(av));
+                let audiovisual = kinds
+                    .into_iter()
+                    .flatten()
+                    .any(|av| kind.isEqualToString(av));
 
                 !audiovisual || unsafe { asset.isPlayable() }
             })
@@ -447,8 +448,10 @@ mod macos {
                     let now = self.player.currentTime();
 
                     if output.hasNewPixelBufferForItemTime(now)
-                        && let Some(buffer) = output
-                            .copyPixelBufferForItemTime_itemTimeForDisplay(now, std::ptr::null_mut())
+                        && let Some(buffer) = output.copyPixelBufferForItemTime_itemTimeForDisplay(
+                            now,
+                            std::ptr::null_mut(),
+                        )
                     {
                         // Ownership of the +1 reference moves to the CoreFoundation wrapper
                         // GPUI's renderer takes.
@@ -602,7 +605,9 @@ mod ffmpeg {
     }
 
     fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-        mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn command(tool: &PathBuf) -> Command {
@@ -624,7 +629,11 @@ mod ffmpeg {
         let numerator: f64 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
         let denominator: f64 = parts.next().and_then(|d| d.parse().ok()).unwrap_or(1.0);
 
-        if denominator > 0.0 { numerator / denominator } else { 0.0 }
+        if denominator > 0.0 {
+            numerator / denominator
+        } else {
+            0.0
+        }
     }
 
     // Ask ffprobe what the source holds. `None` when it cannot be opened at all.
@@ -859,7 +868,9 @@ mod ffmpeg {
         }
 
         // Stopped well short of the end: the stream broke rather than finished.
-        if expected.is_some_and(|expected| (total as f64) < expected) && shared.is_current(generation) {
+        if expected.is_some_and(|expected| (total as f64) < expected)
+            && shared.is_current(generation)
+        {
             lock(&shared.state).failed = true;
         }
 
@@ -900,7 +911,10 @@ mod ffmpeg {
 
                 let (now, rate) = {
                     let state = lock(&shared.state);
-                    (shared.time(&state, sample_rate, channels), state.rate as f64)
+                    (
+                        shared.time(&state, sample_rate, channels),
+                        state.rate as f64,
+                    )
                 };
 
                 if first || now >= due {
@@ -918,7 +932,9 @@ mod ffmpeg {
             let Some(buffer) = image::RgbaImage::from_raw(video.width, video.height, pixels) else {
                 break;
             };
-            let frame = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]));
+            let frame = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
+                buffer
+            )]));
 
             let mut state = lock(&shared.state);
             if !shared.is_current(generation) {
@@ -1025,7 +1041,14 @@ mod ffmpeg {
 
             let decoder = |arguments: &[&str]| {
                 command(&ffmpeg)
-                    .args(["-v", "error", "-ss", &format!("{position:.3}"), "-i", &state.source])
+                    .args([
+                        "-v",
+                        "error",
+                        "-ss",
+                        &format!("{position:.3}"),
+                        "-i",
+                        &state.source,
+                    ])
                     .args(arguments)
                     .arg("pipe:1")
                     .stdout(Stdio::piped())
@@ -1060,7 +1083,13 @@ mod ffmpeg {
                 let shared = shared.clone();
 
                 std::thread::spawn(move || {
-                    read_audio(shared, pipe, generation, per_second * AUDIO_BUFFER_SECONDS, expected)
+                    read_audio(
+                        shared,
+                        pipe,
+                        generation,
+                        per_second * AUDIO_BUFFER_SECONDS,
+                        expected,
+                    )
                 });
             }
 
@@ -1076,7 +1105,15 @@ mod ffmpeg {
                         let shared = shared.clone();
 
                         std::thread::spawn(move || {
-                            read_video(shared, pipe, generation, video, position, sample_rate, channels)
+                            read_video(
+                                shared,
+                                pipe,
+                                generation,
+                                video,
+                                position,
+                                sample_rate,
+                                channels,
+                            )
                         });
                     }
                     None => state.failed = !state.audio_clock,
@@ -1116,7 +1153,14 @@ mod ffmpeg {
                     Some(info) => {
                         state.info = Some(info);
                         let position = state.base;
-                        Self::start(&shared, &mut state, position, has_device, sample_rate, channels);
+                        Self::start(
+                            &shared,
+                            &mut state,
+                            position,
+                            has_device,
+                            sample_rate,
+                            channels,
+                        );
                     }
                     None => state.failed = true,
                 }
@@ -1267,7 +1311,10 @@ mod ffmpeg {
         /// The most recent decoded video frame. `None` for audio, or before the first frame
         /// arrives.
         pub fn video_frame(&mut self) -> Option<VideoFrame> {
-            lock(&self.shared.state).frame.clone().map(VideoFrame::Image)
+            lock(&self.shared.state)
+                .frame
+                .clone()
+                .map(VideoFrame::Image)
         }
 
         /// The frame on screen as RGB, for saving a screenshot.

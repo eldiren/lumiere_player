@@ -82,7 +82,12 @@ fn load(api: &Api, url: &str, size: u32) -> Option<(RenderImage, usize)> {
 impl Store {
     /// The thumbnail for `url` at up to `size` device pixels, if it is ready. Otherwise the
     /// load is queued and the store notifies when it lands; callers draw a placeholder.
-    pub fn artwork(&mut self, url: &str, size: u32, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
+    pub fn artwork(
+        &mut self,
+        url: &str,
+        size: u32,
+        cx: &mut Context<Self>,
+    ) -> Option<Arc<RenderImage>> {
         if url.is_empty() {
             return None;
         }
@@ -134,7 +139,9 @@ impl Store {
                     match loaded {
                         Some((image, weight)) => {
                             this.art.bytes += weight;
-                            this.art.images.insert(key.clone(), (Arc::new(image), weight));
+                            this.art
+                                .images
+                                .insert(key.clone(), (Arc::new(image), weight));
                             this.art.recency.push_back(key);
                             this.evict_artwork(cx);
                         }

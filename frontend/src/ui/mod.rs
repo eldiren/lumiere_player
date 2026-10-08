@@ -19,9 +19,9 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Entity, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, Rgba, SharedString, StatefulInteractiveElement as _,
-    Styled as _, StyledImage as _, Window, div, img, px, rgb,
+    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _,
+    Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
+    div, img, px, rgb,
 };
 
 use crate::assets;
@@ -113,9 +113,8 @@ pub fn artwork(
 ) -> AnyElement {
     let device_pixels = (points * window.scale_factor()).ceil() as u32;
 
-    let image = url.and_then(|url| {
-        store.update(cx, |store, cx| store.artwork(url, device_pixels, cx))
-    });
+    let image =
+        url.and_then(|url| store.update(cx, |store, cx| store.artwork(url, device_pixels, cx)));
 
     let element = match image {
         Some(image) => img(image),
@@ -211,12 +210,15 @@ pub fn media_row(
                     });
                 })
         } else {
-            icon_button(SharedString::from(format!("queue-{id}")), IconName::ListPlus)
-                .tooltip("Add To Quick Play")
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    store.update(cx, |store, cx| store.add_quick_play(vec![id.clone()], cx));
-                })
+            icon_button(
+                SharedString::from(format!("queue-{id}")),
+                IconName::ListPlus,
+            )
+            .tooltip("Add To Quick Play")
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                store.update(cx, |store, cx| store.add_quick_play(vec![id.clone()], cx));
+            })
         }
     };
 
@@ -247,8 +249,8 @@ pub fn media_row(
         .cursor_pointer()
         .on_click(open)
         .when(options.show_select, |this| {
-            let mut checkbox = Checkbox::new(SharedString::from(format!("select-{id}")))
-                .checked(options.selected);
+            let mut checkbox =
+                Checkbox::new(SharedString::from(format!("select-{id}"))).checked(options.selected);
 
             if let Some(on_select) = on_select {
                 checkbox = checkbox.on_change(on_select);

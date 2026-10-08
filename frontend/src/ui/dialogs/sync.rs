@@ -118,21 +118,26 @@ impl SyncDialog {
                 let window_handle = window.window_handle();
 
                 this.store.update(cx, |store, cx| {
-                    store.add_media(Value::Array(media), test_run, cx, move |store, added, cx| {
-                        let Some(added) = added else { return };
+                    store.add_media(
+                        Value::Array(media),
+                        test_run,
+                        cx,
+                        move |store, added, cx| {
+                            let Some(added) = added else { return };
 
-                        // A test run changes nothing on the server; offer what it would
-                        // have added as a JSON file instead.
-                        if test_run {
-                            save_test_run(json!(added), window_handle, cx);
-                        }
+                            // A test run changes nothing on the server; offer what it would
+                            // have added as a JSON file instead.
+                            if test_run {
+                                save_test_run(json!(added), window_handle, cx);
+                            }
 
-                        store.toast(
-                            ToastKind::Success,
-                            format!("Synced {count} file{} to DB", plural(count)),
-                            cx,
-                        );
-                    });
+                            store.toast(
+                                ToastKind::Success,
+                                format!("Synced {count} file{} to DB", plural(count)),
+                                cx,
+                            );
+                        },
+                    );
                 });
             })
             .ok();

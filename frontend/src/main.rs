@@ -21,7 +21,8 @@ mod ytdlp;
 use gpui_kit::component::{Theme, WindowExt as _};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Entity, KeyBinding, Menu, MenuItem, NoAction,
-    ParentElement as _, PathPromptOptions, TitlebarOptions, WindowBounds, WindowOptions, actions, px, size,
+    ParentElement as _, PathPromptOptions, TitlebarOptions, WindowBounds, WindowOptions, actions,
+    px, size,
 };
 
 use crate::store::{Store, ToastKind};
@@ -77,7 +78,11 @@ fn in_window(
     });
 }
 
-fn pick(cx: &mut App, directories: bool, done: impl FnOnce(std::path::PathBuf, &mut App) + 'static) {
+fn pick(
+    cx: &mut App,
+    directories: bool,
+    done: impl FnOnce(std::path::PathBuf, &mut App) + 'static,
+) {
     let picked = cx.prompt_for_paths(PathPromptOptions {
         files: !directories,
         directories,

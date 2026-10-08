@@ -135,11 +135,16 @@ fn run(store: &Entity<Store>, line: &str, window: &mut gpui_kit::Window, cx: &mu
         "login" => {
             if let Some((username, password)) = args.split_once(' ') {
                 store.update(cx, |store, cx| {
-                    store.login(username.to_string(), password.to_string(), cx, |_, result, _| {
-                        if let Err(error) = result {
-                            eprintln!("ui-driver: login failed: {error:?}");
-                        }
-                    })
+                    store.login(
+                        username.to_string(),
+                        password.to_string(),
+                        cx,
+                        |_, result, _| {
+                            if let Err(error) = result {
+                                eprintln!("ui-driver: login failed: {error:?}");
+                            }
+                        },
+                    )
                 });
             }
         }
@@ -147,9 +152,9 @@ fn run(store: &Entity<Store>, line: &str, window: &mut gpui_kit::Window, cx: &mu
             window.close_all_dialogs(cx);
             window.close_sheet(cx);
         }
-        "quickplay" => {
-            store.update(cx, |store, cx| store.add_quick_play(vec![args.to_string()], cx))
-        }
+        "quickplay" => store.update(cx, |store, cx| {
+            store.add_quick_play(vec![args.to_string()], cx)
+        }),
         "rate" => {
             if let Some((id, rating)) = args.split_once(' ')
                 && let Ok(rating) = rating.parse()
@@ -166,7 +171,9 @@ fn run(store: &Entity<Store>, line: &str, window: &mut gpui_kit::Window, cx: &mu
                 parts.next().map(str::parse::<f64>),
                 parts.next(),
             ) {
-                store.update(cx, |store, cx| store.add_bookmark(id, note, time, false, cx));
+                store.update(cx, |store, cx| {
+                    store.add_bookmark(id, note, time, false, cx)
+                });
             }
         }
         // Writes the current video frame straight to a file, skipping the save dialog.

@@ -124,17 +124,14 @@ pub fn parse_media_file(path: &Path) -> Media {
         } else {
             media_type::AUDIO_TRACK
         },
-        name: tags
-            .and_then(|t| t.title)
-            .unwrap_or_else(|| stem(path)),
+        name: tags.and_then(|t| t.title).unwrap_or_else(|| stem(path)),
         metadata,
         ..Default::default()
     }
 }
 
 fn iso(time: SystemTime) -> String {
-    chrono::DateTime::<chrono::Utc>::from(time)
-        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
 pub struct SyncOptions {
@@ -149,7 +146,10 @@ pub struct SyncOptions {
 
 /// Build the `MediaInput` list for files already sitting in the local media directory, so
 /// the server can index them. `progress` is called with `(fraction, file name)`.
-pub fn build_media_inputs(options: &SyncOptions, mut progress: impl FnMut(f32, &str)) -> Vec<Value> {
+pub fn build_media_inputs(
+    options: &SyncOptions,
+    mut progress: impl FnMut(f32, &str),
+) -> Vec<Value> {
     let base = Path::new(&options.process_path);
     let album_name = base
         .file_name()
@@ -157,7 +157,10 @@ pub fn build_media_inputs(options: &SyncOptions, mut progress: impl FnMut(f32, &
         .unwrap_or_default();
 
     let tokens = |file: &str| -> Vec<String> {
-        stem(Path::new(file)).split('_').map(str::to_string).collect()
+        stem(Path::new(file))
+            .split('_')
+            .map(str::to_string)
+            .collect()
     };
 
     let last_tokens = options.files.last().map(|f| tokens(f)).unwrap_or_default();
@@ -199,7 +202,10 @@ pub fn build_media_inputs(options: &SyncOptions, mut progress: impl FnMut(f32, &
         push("genre", tags.genre.clone().map(|v| json!(v)));
         push("year", Some(json!(tags.year.or(options.year).unwrap_or(0))));
         push("mediatype", Some(json!(content_type_for(&path))));
-        push("size", Some(json!(stats.as_ref().map(|s| s.len()).unwrap_or(0))));
+        push(
+            "size",
+            Some(json!(stats.as_ref().map(|s| s.len()).unwrap_or(0))),
+        );
 
         // Stored locations are relative to the local media directory, with URL separators.
         let location = path
@@ -232,10 +238,7 @@ pub fn build_media_inputs(options: &SyncOptions, mut progress: impl FnMut(f32, &
         } else if file_tokens.len() == 4 {
             file_tokens[3].clone()
         } else {
-            file_tokens
-                .get(1)
-                .cloned()
-                .unwrap_or_else(|| stem(&path))
+            file_tokens.get(1).cloned().unwrap_or_else(|| stem(&path))
         };
 
         // Prefer the creation time when the filesystem has a believable one.

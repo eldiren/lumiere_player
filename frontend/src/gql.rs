@@ -53,8 +53,7 @@ pub const ADD_PLAY: &str = "mutation addPlay($mediaID: ID!, $listenBrainzToken: 
      addPlay(mediaID: $mediaID, listenBrainzToken: $listenBrainzToken) { _id \
      parents { parent { _id mediaType name } order } metadata { name value } } }";
 
-pub const GET_RECOMMENDATIONS: &str =
-    "query getRecommendations($listenBrainzToken: String, $limit: Int) { \
+pub const GET_RECOMMENDATIONS: &str = "query getRecommendations($listenBrainzToken: String, $limit: Int) { \
      getRecommendations(listenBrainzToken: $listenBrainzToken, limit: $limit) { \
      albums { inLibrary source media { _id name mediaType rating \
      parents { parent { _id mediaType name } order } metadata { name value } artwork } } \

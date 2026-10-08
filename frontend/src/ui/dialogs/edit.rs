@@ -2,19 +2,21 @@
 //! collections, permissions, artwork, subtitles and free-form metadata for one item or a
 //! selection.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{Disableable as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement as _, IntoElement,
     ParentElement as _, PathPromptOptions, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, rgba,
+    StatefulInteractiveElement as _, Styled as _, Subscription, WeakEntity, Window, div, px,
+    rgba,
 };
 use serde_json::{Value, json};
 
@@ -54,7 +56,13 @@ pub fn open(store: &Entity<Store>, media: Vec<Media>, window: &mut Window, cx: &
     let view = cx.new(|cx| EditDialog::new(store.clone(), media, window, cx));
 
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title(title.clone()).w(px(640.)).child(view.clone())
+        // Enter belongs to the fields (it adds a tag or a metadata field), so it must not
+        // also confirm the dialog shut.
+        dialog
+            .title(title.clone())
+            .w(px(640.))
+            .on_ok(|_, _, _| false)
+            .child(view.clone())
     });
 }
 
@@ -117,6 +125,57 @@ fn artwork_key(url: &str) -> String {
     format!("/artwork/{}", url.rsplit("/artwork/").next().unwrap_or(url))
 }
 
+// A video's ID, as opposed to the playlist ID an album made from a YouTube playlist carries.
+fn youtube_video_id(media: &Media) -> Option<String> {
+    let id = media.meta_str("youtubeID");
+
+    (id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .then_some(id)
+}
+
+// Try each thumbnail URL in turn (not every video has the largest size) and hand the first
+// one that downloads to the dialog as its cover.
+fn fetch_youtube_thumbnail(
+    store: &mut Store,
+    mut urls: VecDeque<String>,
+    view: WeakEntity<EditDialog>,
+    cx: &mut Context<Store>,
+) {
+    let Some(url) = urls.pop_front() else {
+        store.toast(ToastKind::Error, "Couldn't get the YouTube thumbnail", cx);
+        view.update(cx, |this, cx| {
+            this.grabbing_thumbnail = false;
+            cx.notify();
+        })
+        .ok();
+        return;
+    };
+
+    store.query(
+        gql::FETCH_ARTWORK,
+        json!({ "url": url }),
+        cx,
+        move |store, result, cx| {
+            let file = result
+                .ok()
+                .and_then(|data| artwork_search::save_data_url(data["fetchArtwork"].as_str()?));
+
+            match file {
+                // The upload goes through the store, which is still being updated here.
+                Some(file) => cx.defer(move |cx| {
+                    view.update(cx, |this, cx| {
+                        this.grabbing_thumbnail = false;
+                        this.upload_artwork(vec![file], true, cx);
+                        cx.notify();
+                    })
+                    .ok();
+                }),
+                None => fetch_youtube_thumbnail(store, urls, view, cx),
+            }
+        },
+    );
+}
+
 pub struct EditDialog {
     store: Entity<Store>,
     media_ids: Vec<String>,
@@ -136,6 +195,7 @@ pub struct EditDialog {
     new_field: Entity<InputState>,
     subtitle_lang: Entity<InputState>,
     grabbing_art: bool,
+    grabbing_thumbnail: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -191,7 +251,20 @@ impl EditDialog {
 
         // Collections and users are refreshed when the dialog opens; rebuild the pickers
         // when the answer arrives. An upload landing also shows up here as new artwork.
-        let _subscriptions = vec![cx.observe_in(&store, window, |this, store, window, cx| {
+        let new_field = cx.new(|cx| InputState::new(window, cx).placeholder("New Field"));
+
+        // Enter in the "New Field" box adds the field, like its + button.
+        let add_on_enter = cx.subscribe_in(
+            &new_field,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_field(window, cx);
+                }
+            },
+        );
+
+        let _subscriptions = vec![add_on_enter, cx.observe_in(&store, window, |this, store, window, cx| {
             let state = store.read(cx);
             let collections = Self::collection_options(state);
             let users = Self::user_options(state);
@@ -247,9 +320,10 @@ impl EditDialog {
                 )
             }),
             recursive: false,
-            new_field: cx.new(|cx| InputState::new(window, cx).placeholder("New Field")),
+            new_field,
             subtitle_lang: cx.new(|cx| InputState::new(window, cx).default_value(lang)),
             grabbing_art: false,
+            grabbing_thumbnail: false,
             art_list: first.artwork.clone(),
             art_seen: first.artwork.clone(),
             art_index: 0,
@@ -512,6 +586,24 @@ impl EditDialog {
         });
     }
 
+    fn grab_youtube_thumbnail(&mut self, video_id: String, cx: &mut Context<Self>) {
+        if self.grabbing_thumbnail {
+            return;
+        }
+
+        self.grabbing_thumbnail = true;
+        cx.notify();
+
+        let urls = ["maxresdefault", "sddefault", "hqdefault"]
+            .iter()
+            .map(|size| format!("https://i.ytimg.com/vi/{video_id}/{size}.jpg"))
+            .collect();
+        let view = cx.entity().downgrade();
+
+        self.store
+            .update(cx, |store, cx| fetch_youtube_thumbnail(store, urls, view, cx));
+    }
+
     fn upload_subtitle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let lang = self.subtitle_lang.read(cx).value().trim().to_string();
         if lang.is_empty() {
@@ -620,6 +712,18 @@ impl Render for EditDialog {
             .iter()
             .find(|p| p.parent.media_type == media_type::ALBUM)
             .map(|p| p.parent.id.clone());
+
+        // Albums search by their own name; a track that belongs to no album searches by the
+        // album it is tagged with, or failing that its own name.
+        let find_art = match media.media_type {
+            media_type::ALBUM => Some(media.name.clone()),
+            media_type::AUDIO_TRACK if album_parent.is_none() => {
+                let album = media.meta_str("album");
+                Some(if album.is_empty() { media.name.clone() } else { album })
+            }
+            _ => None,
+        };
+        let youtube_id = youtube_video_id(&media).filter(|_| self.art_list.is_empty());
 
         let art_index = self.art_index.min(self.art_list.len().saturating_sub(1));
         let cover = artwork(
@@ -881,9 +985,19 @@ impl Render for EditDialog {
                                             )
                                         },
                                     )
-                                    .when(media.media_type == media_type::ALBUM, |this| {
-                                        let album = media.name.clone();
-
+                                    .when_some(youtube_id, |this, video_id| {
+                                        this.child(
+                                            Button::new("art-youtube")
+                                                .small()
+                                                .icon(Icon::new(IconName::Film))
+                                                .label("Get thumbnail from YouTube")
+                                                .loading(self.grabbing_thumbnail)
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.grab_youtube_thumbnail(video_id.clone(), cx)
+                                                })),
+                                        )
+                                    })
+                                    .when_some(find_art, |this, album| {
                                         this.child(
                                             Button::new("art-find")
                                                 .small()

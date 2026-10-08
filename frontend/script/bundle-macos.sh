@@ -57,6 +57,11 @@ echo "Built $APP ($(du -sh "$APP" | cut -f1))"
 if [ "${1:-}" = "--dmg" ]; then
   DMG="$OUT/Lumiere Player-$VERSION-$ARCH.dmg"
   rm -f "$DMG"
-  hdiutil create -quiet -volname "Lumiere Player" -srcfolder "$APP" -ov -format UDZO "$DMG"
+  # Stage the app next to an Applications shortcut so it can be dragged across to install.
+  STAGE="$(mktemp -d)"
+  cp -R "$APP" "$STAGE/"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -quiet -volname "Lumiere Player" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+  rm -rf "$STAGE"
   echo "Built $DMG ($(du -sh "$DMG" | cut -f1))"
 fi

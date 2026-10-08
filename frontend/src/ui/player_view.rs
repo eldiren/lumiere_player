@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    RenderImage, StatefulInteractiveElement as _, Styled as _, Window, black, div, px, rgba, white,
+    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, RenderImage, StatefulInteractiveElement as _, Styled as _, Window,
+    black, div, px, rgba, white,
 };
 
 use super::controls::Controls;
@@ -53,7 +54,9 @@ fn save_screenshot(store: &Entity<Store>, cx: &mut App) {
 
         let saved = cx
             .background_spawn(async move {
-                snapshot.save_with_format(&path, image::ImageFormat::Png).is_ok()
+                snapshot
+                    .save_with_format(&path, image::ImageFormat::Png)
+                    .is_ok()
             })
             .await;
 
@@ -88,7 +91,11 @@ impl PlayerView {
         }
     }
 
-    fn video(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+    fn video(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
         use gpui_kit::{ObjectFit, StyledImage as _, img};
 
         let frame = self.store.update(cx, |store, _| store.video_frame());
@@ -100,7 +107,9 @@ impl PlayerView {
         // Every image frame is its own image as far as GPUI's atlas is concerned; let go of
         // the one this replaces or its texture would stay behind.
         if let Some(painted) = self.painted.take()
-            && image.as_ref().is_none_or(|image| !Arc::ptr_eq(image, &painted))
+            && image
+                .as_ref()
+                .is_none_or(|image| !Arc::ptr_eq(image, &painted))
         {
             let _ = window.drop_image(painted);
         }

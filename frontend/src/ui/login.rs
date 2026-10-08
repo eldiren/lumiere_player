@@ -94,14 +94,12 @@ impl Render for LoginView {
 
         v_flex()
             .size_full()
-            .child(
-                h_flex().justify_end().p_4().child(
-                    icon_button("login-preferences", IconName::Settings).on_click({
-                        let store = store.clone();
-                        move |_, window, cx| dialogs::open_preferences(&store, window, cx)
-                    }),
-                ),
-            )
+            .child(h_flex().justify_end().p_4().child(
+                icon_button("login-preferences", IconName::Settings).on_click({
+                    let store = store.clone();
+                    move |_, window, cx| dialogs::open_preferences(&store, window, cx)
+                }),
+            ))
             .child(
                 v_flex()
                     .flex_1()

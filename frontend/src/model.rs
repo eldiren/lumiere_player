@@ -331,8 +331,14 @@ pub enum TransferKind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum TransferFollowUp {
     None,
-    Artwork { media_ids: Vec<String>, art_list: Vec<String> },
-    Subtitle { media_ids: Vec<String>, subtitle: String },
+    Artwork {
+        media_ids: Vec<String>,
+        art_list: Vec<String>,
+    },
+    Subtitle {
+        media_ids: Vec<String>,
+        subtitle: String,
+    },
 }
 
 /// An upload or download shown in the notifications drawer (`NavNotification`).

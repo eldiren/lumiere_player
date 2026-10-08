@@ -41,11 +41,11 @@ mod macos {
     use objc2_foundation::{NSDictionary, NSNumber, NSString};
     use objc2_media_player::{
         MPChangePlaybackPositionCommandEvent, MPMediaItemArtwork, MPMediaItemPropertyAlbumTitle,
-        MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork,
-        MPMediaItemPropertyPlaybackDuration, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
+        MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork, MPMediaItemPropertyPlaybackDuration,
+        MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
         MPNowPlayingInfoPropertyElapsedPlaybackTime, MPNowPlayingInfoPropertyPlaybackRate,
-        MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter,
-        MPRemoteCommandEvent, MPRemoteCommandHandlerStatus,
+        MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter, MPRemoteCommandEvent,
+        MPRemoteCommandHandlerStatus,
     };
 
     use super::NowPlayingInfo;
@@ -67,27 +67,30 @@ mod macos {
             let center = unsafe { MPRemoteCommandCenter::sharedCommandCenter() };
             let mut targets = Vec::new();
 
-            let mut bind = |command: Retained<MPRemoteCommand>,
-                            make: fn(NonNull<MPRemoteCommandEvent>) -> RemoteCommand| {
-                let commands = commands.clone();
+            let mut bind =
+                |command: Retained<MPRemoteCommand>,
+                 make: fn(NonNull<MPRemoteCommandEvent>) -> RemoteCommand| {
+                    let commands = commands.clone();
 
-                let handler = RcBlock::new(move |event: NonNull<MPRemoteCommandEvent>| {
-                    match commands.try_send(make(event)) {
-                        Ok(()) => MPRemoteCommandHandlerStatus::Success,
-                        Err(_) => MPRemoteCommandHandlerStatus::CommandFailed,
+                    let handler = RcBlock::new(move |event: NonNull<MPRemoteCommandEvent>| {
+                        match commands.try_send(make(event)) {
+                            Ok(()) => MPRemoteCommandHandlerStatus::Success,
+                            Err(_) => MPRemoteCommandHandlerStatus::CommandFailed,
+                        }
+                    });
+
+                    unsafe {
+                        command.setEnabled(true);
+                        targets.push(command.addTargetWithHandler(&handler));
                     }
-                });
-
-                unsafe {
-                    command.setEnabled(true);
-                    targets.push(command.addTargetWithHandler(&handler));
-                }
-            };
+                };
 
             unsafe {
                 bind(center.playCommand(), |_| RemoteCommand::Play);
                 bind(center.pauseCommand(), |_| RemoteCommand::Pause);
-                bind(center.togglePlayPauseCommand(), |_| RemoteCommand::PlayPause);
+                bind(center.togglePlayPauseCommand(), |_| {
+                    RemoteCommand::PlayPause
+                });
                 bind(center.nextTrackCommand(), |_| RemoteCommand::Next);
                 bind(center.previousTrackCommand(), |_| RemoteCommand::Prev);
 
@@ -155,11 +158,13 @@ mod macos {
                     });
 
                     keys.push(MPMediaItemPropertyArtwork);
-                    values.push(object(MPMediaItemArtwork::initWithBoundsSize_requestHandler(
-                        MPMediaItemArtwork::alloc(),
-                        size,
-                        &provider,
-                    )));
+                    values.push(object(
+                        MPMediaItemArtwork::initWithBoundsSize_requestHandler(
+                            MPMediaItemArtwork::alloc(),
+                            size,
+                            &provider,
+                        ),
+                    ));
                 }
 
                 let dictionary: Retained<NSDictionary<NSString, AnyObject>> =
@@ -309,7 +314,12 @@ mod controls {
             let playhead = self.playhead.clone();
 
             let attached = controls.attach(move |event| {
-                let position = || playhead.lock().map(|playhead| playhead.now()).unwrap_or(0.0);
+                let position = || {
+                    playhead
+                        .lock()
+                        .map(|playhead| playhead.now())
+                        .unwrap_or(0.0)
+                };
                 let step = |direction, amount: Duration| RemoteCommand::Seek {
                     time: match direction {
                         SeekDirection::Forward => position() + amount.as_secs_f64(),
@@ -370,7 +380,9 @@ mod controls {
                 duration: (info.duration > 0.0).then(|| Duration::from_secs_f64(info.duration)),
             });
 
-            let progress = Some(MediaPosition(Duration::from_secs_f64(info.elapsed.max(0.0))));
+            let progress = Some(MediaPosition(Duration::from_secs_f64(
+                info.elapsed.max(0.0),
+            )));
 
             let _ = controls.set_playback(if info.playing {
                 MediaPlayback::Playing { progress }

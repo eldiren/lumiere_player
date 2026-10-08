@@ -532,7 +532,10 @@ impl Store {
             cx,
             |this, result, cx| match result {
                 Ok(data) => {
-                    let count = data["restoreMedia"].as_array().map(|a| a.len()).unwrap_or(0);
+                    let count = data["restoreMedia"]
+                        .as_array()
+                        .map(|a| a.len())
+                        .unwrap_or(0);
                     this.toast(
                         ToastKind::Success,
                         format!("Restored {count} item{}", plural(count)),
@@ -551,17 +554,22 @@ impl Store {
 
         cx.notify();
 
-        self.request(gql::EMPTY_TRASH, json!({}), cx, |this, result, cx| match result {
-            Ok(data) => {
-                let count = data["emptyTrash"].as_u64().unwrap_or(0) as usize;
-                this.toast(
-                    ToastKind::Success,
-                    format!("Emptied Recently Deleted ({count} item{})", plural(count)),
-                    cx,
-                );
-            }
-            Err(_) => this.toast(ToastKind::Error, "Failed to empty trash", cx),
-        });
+        self.request(
+            gql::EMPTY_TRASH,
+            json!({}),
+            cx,
+            |this, result, cx| match result {
+                Ok(data) => {
+                    let count = data["emptyTrash"].as_u64().unwrap_or(0) as usize;
+                    this.toast(
+                        ToastKind::Success,
+                        format!("Emptied Recently Deleted ({count} item{})", plural(count)),
+                        cx,
+                    );
+                }
+                Err(_) => this.toast(ToastKind::Error, "Failed to empty trash", cx),
+            },
+        );
     }
 
     fn forget_media(&mut self, ids: &[String], cx: &mut Context<Self>) {
@@ -812,8 +820,18 @@ impl Store {
     }
 
     /// `updates` is a list of `{ name, value, edit }` (`MediaUpdateInput`).
-    pub fn update_media(&mut self, media_ids: Vec<String>, updates: Vec<Value>, cx: &mut Context<Self>) {
-        let field = |name: &str| updates.iter().find(|u| u["name"] == name).map(|u| &u["value"]);
+    pub fn update_media(
+        &mut self,
+        media_ids: Vec<String>,
+        updates: Vec<Value>,
+        cx: &mut Context<Self>,
+    ) {
+        let field = |name: &str| {
+            updates
+                .iter()
+                .find(|u| u["name"] == name)
+                .map(|u| &u["value"])
+        };
 
         for media_id in &media_ids {
             let Some(mut media) = self.db.get(media_id).cloned() else {
@@ -850,7 +868,11 @@ impl Store {
             let strings = |value: &Value| -> Vec<String> {
                 value
                     .as_array()
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    })
                     .unwrap_or_default()
             };
 
@@ -873,39 +895,44 @@ impl Store {
         let vars = json!({ "mediaID": media_ids, "updates": updates });
         let queued_vars = vars.clone();
 
-        self.request(gql::UPDATE_MEDIA, vars, cx, move |this, result, cx| match result {
-            Ok(data) => {
-                let count = data["updateMedia"]
-                    .as_array()
-                    .map(|docs| {
-                        for doc in docs {
-                            this.merge_existing_media(doc, cx);
-                        }
-                        docs.len()
-                    })
-                    .unwrap_or(0);
+        self.request(
+            gql::UPDATE_MEDIA,
+            vars,
+            cx,
+            move |this, result, cx| match result {
+                Ok(data) => {
+                    let count = data["updateMedia"]
+                        .as_array()
+                        .map(|docs| {
+                            for doc in docs {
+                                this.merge_existing_media(doc, cx);
+                            }
+                            docs.len()
+                        })
+                        .unwrap_or(0);
 
-                this.toast(
-                    ToastKind::Success,
-                    format!("Updated {count} item{}", plural(count)),
-                    cx,
-                );
-            }
-            Err(err) if err.is_network() || err.is_auth() => {
-                this.queue_mutation("updateMedia", queued_vars, cx);
-                // Reachable-but-failing is queued the same way as offline, so don't claim
-                // which one it was — only that the change is kept and will be retried.
-                this.toast(
-                    ToastKind::Error,
-                    "Couldn't reach the server — the update will be retried",
-                    cx,
-                );
-            }
-            Err(err) => {
-                eprintln!("updateMedia failed: {}", err.message());
-                this.toast(ToastKind::Error, "Update failed", cx);
-            }
-        });
+                    this.toast(
+                        ToastKind::Success,
+                        format!("Updated {count} item{}", plural(count)),
+                        cx,
+                    );
+                }
+                Err(err) if err.is_network() || err.is_auth() => {
+                    this.queue_mutation("updateMedia", queued_vars, cx);
+                    // Reachable-but-failing is queued the same way as offline, so don't claim
+                    // which one it was — only that the change is kept and will be retried.
+                    this.toast(
+                        ToastKind::Error,
+                        "Couldn't reach the server — the update will be retried",
+                        cx,
+                    );
+                }
+                Err(err) => {
+                    eprintln!("updateMedia failed: {}", err.message());
+                    this.toast(ToastKind::Error, "Update failed", cx);
+                }
+            },
+        );
     }
 
     pub fn add_quick_play(&mut self, media_ids: Vec<String>, cx: &mut Context<Self>) {

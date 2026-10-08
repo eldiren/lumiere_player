@@ -65,7 +65,10 @@ icon_assets!(
 );
 
 const IMAGES: &[(&str, &[u8])] = &[
-    ("images/logo.png", include_bytes!("../assets/images/logo.png")),
+    (
+        "images/logo.png",
+        include_bytes!("../assets/images/logo.png"),
+    ),
     (
         "images/default_profile.png",
         include_bytes!("../assets/images/default_profile.png"),

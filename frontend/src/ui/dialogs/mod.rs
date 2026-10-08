@@ -12,14 +12,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::select::{SearchableVec, Select, SelectState};
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Placement, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Placement, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, ClipboardItem, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, PathPromptOptions, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    ParentElement as _, PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, px,
 };
 
 use super::{icon_button, palette};
@@ -204,19 +202,20 @@ impl Render for Preferences {
         let remote = self.store.read(cx).remote_address();
         let ytdlp = YtDlp::status(cx);
 
-        let row = |label: &'static str, input: &Entity<InputState>, action: gpui_kit::AnyElement| {
-            h_flex()
-                .items_end()
-                .gap_2()
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .gap_1()
-                        .child(div().text_sm().text_color(colors.text).child(label))
-                        .child(Input::new(input)),
-                )
-                .child(action)
-        };
+        let row =
+            |label: &'static str, input: &Entity<InputState>, action: gpui_kit::AnyElement| {
+                h_flex()
+                    .items_end()
+                    .gap_2()
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .gap_1()
+                            .child(div().text_sm().text_color(colors.text).child(label))
+                            .child(Input::new(input)),
+                    )
+                    .child(action)
+            };
 
         let readonly = |label: &'static str, value: String| {
             v_flex()
@@ -329,7 +328,9 @@ impl Render for Preferences {
                             .on_click(|_, _, cx| YtDlp::check_update(true, cx)),
                     )
                     .when(
-                        ytdlp.update_available || ytdlp.state == "error" || ytdlp.state == "missing",
+                        ytdlp.update_available
+                            || ytdlp.state == "error"
+                            || ytdlp.state == "missing",
                         |this| {
                             this.child(
                                 icon_button("install-ytdlp", IconName::Download)
@@ -349,13 +350,16 @@ impl Render for Preferences {
                     .items_end()
                     .gap_2()
                     .child(readonly("ffmpeg", ffmpeg_text))
-                    .when(!ytdlp.ffmpeg && ytdlp.ffmpeg_state != "installing", |this| {
-                        this.child(
-                            icon_button("install-ffmpeg", IconName::Download)
-                                .tooltip("Install ffmpeg")
-                                .on_click(|_, _, cx| YtDlp::install_ffmpeg(cx)),
-                        )
-                    }),
+                    .when(
+                        !ytdlp.ffmpeg && ytdlp.ffmpeg_state != "installing",
+                        |this| {
+                            this.child(
+                                icon_button("install-ffmpeg", IconName::Download)
+                                    .tooltip("Install ffmpeg")
+                                    .on_click(|_, _, cx| YtDlp::install_ffmpeg(cx)),
+                            )
+                        },
+                    ),
             )
             .when(!remote.is_empty(), |this| {
                 let store = self.store.clone();
@@ -387,7 +391,10 @@ pub fn open_transfers(store: &Entity<Store>, window: &mut Window, cx: &mut App) 
     });
 
     window.open_sheet_at(Placement::Left, cx, move |sheet, _, _| {
-        sheet.title("Notifications").size(px(360.)).child(view.clone())
+        sheet
+            .title("Notifications")
+            .size(px(360.))
+            .child(view.clone())
     });
 }
 
@@ -493,7 +500,10 @@ pub fn open_failed_changes(store: &Entity<Store>, window: &mut Window, cx: &mut 
     });
 
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title("Failed changes").w(px(520.)).child(view.clone())
+        dialog
+            .title("Failed changes")
+            .w(px(520.))
+            .child(view.clone())
     });
 }
 
@@ -571,15 +581,20 @@ impl Render for FailedChanges {
                                     .text_color(colors.danger)
                                     .child(Store::mutation_error(mutation)),
                             )
-                            .child(div().text_xs().text_color(colors.text_muted).child(format!(
-                                "{age}{attempts} attempt{}",
-                                plural(attempts)
-                            ))),
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(format!("{age}{attempts} attempt{}", plural(attempts))),
+                            ),
                     )
                     .child(
-                        icon_button(SharedString::from(format!("retry-{id}")), IconName::RefreshCw)
-                            .tooltip("Retry")
-                            .on_click(retry),
+                        icon_button(
+                            SharedString::from(format!("retry-{id}")),
+                            IconName::RefreshCw,
+                        )
+                        .tooltip("Retry")
+                        .on_click(retry),
                     )
                     .child(
                         icon_button(SharedString::from(format!("discard-{id}")), IconName::Trash)
@@ -591,11 +606,9 @@ impl Render for FailedChanges {
 
         v_flex()
             .gap_3()
-            .child(
-                div().text_sm().text_color(colors.text_muted).child(
-                    "These edits never reached the server. They are still applied on this device only.",
-                ),
-            )
+            .child(div().text_sm().text_color(colors.text_muted).child(
+                "These edits never reached the server. They are still applied on this device only.",
+            ))
             .child(
                 v_flex()
                     .id("failed-changes")
@@ -644,7 +657,10 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
             ("⏯  (F8)", "Play / pause (also headphone buttons)"),
             ("⏭  (F9)", "Next track"),
             ("⏮  (F7)", "Previous track"),
-            ("Control Center", "Play, pause, skip and scrub from Now Playing"),
+            (
+                "Control Center",
+                "Play, pause, skip and scrub from Now Playing",
+            ),
         ],
     ),
     (
@@ -679,23 +695,15 @@ pub fn open_shortcuts(window: &mut Window, cx: &mut App) {
                 .max_h(window.viewport_size().height * 0.7)
                 .overflow_y_scroll()
                 .children(SHORTCUTS.iter().map(|(group, rows)| {
-                v_flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.text_muted)
-                            .child(*group),
-                    )
-                    .children(rows.iter().map(|(keys, action)| {
-                        h_flex()
-                            .gap_3()
-                            .items_center()
-                            .child(
-                                h_flex()
-                                    .w(px(190.))
-                                    .flex_none()
-                                    .child(
+                    v_flex()
+                        .gap_1()
+                        .child(div().text_xs().text_color(colors.text_muted).child(*group))
+                        .children(rows.iter().map(|(keys, action)| {
+                            h_flex()
+                                .gap_3()
+                                .items_center()
+                                .child(
+                                    h_flex().w(px(190.)).flex_none().child(
                                         div()
                                             .px_1p5()
                                             .py_0p5()
@@ -706,10 +714,10 @@ pub fn open_shortcuts(window: &mut Window, cx: &mut App) {
                                             .text_color(colors.text)
                                             .child(*keys),
                                     ),
-                            )
-                            .child(div().text_sm().text_color(colors.text).child(*action))
-                    }))
-            })),
+                                )
+                                .child(div().text_sm().text_color(colors.text).child(*action))
+                        }))
+                })),
         )
     });
 }

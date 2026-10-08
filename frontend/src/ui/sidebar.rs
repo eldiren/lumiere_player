@@ -10,9 +10,7 @@ use gpui_kit::{
 };
 
 use super::{dialogs, icon_button, palette};
-use crate::model::{
-    ID_ALBUMS, ID_LIBRARY, ID_QUICK_PLAY, ID_TRASH, PlaylistClient, media_type,
-};
+use crate::model::{ID_ALBUMS, ID_LIBRARY, ID_QUICK_PLAY, ID_TRASH, PlaylistClient, media_type};
 use crate::store::Store;
 
 pub struct Sidebar {
@@ -49,9 +47,7 @@ impl Sidebar {
 }
 
 fn builtin(id: &'static str, name: &'static str) -> impl Fn(&mut Store, &mut Context<Store>) {
-    move |store, cx| {
-        store.go_to_playlist(PlaylistClient::new(id, name, media_type::PLAYLIST), cx)
-    }
+    move |store, cx| store.go_to_playlist(PlaylistClient::new(id, name, media_type::PLAYLIST), cx)
 }
 
 impl Render for Sidebar {
@@ -106,9 +102,11 @@ impl Render for Sidebar {
                         cx,
                         builtin(ID_QUICK_PLAY, "Quick Play"),
                     ))
-                    .child(self.entry("nav-recommendations", "Recommendations", cx, |store, cx| {
-                        store.show_recommendations(cx)
-                    }))
+                    .child(
+                        self.entry("nav-recommendations", "Recommendations", cx, |store, cx| {
+                            store.show_recommendations(cx)
+                        }),
+                    )
                     .when(is_admin, |this| {
                         this.child(self.entry(
                             "nav-trash",
@@ -123,11 +121,15 @@ impl Render for Sidebar {
                     .mt_4()
                     .items_center()
                     .child(heading("Playlists"))
-                    .when(fetching, |this| this.child(div().px_2().child(Spinner::new())))
-                    .child(icon_button("refresh-playlists", IconName::RefreshCw).on_click({
-                        let store = store.clone();
-                        move |_, _, cx| store.update(cx, |store, cx| store.get_playlists(cx))
-                    })),
+                    .when(fetching, |this| {
+                        this.child(div().px_2().child(Spinner::new()))
+                    })
+                    .child(
+                        icon_button("refresh-playlists", IconName::RefreshCw).on_click({
+                            let store = store.clone();
+                            move |_, _, cx| store.update(cx, |store, cx| store.get_playlists(cx))
+                        }),
+                    ),
             )
             .when(playlists.is_empty(), |this| {
                 this.child(div().p_2().text_color(colors.text).child("No Playlists"))
@@ -168,12 +170,15 @@ impl Render for Sidebar {
                         let id = id.clone();
 
                         this.child(
-                            icon_button(SharedString::from(format!("rules-{id}")), IconName::Settings)
-                                .xsmall()
-                                .tooltip("Edit smart rules")
-                                .on_click(move |_, window, cx| {
-                                    dialogs::smart::open_for_playlist(&store, &id, window, cx)
-                                }),
+                            icon_button(
+                                SharedString::from(format!("rules-{id}")),
+                                IconName::Settings,
+                            )
+                            .xsmall()
+                            .tooltip("Edit smart rules")
+                            .on_click(move |_, window, cx| {
+                                dialogs::smart::open_for_playlist(&store, &id, window, cx)
+                            }),
                         )
                     })
             }))

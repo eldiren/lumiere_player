@@ -9,8 +9,8 @@ use gpui_kit::component::{Icon, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Anchor, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, px, rgba,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px, rgba,
 };
 
 use super::scrubber::{Scrubber, ScrubberKind};
@@ -99,91 +99,113 @@ impl Controls {
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()
-                            .children(bookmarks.into_iter().enumerate().map(|(index, bookmark)| {
-                                let time = bookmark.time;
-                                let stamp = format_time(time);
+                            .children(bookmarks.into_iter().enumerate().map(
+                                |(index, bookmark)| {
+                                    let time = bookmark.time;
+                                    let stamp = format_time(time);
 
-                                if editing == Some(time) {
-                                    return h_flex()
+                                    if editing == Some(time) {
+                                        return h_flex()
+                                            .w_full()
+                                            .gap_2()
+                                            .p_2()
+                                            .child(div().text_color(colors.text).child(stamp))
+                                            .child(
+                                                div().flex_1().child(
+                                                    Textarea::new(&self.edit_note).h(px(96.)),
+                                                ),
+                                            )
+                                            .child(
+                                                icon_button(("save-note", index), IconName::Check)
+                                                    .on_click(cx.listener({
+                                                        let media_id = media_id.clone();
+                                                        move |this, _, _, cx| {
+                                                            let note = this
+                                                                .edit_note
+                                                                .read(cx)
+                                                                .value()
+                                                                .to_string();
+                                                            this.store.update(cx, |store, cx| {
+                                                                store.update_bookmark(
+                                                                    &media_id, time, &note, cx,
+                                                                )
+                                                            });
+                                                            this.editing = None;
+                                                            cx.notify();
+                                                        }
+                                                    })),
+                                            )
+                                            .child(
+                                                icon_button(("cancel-note", index), IconName::X)
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.editing = None;
+                                                        cx.notify();
+                                                    })),
+                                            )
+                                            .into_any_element();
+                                    }
+
+                                    h_flex()
                                         .w_full()
                                         .gap_2()
                                         .p_2()
-                                        .child(div().text_color(colors.text).child(stamp))
-                                        .child(div().flex_1().child(Textarea::new(&self.edit_note).h(px(96.))))
+                                        .hover(|style| style.bg(colors.hover))
                                         .child(
-                                            icon_button(("save-note", index), IconName::Check)
+                                            v_flex()
+                                                .id(("bookmark", index))
+                                                .flex_1()
+                                                .min_w_0()
+                                                .cursor_pointer()
+                                                .on_click({
+                                                    let store = store.clone();
+                                                    move |_, _, cx| {
+                                                        store.update(cx, |store, cx| {
+                                                            store.seek(time, cx)
+                                                        })
+                                                    }
+                                                })
+                                                .child(div().text_color(colors.text).child(stamp))
+                                                .child(
+                                                    div()
+                                                        .text_sm()
+                                                        .text_color(colors.text_muted)
+                                                        .child(bookmark.note.clone()),
+                                                ),
+                                        )
+                                        .child(
+                                            icon_button(("edit-note", index), IconName::Pencil)
                                                 .on_click(cx.listener({
-                                                    let media_id = media_id.clone();
-                                                    move |this, _, _, cx| {
-                                                        let note =
-                                                            this.edit_note.read(cx).value().to_string();
-                                                        this.store.update(cx, |store, cx| {
-                                                            store.update_bookmark(
-                                                                &media_id, time, &note, cx,
+                                                    let note = bookmark.note.clone();
+                                                    move |this, _, window, cx| {
+                                                        this.editing = Some(time);
+                                                        this.edit_note.update(cx, |input, cx| {
+                                                            input.set_value(
+                                                                note.clone(),
+                                                                window,
+                                                                cx,
                                                             )
                                                         });
-                                                        this.editing = None;
                                                         cx.notify();
                                                     }
                                                 })),
                                         )
-                                        .child(icon_button(("cancel-note", index), IconName::X).on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.editing = None;
-                                                cx.notify();
-                                            }),
-                                        ))
-                                        .into_any_element();
-                                }
-
-                                h_flex()
-                                    .w_full()
-                                    .gap_2()
-                                    .p_2()
-                                    .hover(|style| style.bg(colors.hover))
-                                    .child(
-                                        v_flex()
-                                            .id(("bookmark", index))
-                                            .flex_1()
-                                            .min_w_0()
-                                            .cursor_pointer()
-                                            .on_click({
-                                                let store = store.clone();
-                                                move |_, _, cx| {
-                                                    store.update(cx, |store, cx| store.seek(time, cx))
-                                                }
-                                            })
-                                            .child(div().text_color(colors.text).child(stamp))
-                                            .child(
-                                                div()
-                                                    .text_sm()
-                                                    .text_color(colors.text_muted)
-                                                    .child(bookmark.note.clone()),
-                                            ),
-                                    )
-                                    .child(icon_button(("edit-note", index), IconName::Pencil).on_click(
-                                        cx.listener({
-                                            let note = bookmark.note.clone();
-                                            move |this, _, window, cx| {
-                                                this.editing = Some(time);
-                                                this.edit_note.update(cx, |input, cx| {
-                                                    input.set_value(note.clone(), window, cx)
-                                                });
-                                                cx.notify();
-                                            }
-                                        }),
-                                    ))
-                                    .child(icon_button(("delete-note", index), IconName::Trash).on_click({
-                                        let store = store.clone();
-                                        let media_id = media_id.clone();
-                                        move |_, _, cx| {
-                                            store.update(cx, |store, cx| {
-                                                store.remove_bookmark(&media_id, time, cx)
-                                            })
-                                        }
-                                    }))
-                                    .into_any_element()
-                            })),
+                                        .child(
+                                            icon_button(("delete-note", index), IconName::Trash)
+                                                .on_click({
+                                                    let store = store.clone();
+                                                    let media_id = media_id.clone();
+                                                    move |_, _, cx| {
+                                                        store.update(cx, |store, cx| {
+                                                            store.remove_bookmark(
+                                                                &media_id, time, cx,
+                                                            )
+                                                        })
+                                                    }
+                                                }),
+                                        )
+                                        .into_any_element()
+                                },
+                            )),
                     ),
             )
     }
@@ -196,26 +218,28 @@ impl Controls {
         Popover::new("rate")
             .anchor(Anchor::BottomRight)
             .trigger(icon_button("rate-trigger", IconName::Gauge).tooltip("Playback speed"))
-            .child(v_flex().children(RATES.iter().enumerate().map(|(index, rate)| {
-                let rate = *rate;
-                let store = store.clone();
+            .child(
+                v_flex().children(RATES.iter().enumerate().map(|(index, rate)| {
+                    let rate = *rate;
+                    let store = store.clone();
 
-                div()
-                    .id(("rate", index))
-                    .px_4()
-                    .py_2()
-                    .cursor_pointer()
-                    .text_color(if (rate - current).abs() < 0.001 {
-                        colors.accent
-                    } else {
-                        colors.text
-                    })
-                    .hover(|style| style.bg(colors.hover))
-                    .on_click(move |_, _, cx| {
-                        store.update(cx, |store, cx| store.set_rate(rate, cx))
-                    })
-                    .child(rate.to_string())
-            })))
+                    div()
+                        .id(("rate", index))
+                        .px_4()
+                        .py_2()
+                        .cursor_pointer()
+                        .text_color(if (rate - current).abs() < 0.001 {
+                            colors.accent
+                        } else {
+                            colors.text
+                        })
+                        .hover(|style| style.bg(colors.hover))
+                        .on_click(move |_, _, cx| {
+                            store.update(cx, |store, cx| store.set_rate(rate, cx))
+                        })
+                        .child(rate.to_string())
+                })),
+            )
     }
 }
 
@@ -335,16 +359,11 @@ impl Render for Controls {
                                     .on_click(act(Store::cycle_repeat)),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_xs()
-                            .child(format!(
-                                "{} / {}",
-                                format_time(shown_time),
-                                format_time(duration)
-                            )),
-                    )
+                    .child(div().flex_none().text_xs().child(format!(
+                        "{} / {}",
+                        format_time(shown_time),
+                        format_time(duration)
+                    )))
                     .child(
                         div()
                             .flex_1()

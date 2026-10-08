@@ -579,7 +579,10 @@ impl Store {
 
     /// File > Open: play a file straight from disk without adding it to the library.
     pub fn open_local_file(&mut self, media: Media, cx: &mut Context<Self>) {
-        self.db.local.entry(media.id.clone()).or_insert(media.clone());
+        self.db
+            .local
+            .entry(media.id.clone())
+            .or_insert(media.clone());
         self.db.mark_dirty();
         self.player_state.playing = true;
         self.set_current(media, cx);

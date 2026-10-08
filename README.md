@@ -2,14 +2,14 @@
 
 Lumiere Player is a web, desktop and mobile modern audio/video player. It supports users, notes, bookmarks, local, and remote play.
 
-Current version: **0.6.8**
+Current version: **0.6.9**
 
 ## Supported Platforms
 
 Lumiere Player supports Windows, macOS, Linux, iOS, and Android.
 
 - `api/` is the backend and the web client: SvelteKit, GraphQL Yoga and MongoDB. The web player is served from the same server as the API (`/`, `/login`, `/signup`).
-- `frontend/` is the desktop app: native Rust with [GPUI](https://www.gpui.rs/) and [GPUI Kit](https://gpui-kit.com/). As of 0.6.8 it no longer uses Electron or Svelte.
+- `frontend/` is the desktop app: native Rust with [GPUI](https://www.gpui.rs/) and [GPUI Kit](https://gpui-kit.com/).
 - `expo/` is the mobile app: React Native and Expo.
 
 ## Dependencies

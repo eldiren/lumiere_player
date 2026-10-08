@@ -158,7 +158,10 @@ impl Store {
                     return;
                 };
 
-                let urls = data["createMediaUrls"].as_array().cloned().unwrap_or_default();
+                let urls = data["createMediaUrls"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
 
                 for (file, url) in files.into_iter().zip(urls) {
                     if let Some(url) = url.as_str() {
@@ -329,7 +332,10 @@ impl Store {
                 }
 
                 match follow_up {
-                    TransferFollowUp::Artwork { media_ids, art_list } => self.update_media(
+                    TransferFollowUp::Artwork {
+                        media_ids,
+                        art_list,
+                    } => self.update_media(
                         media_ids,
                         vec![json!({
                             "name": "artwork",
@@ -340,7 +346,10 @@ impl Store {
                     ),
                     // The file is in the bucket now; point the media at it. The stored path
                     // is bucket-relative — the API prefixes it with STORAGE_URL on read.
-                    TransferFollowUp::Subtitle { media_ids, subtitle } => self.update_media(
+                    TransferFollowUp::Subtitle {
+                        media_ids,
+                        subtitle,
+                    } => self.update_media(
                         media_ids,
                         vec![json!({
                             "name": "subtitle",

@@ -201,7 +201,12 @@ impl Db {
 
     /// Parked mutations, most recently failed first.
     pub fn failed_mutations(&self) -> Vec<MutationItem> {
-        let mut failed: Vec<_> = self.mutations.iter().filter(|m| m.failed).cloned().collect();
+        let mut failed: Vec<_> = self
+            .mutations
+            .iter()
+            .filter(|m| m.failed)
+            .cloned()
+            .collect();
         failed.sort_by(|a, b| b.failed_at.cmp(&a.failed_at));
         failed
     }

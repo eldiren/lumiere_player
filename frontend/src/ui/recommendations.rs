@@ -68,14 +68,8 @@ impl RecommendationsView {
                             let media = item.media.clone();
                             let in_library = item.in_library;
                             let artist = media.meta_str("artist");
-                            let art = artwork(
-                                &store,
-                                media.artwork.first(),
-                                fallback,
-                                144.,
-                                window,
-                                cx,
-                            );
+                            let art =
+                                artwork(&store, media.artwork.first(), fallback, 144., window, cx);
 
                             let select = {
                                 let store = store.clone();
@@ -172,7 +166,10 @@ impl Render for RecommendationsView {
 
         let (recommendations, fetching) = {
             let state = self.store.read(cx);
-            (state.recommendations.clone(), state.recommendations_fetching)
+            (
+                state.recommendations.clone(),
+                state.recommendations_fetching,
+            )
         };
 
         v_flex()
@@ -185,11 +182,13 @@ impl Render for RecommendationsView {
                     .items_center()
                     .bg(colors.subheader)
                     .child(div().text_color(colors.text).child("Recommendations"))
-                    .child(icon_button("refresh-recommendations", IconName::RefreshCw).on_click(
-                        move |_, _, cx| {
-                            store.update(cx, |store, cx| store.fetch_recommendations(cx))
-                        },
-                    ))
+                    .child(
+                        icon_button("refresh-recommendations", IconName::RefreshCw).on_click(
+                            move |_, _, cx| {
+                                store.update(cx, |store, cx| store.fetch_recommendations(cx))
+                            },
+                        ),
+                    )
                     .when(fetching, |this| this.child(Spinner::new())),
             )
             .child(

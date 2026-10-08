@@ -9,8 +9,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Subscription, Window, div, px,
+    App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, Subscription, Window, div, px,
 };
 use serde_json::{Value, json};
 
@@ -484,13 +484,16 @@ impl Render for SmartDialog {
                             .label("Cancel")
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
-                    .child(Button::new("smart-ok").primary().label("OK").on_click(cx.listener(
-                        |this, _, window, cx| {
-                            let rules = this.build_rules(cx);
-                            (this.on_save)(rules, window, cx);
-                            window.close_dialog(cx);
-                        },
-                    ))),
+                    .child(
+                        Button::new("smart-ok")
+                            .primary()
+                            .label("OK")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                let rules = this.build_rules(cx);
+                                (this.on_save)(rules, window, cx);
+                                window.close_dialog(cx);
+                            })),
+                    ),
             )
     }
 }

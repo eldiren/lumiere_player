@@ -139,7 +139,9 @@ impl Api {
         {
             let extensions = error.get("extensions");
 
-            if extensions.and_then(|e| e.get("code")).and_then(|c| c.as_str())
+            if extensions
+                .and_then(|e| e.get("code"))
+                .and_then(|c| c.as_str())
                 == Some("UNAUTHENTICATED")
             {
                 return Err(ApiError::Auth);

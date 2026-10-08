@@ -35,6 +35,30 @@ fn source_label(source: &str) -> &str {
     }
 }
 
+/// Write an image the API returned as a data URL (`fetchArtwork`) out as a file for the
+/// uploader.
+pub(super) fn save_data_url(data_url: &str) -> Option<PathBuf> {
+    let (header, payload) = data_url.split_once(',')?;
+
+    let ext = match header {
+        h if h.contains("image/png") => "png",
+        h if h.contains("image/webp") => "webp",
+        _ => "jpg",
+    };
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .ok()?;
+
+    let dir = cache_dir().join("picked");
+    std::fs::create_dir_all(&dir).ok()?;
+
+    let path = dir.join(format!("cover-{}.{ext}", new_id()));
+    std::fs::write(&path, bytes).ok()?;
+
+    Some(path)
+}
+
 pub fn open(
     store: &Entity<Store>,
     album: String,
@@ -43,7 +67,8 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let view = cx.new(|cx| ArtworkSearch::new(store.clone(), album, artist, Rc::new(on_pick), window, cx));
+    let view =
+        cx.new(|cx| ArtworkSearch::new(store.clone(), album, artist, Rc::new(on_pick), window, cx));
 
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
@@ -139,9 +164,8 @@ impl ArtworkSearch {
 
                         match result {
                             Ok(data) => {
-                                this.results =
-                                    serde_json::from_value(data["findArtwork"].clone())
-                                        .unwrap_or_default();
+                                this.results = serde_json::from_value(data["findArtwork"].clone())
+                                    .unwrap_or_default();
 
                                 if this.results.is_empty() {
                                     this.error = "No artwork found.".to_string();
@@ -185,28 +209,9 @@ impl ArtworkSearch {
                 json!({ "url": url }),
                 cx,
                 move |_, result, cx| {
-                    let file = result.ok().and_then(|data| {
-                        let data_url = data["fetchArtwork"].as_str()?.to_string();
-                        let (header, payload) = data_url.split_once(',')?;
-
-                        let ext = match header {
-                            h if h.contains("image/png") => "png",
-                            h if h.contains("image/webp") => "webp",
-                            _ => "jpg",
-                        };
-
-                        let bytes = base64::engine::general_purpose::STANDARD
-                            .decode(payload)
-                            .ok()?;
-
-                        let dir = cache_dir().join("picked");
-                        std::fs::create_dir_all(&dir).ok()?;
-
-                        let path = dir.join(format!("cover-{}.{ext}", new_id()));
-                        std::fs::write(&path, bytes).ok()?;
-
-                        Some(path)
-                    });
+                    let file = result
+                        .ok()
+                        .and_then(|data| save_data_url(data["fetchArtwork"].as_str()?));
 
                     let picked = view
                         .update(cx, |this, cx| {
@@ -221,10 +226,15 @@ impl ArtworkSearch {
                         })
                         .ok();
 
+                    // This runs while the store is being updated, and the pick goes on to
+                    // use the store itself, so it has to wait until the update is over.
                     if let (Some(file), Some(on_pick)) = (file, picked) {
-                        on_pick(file, cx);
+                        cx.defer(move |cx| {
+                            on_pick(file, cx);
 
-                        let _ = window_handle.update(cx, |_, window, cx| window.close_dialog(cx));
+                            let _ =
+                                window_handle.update(cx, |_, window, cx| window.close_dialog(cx));
+                        });
                     }
                 },
             );
@@ -274,15 +284,17 @@ impl Render for ArtworkSearch {
                         gpui_kit::transparent_black().into()
                     })
                     .hover(|style| style.bg(colors.hover))
-                    .on_click(cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
-                        this.selected = Some(url.clone());
-                        cx.notify();
+                    .on_click(
+                        cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+                            this.selected = Some(url.clone());
+                            cx.notify();
 
-                        // A double click picks and confirms in one go.
-                        if event.click_count() > 1 {
-                            this.confirm(window, cx);
-                        }
-                    }))
+                            // A double click picks and confirms in one go.
+                            if event.click_count() > 1 {
+                                this.confirm(window, cx);
+                            }
+                        }),
+                    )
                     .child(thumbnail)
                     .child(
                         div()
@@ -314,7 +326,11 @@ impl Render for ArtworkSearch {
                     .gap_2()
                     .items_end()
                     .child(div().flex_1().child(field("Album", &self.album, None, cx)))
-                    .child(div().flex_1().child(field("Artist", &self.artist, None, cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(field("Artist", &self.artist, None, cx)),
+                    )
                     .child(
                         icon_button("artwork-search", IconName::Search)
                             .disabled(self.searching)

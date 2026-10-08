@@ -150,29 +150,28 @@ impl Render for Shell {
         }
 
         root.child(
-            page.child(self.nav.clone())
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_h_0()
-                        .items_start()
-                        .child(
-                            v_flex()
-                                .w(relative(0.25))
-                                .h_full()
-                                .flex_none()
-                                .child(div().flex_1().min_h_0().child(self.sidebar.clone()))
-                                .child(self.player.clone()),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .h_full()
-                                .child(div().flex_1().min_h_0().map_view(active_view, self))
-                                .child(self.controls.clone()),
-                        ),
-                ),
+            page.child(self.nav.clone()).child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_start()
+                    .child(
+                        v_flex()
+                            .w(relative(0.25))
+                            .h_full()
+                            .flex_none()
+                            .child(div().flex_1().min_h_0().child(self.sidebar.clone()))
+                            .child(self.player.clone()),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(div().flex_1().min_h_0().map_view(active_view, self))
+                            .child(self.controls.clone()),
+                    ),
+            ),
         )
     }
 }

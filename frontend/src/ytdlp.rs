@@ -26,7 +26,8 @@ const RELEASE_DOWNLOAD: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest
 // ffmpeg (plus ffprobe) is only fetched when the system doesn't already have it. These are
 // static, gzipped builds; the release is pinned since merging and converting don't need the
 // newest ffmpeg, and a moving "latest" could change asset names under us.
-const FFMPEG_DOWNLOAD: &str = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1";
+const FFMPEG_DOWNLOAD: &str =
+    "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1";
 
 #[derive(Clone, Debug, Default)]
 pub struct YtDlpStatus {
@@ -132,7 +133,11 @@ fn release_asset() -> &'static str {
     if cfg!(target_os = "macos") {
         "yt-dlp_macos"
     } else if cfg!(windows) {
-        if arm { "yt-dlp_arm64.exe" } else { "yt-dlp.exe" }
+        if arm {
+            "yt-dlp_arm64.exe"
+        } else {
+            "yt-dlp.exe"
+        }
     } else if arm {
         "yt-dlp_linux_aarch64"
     } else {
@@ -348,7 +353,11 @@ fn jobs() -> &'static Mutex<HashMap<String, u32>> {
 }
 
 pub fn cancel_download(job_id: &str) {
-    let Some(pid) = jobs().lock().ok().and_then(|jobs| jobs.get(job_id).copied()) else {
+    let Some(pid) = jobs()
+        .lock()
+        .ok()
+        .and_then(|jobs| jobs.get(job_id).copied())
+    else {
         return;
     };
 
@@ -449,8 +458,7 @@ fn format_args(options: &FormatOptions, has_ffmpeg: bool) -> Vec<String> {
         let mut out = args(&["-f", preference, "-x", "--audio-format", &options.container]);
         out.push("--audio-quality".to_string());
 
-        if options.quality != "best"
-            && matches!(options.container.as_str(), "mp3" | "m4a" | "opus")
+        if options.quality != "best" && matches!(options.container.as_str(), "mp3" | "m4a" | "opus")
         {
             out.push(format!("{}K", options.quality));
         } else {
@@ -649,7 +657,11 @@ impl Runner {
             is_playlist,
             url: {
                 let page = text(&info["webpage_url"]);
-                if page.is_empty() { url.to_string() } else { page }
+                if page.is_empty() {
+                    url.to_string()
+                } else {
+                    page
+                }
             },
             id: text(&info["id"]),
             title: {
@@ -738,7 +750,11 @@ impl Runner {
                     // Separate video and audio streams download one after the other, so
                     // progress restarts at 0 for the second stream.
                     progress(
-                        if total > 0. { (done / total) as f32 } else { 0. },
+                        if total > 0. {
+                            (done / total) as f32
+                        } else {
+                            0.
+                        },
                         if p["status"] == "finished" {
                             "processing"
                         } else {
@@ -791,7 +807,8 @@ impl Runner {
         let thumbnail = fetch_thumbnail(&best_thumbnail(&info), &job.job_id);
 
         let mut metadata: Vec<Value> = Vec::new();
-        let mut push = |name: &str, value: Value| metadata.push(json!({ "name": name, "value": value }));
+        let mut push =
+            |name: &str, value: Value| metadata.push(json!({ "name": name, "value": value }));
 
         let duration = info["duration"].as_f64().unwrap_or(0.);
         if duration > 0. {
@@ -915,7 +932,21 @@ fn fetch_thumbnail(url: &str, job_id: &str) -> Option<PathBuf> {
     let ext = match bytes.as_slice() {
         [0x89, b'P', b'N', b'G', ..] => "png",
         [0xFF, 0xD8, 0xFF, ..] => "jpg",
-        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..,
+        ] => "webp",
         [b'G', b'I', b'F', b'8', ..] => "gif",
         _ => return None,
     };
@@ -971,7 +1002,8 @@ impl YtDlp {
         let setup = cx.background_spawn(async move {
             let js_runtime = find_js_runtime();
             let system_ffmpeg = find_system_ffmpeg();
-            let managed_ffmpeg = system_ffmpeg.is_none() && runs_ok(&bin_dir().join(exe_name("ffmpeg")));
+            let managed_ffmpeg =
+                system_ffmpeg.is_none() && runs_ok(&bin_dir().join(exe_name("ffmpeg")));
 
             let runner = Runner {
                 ready: true,
@@ -1094,7 +1126,10 @@ impl YtDlp {
             cx.update(|cx| {
                 let announce = match &result {
                     Ok(version) => (ToastKind::Success, format!("yt-dlp updated to {version}")),
-                    Err(err) => (ToastKind::Error, format!("Could not download yt-dlp: {err}")),
+                    Err(err) => (
+                        ToastKind::Error,
+                        format!("Could not download yt-dlp: {err}"),
+                    ),
                 };
 
                 Self::patch(cx, |yt| {
@@ -1109,12 +1144,13 @@ impl YtDlp {
                             yt.status.progress = 1.;
                         }
                         Err(err) => {
-                            yt.status.state = if bin_path().is_file() && !yt.status.version.is_empty() {
-                                "ready"
-                            } else {
-                                "error"
-                            }
-                            .to_string();
+                            yt.status.state =
+                                if bin_path().is_file() && !yt.status.version.is_empty() {
+                                    "ready"
+                                } else {
+                                    "error"
+                                }
+                                .to_string();
                             yt.status.error = format!("Could not download yt-dlp: {err}");
                         }
                     }
@@ -1180,7 +1216,10 @@ impl YtDlp {
             cx.update(|cx| {
                 let announce = match &result {
                     Ok(()) => (ToastKind::Success, "ffmpeg installed".to_string()),
-                    Err(err) => (ToastKind::Error, format!("Could not download ffmpeg: {err}")),
+                    Err(err) => (
+                        ToastKind::Error,
+                        format!("Could not download ffmpeg: {err}"),
+                    ),
                 };
 
                 Self::patch(cx, |yt| {

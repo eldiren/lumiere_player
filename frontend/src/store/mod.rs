@@ -424,7 +424,11 @@ impl Store {
             .is_some_and(|(name, domain)| !name.is_empty() && domain.contains('.'));
 
         let mut input = json!({ "password": password });
-        input[if looks_like_email { "email" } else { "username" }] = json!(username);
+        input[if looks_like_email {
+            "email"
+        } else {
+            "username"
+        }] = json!(username);
 
         self.request(
             gql::LOGIN,
@@ -750,7 +754,12 @@ impl Store {
         set_head: bool,
         cx: &mut Context<Self>,
     ) {
-        if let Some(media) = self.db.get(media_id).or(self.db.local.get(media_id)).cloned() {
+        if let Some(media) = self
+            .db
+            .get(media_id)
+            .or(self.db.local.get(media_id))
+            .cloned()
+        {
             if set_head {
                 self.media_list_head = Some(media.clone());
             }
@@ -789,12 +798,7 @@ impl Store {
             let mut found: Vec<Media> = db
                 .media
                 .values()
-                .filter(|m| {
-                    matches!(
-                        m.media_type,
-                        media_type::PLAYLIST | media_type::COLLECTION
-                    )
-                })
+                .filter(|m| matches!(m.media_type, media_type::PLAYLIST | media_type::COLLECTION))
                 .cloned()
                 .collect();
             found.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -1013,9 +1017,10 @@ impl Store {
             json!({ "playlist": playlist.input(), "limit": limit, "mediaID": media_id }),
             cx,
             move |this, result, cx| {
-                let items = result.as_ref().ok().and_then(|data| {
-                    data["getPlaylistMedia"].as_array().cloned()
-                });
+                let items = result
+                    .as_ref()
+                    .ok()
+                    .and_then(|data| data["getPlaylistMedia"].as_array().cloned());
 
                 match items {
                     Some(items) => {
@@ -1057,7 +1062,9 @@ impl Store {
                     }
                     None => {
                         if let Some(screen) = this.screen_by_serial(serial) {
-                            screen.page_failed_at.insert(request_key.clone(), Instant::now());
+                            screen
+                                .page_failed_at
+                                .insert(request_key.clone(), Instant::now());
                             screen.fetching = false;
                             screen.syncing = false;
                             screen.in_flight.remove(&request_key);
@@ -1189,19 +1196,24 @@ impl Store {
             return;
         }
 
-        self.request(gql::GET_DELETED_MEDIA, json!({}), cx, move |this, result, _| {
-            let Some(screen) = this.screen_by_serial(serial) else {
-                return;
-            };
+        self.request(
+            gql::GET_DELETED_MEDIA,
+            json!({}),
+            cx,
+            move |this, result, _| {
+                let Some(screen) = this.screen_by_serial(serial) else {
+                    return;
+                };
 
-            screen.fetching = false;
+                screen.fetching = false;
 
-            if let Ok(data) = result
-                && let Some(items) = data["getDeletedMedia"].as_array()
-            {
-                screen.detached = items.iter().filter_map(Media::from_value).collect();
-            }
-        });
+                if let Ok(data) = result
+                    && let Some(items) = data["getDeletedMedia"].as_array()
+                {
+                    screen.detached = items.iter().filter_map(Media::from_value).collect();
+                }
+            },
+        );
     }
 
     /// Recommendations are server-side only — there is nothing cached to fall back on — so
