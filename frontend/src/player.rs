@@ -49,8 +49,9 @@ pub use ffmpeg::Player;
 #[cfg(target_os = "macos")]
 mod fallback {
     use std::collections::HashSet;
+    use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-    use super::{ItemStatus, TimeControl, VideoFrame, ffmpeg, macos};
+    use super::{ItemStatus, TimeControl, VideoFrame, ffmpeg, macos, mp4};
     use crate::ytdlp::media_tool;
 
     pub struct Player {
@@ -59,6 +60,9 @@ mod fallback {
         // device running.
         ffmpeg: Option<ffmpeg::Player>,
         source: String,
+        // The audio and video tracks the source declares, read in the background.
+        container_tracks: Option<Receiver<Option<usize>>>,
+        container_count: Option<usize>,
         // AVFoundation got the current source going, so a later failure is a real one
         // (a network drop, say) for the usual recovery rather than a reason to switch.
         native_ready: bool,
@@ -76,6 +80,8 @@ mod fallback {
                 native: macos::Player::new(),
                 ffmpeg: None,
                 source: String::new(),
+                container_tracks: None,
+                container_count: None,
                 native_ready: false,
                 unsupported: HashSet::new(),
                 volume: 1.0,
@@ -103,14 +109,43 @@ mod fallback {
             true
         }
 
+        // Whether the file declares more audio and video tracks than AVFoundation exposes,
+        // having quietly dropped one it has no decoder for. `None` until the file has been
+        // read.
+        fn native_dropped_tracks(&mut self) -> Option<bool> {
+            if let Some(receiver) = &self.container_tracks {
+                match receiver.try_recv() {
+                    Ok(count) => self.container_count = count,
+                    Err(TryRecvError::Empty) => return None,
+                    Err(TryRecvError::Disconnected) => {}
+                }
+                self.container_tracks = None;
+            }
+
+            Some(
+                self.container_count
+                    .is_some_and(|count| count > self.native.audiovisual_track_count()),
+            )
+        }
+
         pub fn set_source(&mut self, source: &str, is_file: bool) -> bool {
             self.ffmpeg = None;
             self.native_ready = false;
             self.source = source.to_string();
+            self.container_count = None;
 
             if self.unsupported.contains(source) && self.switch_to_ffmpeg() {
+                self.container_tracks = None;
                 return true;
             }
+
+            // Read off the main thread, as a remote file takes a few round trips.
+            let (sender, receiver) = mpsc::channel();
+            let path = source.to_string();
+            std::thread::spawn(move || {
+                let _ = sender.send(mp4::audiovisual_track_count(&path, is_file));
+            });
+            self.container_tracks = Some(receiver);
 
             self.native.set_source(source, is_file)
         }
@@ -119,6 +154,8 @@ mod fallback {
             self.ffmpeg = None;
             self.native_ready = false;
             self.source.clear();
+            self.container_tracks = None;
+            self.container_count = None;
             self.native.clear();
         }
 
@@ -197,7 +234,12 @@ mod fallback {
             let unplayable = !self.native_ready
                 && match status {
                     ItemStatus::Failed => true,
-                    ItemStatus::Ready => !self.native.decodes_all_tracks(),
+                    ItemStatus::Ready if !self.native.decodes_all_tracks() => true,
+                    // Held back until the file's own track list is in.
+                    ItemStatus::Ready => match self.native_dropped_tracks() {
+                        Some(dropped) => dropped,
+                        None => return ItemStatus::Unknown,
+                    },
                     ItemStatus::Unknown => false,
                 };
 
@@ -231,6 +273,218 @@ mod fallback {
                 Some(player) => player.snapshot(),
                 None => self.native.snapshot(),
             }
+        }
+    }
+}
+
+/// Just enough of the ISO base media (MP4/MOV) box structure to list a file's tracks, the
+/// way VLC's own demuxer sees them, independently of what AVFoundation chooses to expose.
+#[cfg(target_os = "macos")]
+mod mp4 {
+    use std::collections::HashMap;
+    use std::fs::File;
+    use std::io::{self, BufReader, Read, Seek, SeekFrom};
+    use std::time::{Duration, Instant};
+
+    // Boxes a file may open with; anything else is not an MP4 family file.
+    const FIRST_BOXES: [&[u8; 4]; 6] = [b"ftyp", b"moov", b"mdat", b"free", b"skip", b"wide"];
+    // A remote file is read in ranges this size, each fetched once.
+    const BLOCK: u64 = 64 * 1024;
+    // How long reading a remote file's track list may take before playback goes ahead
+    // without it.
+    const REMOTE_DEADLINE: Duration = Duration::from_secs(5);
+
+    /// A remote file read through HTTP range requests, so only the boxes walked are
+    /// downloaded rather than the whole file.
+    struct Remote {
+        url: String,
+        length: u64,
+        position: u64,
+        blocks: HashMap<u64, Vec<u8>>,
+        deadline: Instant,
+    }
+
+    impl Remote {
+        // `None` when the server doesn't answer ranges, which would mean downloading it all.
+        fn open(url: &str) -> Option<Self> {
+            let mut remote = Self {
+                url: url.to_string(),
+                length: 0,
+                position: 0,
+                blocks: HashMap::new(),
+                deadline: Instant::now() + REMOTE_DEADLINE,
+            };
+            let (block, length) = remote.fetch(0).ok()?;
+
+            remote.length = length;
+            remote.blocks.insert(0, block);
+            Some(remote)
+        }
+
+        // One block, and the length of the whole file.
+        fn fetch(&self, index: u64) -> io::Result<(Vec<u8>, u64)> {
+            let remaining = self.deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+
+            let start = index * BLOCK;
+            let response = ureq::get(&self.url)
+                .timeout(remaining)
+                .set("Range", &format!("bytes={start}-{}", start + BLOCK - 1))
+                .call()
+                .map_err(io::Error::other)?;
+
+            // Content-Range: bytes 0-65535/2275320938
+            let length = response
+                .header("Content-Range")
+                .filter(|_| response.status() == 206)
+                .and_then(|range| range.rsplit('/').next()?.parse().ok())
+                .ok_or(io::ErrorKind::Unsupported)?;
+
+            let mut block = Vec::with_capacity(BLOCK as usize);
+            response
+                .into_reader()
+                .take(BLOCK)
+                .read_to_end(&mut block)?;
+
+            Ok((block, length))
+        }
+    }
+
+    impl Read for Remote {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.position >= self.length {
+                return Ok(0);
+            }
+
+            let index = self.position / BLOCK;
+            if !self.blocks.contains_key(&index) {
+                let (block, _) = self.fetch(index)?;
+                self.blocks.insert(index, block);
+            }
+
+            let block = &self.blocks[&index];
+            let offset = (self.position - index * BLOCK) as usize;
+            let count = buf.len().min(block.len().saturating_sub(offset));
+            if count == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+
+            buf[..count].copy_from_slice(&block[offset..offset + count]);
+            self.position += count as u64;
+            Ok(count)
+        }
+    }
+
+    impl Seek for Remote {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            let position = match to {
+                SeekFrom::Start(position) => Some(position),
+                SeekFrom::Current(offset) => self.position.checked_add_signed(offset),
+                SeekFrom::End(offset) => self.length.checked_add_signed(offset),
+            };
+
+            self.position = position.ok_or(io::ErrorKind::InvalidInput)?;
+            Ok(self.position)
+        }
+    }
+
+    // The boxes between `start` and `end`, as (type, payload start, box end).
+    fn boxes(
+        file: &mut impl ReadSeek,
+        start: u64,
+        end: u64,
+    ) -> io::Result<Vec<([u8; 4], u64, u64)>> {
+        let mut found = Vec::new();
+        let mut position = start;
+
+        while position + 8 <= end {
+            file.seek(SeekFrom::Start(position))?;
+            let mut header = [0; 8];
+            file.read_exact(&mut header)?;
+
+            let kind: [u8; 4] = header[4..].try_into().unwrap();
+            let (size, payload) = match u32::from_be_bytes(header[..4].try_into().unwrap()) {
+                // The size didn't fit in 32 bits and follows as 64.
+                1 => {
+                    let mut large = [0; 8];
+                    file.read_exact(&mut large)?;
+                    (u64::from_be_bytes(large), position + 16)
+                }
+                // Runs to the end of its parent.
+                0 => (end - position, position + 8),
+                size => (size as u64, position + 8),
+            };
+
+            if size < payload - position || position + size > end {
+                break;
+            }
+
+            found.push((kind, payload, position + size));
+            position += size;
+        }
+
+        Ok(found)
+    }
+
+    fn child(
+        file: &mut impl ReadSeek,
+        (start, end): (u64, u64),
+        kind: &[u8; 4],
+    ) -> Option<(u64, u64)> {
+        boxes(file, start, end)
+            .ok()?
+            .into_iter()
+            .find(|(found, ..)| found == kind)
+            .map(|(_, payload, end)| (payload, end))
+    }
+
+    trait ReadSeek: Read + Seek {}
+    impl<T: Read + Seek> ReadSeek for T {}
+
+    fn count_tracks(file: &mut impl ReadSeek, length: u64) -> Option<usize> {
+        let top = boxes(file, 0, length).ok()?;
+        if !FIRST_BOXES.contains(&&top.first()?.0) {
+            return None;
+        }
+        let (_, start, end) = *top.iter().find(|(kind, ..)| kind == b"moov")?;
+
+        let traks = boxes(file, start, end).ok()?;
+        let count = traks
+            .into_iter()
+            .filter(|(kind, ..)| kind == b"trak")
+            .filter(|&(_, start, end)| {
+                let Some((start, _)) = child(file, (start, end), b"mdia")
+                    .and_then(|mdia| child(file, mdia, b"hdlr"))
+                else {
+                    return false;
+                };
+
+                // Version and flags, then a predefined word, then the handler type.
+                let mut handler = [0; 4];
+                file.seek(SeekFrom::Start(start + 8)).is_ok()
+                    && file.read_exact(&mut handler).is_ok()
+                    && (&handler == b"soun" || &handler == b"vide")
+            })
+            .count();
+
+        Some(count)
+    }
+
+    /// How many audio and video tracks an MP4 family file, on disk or at an http(s) URL,
+    /// declares. `None` when it isn't one or cannot be read. Blocks on the network.
+    pub fn audiovisual_track_count(source: &str, is_file: bool) -> Option<usize> {
+        if is_file {
+            let file = File::open(source).ok()?;
+            let length = file.metadata().ok()?.len();
+            count_tracks(&mut BufReader::new(file), length)
+        } else if source.starts_with("http://") || source.starts_with("https://") {
+            let mut remote = Remote::open(source)?;
+            let length = remote.length;
+            count_tracks(&mut remote, length)
+        } else {
+            None
         }
     }
 }
@@ -414,26 +668,38 @@ mod macos {
             }
         }
 
-        /// Whether AVFoundation can decode every audio and video track of a ready item. A
-        /// file whose video it has no decoder for still readies, and plays only the audio.
-        pub fn decodes_all_tracks(&self) -> bool {
+        // The audio and video tracks of the current item, with whether each is playable.
+        fn audiovisual_tracks(&self) -> Vec<bool> {
             let Some(item) = (unsafe { self.player.currentItem() }) else {
-                return true;
+                return Vec::new();
             };
             let kinds = unsafe { [AVMediaTypeAudio, AVMediaTypeVideo] };
 
-            unsafe { item.tracks() }.iter().all(|track| {
-                let Some(asset) = (unsafe { track.assetTrack() }) else {
-                    return true;
-                };
-                let kind = unsafe { asset.mediaType() };
-                let audiovisual = kinds
-                    .into_iter()
-                    .flatten()
-                    .any(|av| kind.isEqualToString(av));
+            unsafe { item.tracks() }
+                .iter()
+                .filter_map(|track| {
+                    let asset = unsafe { track.assetTrack() }?;
+                    let kind = unsafe { asset.mediaType() };
 
-                !audiovisual || unsafe { asset.isPlayable() }
-            })
+                    kinds
+                        .into_iter()
+                        .flatten()
+                        .any(|av| kind.isEqualToString(av))
+                        .then(|| unsafe { asset.isPlayable() })
+                })
+                .collect()
+        }
+
+        /// Whether AVFoundation can decode every audio and video track of a ready item. A
+        /// file whose video it has no decoder for still readies, and plays only the audio.
+        pub fn decodes_all_tracks(&self) -> bool {
+            self.audiovisual_tracks().into_iter().all(|playable| playable)
+        }
+
+        /// How many audio and video tracks AVFoundation exposes. It leaves out entirely a
+        /// track it does not recognise (MP3 muxed into MP4, say) rather than failing it.
+        pub fn audiovisual_track_count(&self) -> usize {
+            self.audiovisual_tracks().len()
         }
 
         /// The most recent decoded video frame, pulling a newer one if the decoder has it.
