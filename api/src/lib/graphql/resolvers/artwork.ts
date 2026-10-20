@@ -8,7 +8,7 @@ import { Resolver, Query, Arg, Field, ObjectType, Int, Authorized } from "type-g
 // through the API so the client gets bytes it can re-encode (the hosts don't all send CORS).
 
 // MusicBrainz asks for an identifying User-Agent with a contact URL.
-const USER_AGENT = "LumierePlayer/0.6.9 ( https://player.example.com )";
+const USER_AGENT = "LumierePlayer/0.7.0 ( https://player.example.com )";
 const LOOKUP_TIMEOUT = 8_000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 

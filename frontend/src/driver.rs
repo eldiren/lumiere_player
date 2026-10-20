@@ -11,7 +11,8 @@
 //! prefs   transfers   failed      youtube [url]   close        quickplay <id>
 //! ytdownload                      login <user> <password>
 //! rate <id> <0-100>               download <id>                bookmark <id> <time> <note>
-//! screenshot <file.png>          open <path>
+//! screenshot <file.png>          open <path>                  hover <0-1>
+//! preview <seconds> <file.png>
 //! reveal <collection id> <type> <name>|<item id>               offline   logout
 //! ```
 
@@ -180,6 +181,51 @@ fn run(store: &Entity<Store>, line: &str, window: &mut gpui_kit::Window, cx: &mu
         "screenshot" => {
             if let Some(frame) = store.update(cx, |store, _| store.video_snapshot()) {
                 let _ = frame.save_with_format(args, image::ImageFormat::Png);
+            }
+        }
+        // Hover the seek bar at a ratio of its length, showing its preview.
+        "hover" => {
+            if let Ok(ratio) = args.parse::<f32>() {
+                store.update(cx, |store, cx| {
+                    store.driver_hover = Some(ratio.clamp(0., 1.));
+                    cx.notify();
+                });
+            }
+        }
+        // Write the seek-bar preview for a time to a file. The first ask only starts the
+        // decode (and writes the nearest still, if any); ask again once it has landed.
+        "preview" => {
+            if let Some((time, path)) = args.split_once(' ')
+                && let Ok(time) = time.parse::<f64>()
+            {
+                let scale = window.scale_factor();
+                let preview =
+                    store.update(cx, |store, cx| store.scrub_preview(time, 240., scale, cx));
+
+                match preview {
+                    crate::store::ScrubPreview::Frame(image) => {
+                        let size = image.size(0);
+                        let rgba = image.as_bytes(0).map(|bgra| {
+                            bgra.chunks_exact(4)
+                                .flat_map(|p| [p[2], p[1], p[0], p[3]])
+                                .collect::<Vec<_>>()
+                        });
+
+                        if let Some(still) = rgba.and_then(|rgba| {
+                            image::RgbaImage::from_raw(
+                                size.width.0 as u32,
+                                size.height.0 as u32,
+                                rgba,
+                            )
+                        }) {
+                            let _ = still.save_with_format(path, image::ImageFormat::Png);
+                        }
+                    }
+                    crate::store::ScrubPreview::Pending => eprintln!("ui-driver: preview pending"),
+                    crate::store::ScrubPreview::Unavailable => {
+                        eprintln!("ui-driver: no preview for this media")
+                    }
+                }
             }
         }
         // File > Open without the dialog: play a file from disk.

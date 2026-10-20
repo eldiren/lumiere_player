@@ -2,6 +2,8 @@
   import { Slider } from "$lib/components/lumiere-ui";
   import { Popover, Button } from "bits-ui";
   import { FormInput } from "$lib/components/lumiere-ui";
+  import { scrubPreviewFor } from "$lib/client/scrubPreview.svelte";
+  import { MediaType } from "$lib/interfaces/media";
 
   import {
     currentMedia,
@@ -31,6 +33,11 @@
   let ytbookmark: boolean = $state(false);
   let editingTime: number | null = $state(null);
   let editNoteValue = $state("");
+
+  // Only video has frames to preview; audio keeps the plain time tooltip.
+  const preview = $derived(
+    $currentMedia.mediaType === MediaType.VideoTrack ? scrubPreviewFor($player.video) : undefined
+  );
 
   const millisecondsToTime = (time: number) => {
     return new Date(1000 * time).toISOString().substr(11, 8);
@@ -71,6 +78,7 @@
         bind:value={$player.currentTime}
         onclick={(v) => player.seek(v)}
         format={millisecondsToTime}
+        {preview}
         ticks={!!$currentMedia.bookmarks.length}
         tickData={$currentMedia.bookmarks} />
     </div>

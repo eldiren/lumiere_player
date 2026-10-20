@@ -1,4 +1,14 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+
+  /** Stills for the hover preview card (see `$lib/client/scrubPreview.svelte`). */
+  interface Preview {
+    readonly url: string | null;
+    readonly aspect: number;
+    readonly available: boolean;
+    request(time: number): void;
+  }
+
   interface Props {
     min?: number;
     max?: number;
@@ -8,6 +18,8 @@
     tickData?: { note: string; time: number }[];
     /** When provided, a hover preview tooltip shows the formatted scrub time. */
     format?: (val: number) => string;
+    /** When provided (and `format` is), the tooltip becomes a card with a still of the spot. */
+    preview?: Preview;
     onclick?: (val: number) => void;
   }
 
@@ -19,10 +31,19 @@
     ticks = false,
     tickData,
     format,
+    preview,
     onclick
   }: Props = $props();
 
+  const TOOLTIP_W = 192;
+  const PREVIEW_W = 240;
+  const PREVIEW_MAX_H = 160;
+  // The closest a tooltip or card comes to either end of the bar.
+  const EDGE_PAD = 8;
+  const CARET = 6;
+
   let trackEl: HTMLDivElement | undefined = $state();
+  let trackWidth = $state(0);
   let dragging = $state(false);
   let hovering = $state(false);
   let hoverRatio = $state(0);
@@ -69,13 +90,64 @@
       ? segments.find((s) => hoverTime >= s.start && hoverTime <= s.end)?.note
       : undefined
   );
+
+  const showTip = $derived((hovering || dragging) && !!format);
+  const showCard = $derived(showTip && !!preview?.available);
+
+  // Centred on the pointer, but kept on the bar.
+  const tipLeft = (width: number) => {
+    const pointer = hoverRatio * trackWidth;
+    return trackWidth >= width + EDGE_PAD * 2
+      ? Math.min(Math.max(pointer - width / 2, EDGE_PAD), trackWidth - width - EDGE_PAD)
+      : (trackWidth - width) / 2;
+  };
+  const cardLeft = $derived(tipLeft(PREVIEW_W));
+  const caretLeft = $derived(
+    Math.min(Math.max(hoverRatio * trackWidth - cardLeft, CARET + 4), PREVIEW_W - CARET - 4)
+  );
+  const cardHeight = $derived(Math.min(PREVIEW_W / (preview?.aspect || 16 / 9), PREVIEW_MAX_H));
+
+  $effect(() => {
+    if (!showTip || !preview) return;
+    const time = hoverTime;
+    untrack(() => preview.request(time));
+  });
 </script>
 
-<div class="relative w-full select-none">
-  {#if hovering && format}
+<div class="relative w-full select-none" bind:clientWidth={trackWidth}>
+  {#if showCard && format}
+    <!-- The still (black until one arrives) with the time inside it, the chapter note under
+         it, and a caret pointing down at the hovered spot. -->
     <div
-      class="pointer-events-none absolute bottom-full z-10 mb-2 w-48 -translate-x-1/2 rounded bg-black/80 px-1.5 py-1 text-center text-[11px] text-white"
-      style="left: {hoverRatio * 100}%">
+      class="pointer-events-none absolute bottom-full z-10"
+      style="left: {cardLeft}px; width: {PREVIEW_W}px">
+      <div class="overflow-hidden rounded-md border-2 border-white/90 bg-black">
+        <div class="relative w-full" style="height: {cardHeight}px">
+          {#if preview?.url}
+            <img src={preview.url} alt="" class="h-full w-full object-contain" />
+          {/if}
+          <div class="absolute inset-x-0 bottom-2 flex justify-center">
+            <div class="rounded bg-black/70 px-1.5 py-0.5 text-[13px] text-white">
+              {format(hoverTime)}
+            </div>
+          </div>
+        </div>
+        {#if hoverNote}
+          <div class="line-clamp-2 px-1.5 py-1 text-center text-[11px] wrap-break-word text-white">
+            {hoverNote}
+          </div>
+        {/if}
+      </div>
+      <div
+        class="h-0 w-0 border-x-transparent border-t-white/90"
+        style="margin-left: {caretLeft -
+          CARET}px; border-left-width: {CARET}px; border-right-width: {CARET}px; border-top-width: {CARET}px">
+      </div>
+    </div>
+  {:else if showTip && format}
+    <div
+      class="pointer-events-none absolute bottom-full z-10 mb-2 rounded bg-black/80 px-1.5 py-1 text-center text-[11px] text-white"
+      style="left: {tipLeft(TOOLTIP_W)}px; width: {TOOLTIP_W}px">
       <div>{format(hoverTime)}</div>
       {#if hoverNote}
         <div class="mt-0.5 line-clamp-7 wrap-break-word">{hoverNote}</div>

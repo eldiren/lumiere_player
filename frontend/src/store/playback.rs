@@ -465,6 +465,8 @@ impl Store {
             self.player.clear();
         }
 
+        self.reset_scrub_thumbs(&media.id, &source, is_file, cx);
+
         self.load_subtitles(media, cx);
     }
 
@@ -479,6 +481,7 @@ impl Store {
         self.current_media = Media::default();
         self.last_source_id.clear();
         self.subtitles.clear();
+        self.reset_scrub_thumbs("", "", false, cx);
         cx.notify();
     }
 

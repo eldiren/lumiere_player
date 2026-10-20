@@ -215,6 +215,8 @@ fn find_system_ffmpeg() -> Option<PathBuf> {
 }
 
 /// Where `ffmpeg` or `ffprobe` can be run from: the system's copy, else the one we downloaded.
+/// Playback only runs them on macOS, for what AVFoundation cannot decode.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn media_tool(name: &str) -> Option<PathBuf> {
     let name = exe_name(name);
 

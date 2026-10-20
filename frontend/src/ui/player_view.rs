@@ -157,6 +157,11 @@ impl Render for PlayerView {
             window.request_animation_frame();
         }
 
+        // Resting on the seek bar to read its preview counts as using the controls.
+        if fullscreen && self.controls.read(cx).seeking(cx) {
+            self.last_pointer_move = Some(Instant::now());
+        }
+
         let show_controls = fullscreen
             && self
                 .last_pointer_move

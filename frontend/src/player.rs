@@ -3,10 +3,11 @@
 //! remote streams alike. Decoded video frames are handed to GPUI as `CVPixelBuffer`s and
 //! painted through its `surface` element, so the video sits inside the normal UI tree.
 //!
-//! Linux and Windows use the ffmpeg backend at the bottom: `ffmpeg` processes decode to raw
-//! PCM and BGRA over pipes, `cpal` plays the audio (and is the clock), and the frames are
-//! painted through GPUI's `img` element. macOS falls back to the same backend for whatever
-//! AVFoundation cannot decode (VP9, Opus, AV1, Matroska/WebM...).
+//! Linux and Windows use FFmpeg's libraries in-process (`libav`): a source is opened once and
+//! decoded by one thread for as long as it plays, `cpal` plays the audio (and is the clock),
+//! and the frames are painted through GPUI's `img` element. macOS falls back to the ffmpeg
+//! backend further down for whatever AVFoundation cannot decode (VP9, Opus, AV1,
+//! Matroska/WebM...): `ffmpeg` processes decoding to raw PCM and BGRA over pipes.
 
 use std::sync::Arc;
 
@@ -42,7 +43,10 @@ pub enum TimeControl {
 pub use fallback::Player;
 
 #[cfg(not(target_os = "macos"))]
-pub use ffmpeg::Player;
+pub use libav::Player;
+
+#[cfg(not(target_os = "macos"))]
+mod libav;
 
 /// macOS: AVFoundation first, for its hardware decoding and its handling of streams, with
 /// the ffmpeg backend taking over a source AVFoundation cannot open or fully decode.
@@ -497,8 +501,13 @@ mod macos {
     use objc2::runtime::AnyObject;
     use objc2::{AnyThread, MainThreadMarker};
     use objc2_av_foundation::{
-        AVMediaTypeAudio, AVMediaTypeVideo, AVPlayer, AVPlayerItem, AVPlayerItemStatus,
-        AVPlayerItemVideoOutput, AVPlayerTimeControlStatus,
+        AVAssetImageGenerator, AVMediaTypeAudio, AVMediaTypeVideo, AVPlayer, AVPlayerItem,
+        AVPlayerItemStatus, AVPlayerItemVideoOutput, AVPlayerTimeControlStatus, AVURLAsset,
+    };
+    use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+    use objc2_core_graphics::{
+        CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+        CGImageByteOrderInfo,
     };
     use objc2_core_media::CMTime;
     use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
@@ -785,8 +794,85 @@ mod macos {
             Some(rgb)
         }
     }
+
+    /// Stills from a source for the seek bar's hover preview, through AVFoundation's image
+    /// generator: hardware decoding, and no process to start per frame. Not tied to the
+    /// player, so it may live on (and is only ever used from) any one thread.
+    pub struct Thumbnailer {
+        generator: Retained<AVAssetImageGenerator>,
+    }
+
+    impl Thumbnailer {
+        pub fn new(source: &str, is_file: bool, width: u32) -> Option<Self> {
+            let url = if is_file {
+                Some(NSURL::fileURLWithPath(&NSString::from_str(source)))
+            } else {
+                NSURL::URLWithString(&NSString::from_str(source))
+            }?;
+
+            unsafe {
+                let asset = AVURLAsset::URLAssetWithURL_options(&url, None);
+                let generator = AVAssetImageGenerator::assetImageGeneratorWithAsset(&asset);
+
+                generator.setAppliesPreferredTrackTransform(true);
+                // Fits within the box, so portrait video comes out `width` tall instead.
+                generator.setMaximumSize(CGSize::new(width as f64, width as f64));
+
+                Some(Self { generator })
+            }
+        }
+
+        /// A frame from `seconds` up to `tolerance` after it, as BGRA.
+        pub fn frame_at(&self, seconds: f64, tolerance: f64) -> Option<image::RgbaImage> {
+            let image = unsafe {
+                self.generator.setRequestedTimeToleranceBefore(time(0.0));
+                self.generator
+                    .setRequestedTimeToleranceAfter(time(tolerance));
+
+                #[allow(deprecated)]
+                self.generator
+                    .copyCGImageAtTime_actualTime_error(time(seconds), std::ptr::null_mut())
+            }
+            .ok()?;
+
+            let width = CGImage::width(Some(&image));
+            let height = CGImage::height(Some(&image));
+            if width == 0 || height == 0 {
+                return None;
+            }
+
+            // Drawn into a buffer of a known layout: premultiplied alpha first, little
+            // endian, which is BGRA in memory.
+            let mut pixels = vec![0u8; width * height * 4];
+            let space = CGColorSpace::new_device_rgb()?;
+            let context = unsafe {
+                CGBitmapContextCreate(
+                    pixels.as_mut_ptr().cast(),
+                    width,
+                    height,
+                    8,
+                    width * 4,
+                    Some(&space),
+                    CGImageAlphaInfo::PremultipliedFirst.0 | CGImageByteOrderInfo::Order32Little.0,
+                )
+            }?;
+
+            CGContext::draw_image(
+                Some(&context),
+                CGRect::new(
+                    CGPoint::new(0., 0.),
+                    CGSize::new(width as f64, height as f64),
+                ),
+                Some(&image),
+            );
+            drop(context);
+
+            image::RgbaImage::from_raw(width as u32, height as u32, pixels)
+        }
+    }
 }
 
+#[cfg(target_os = "macos")]
 mod ffmpeg {
     use std::collections::VecDeque;
     use std::io::Read;
@@ -799,6 +885,7 @@ mod ffmpeg {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use gpui_kit::RenderImage;
 
+    use super::thumbs::{Grab, Running};
     use super::{ItemStatus, TimeControl, VideoFrame};
     use crate::ytdlp::media_tool;
 
@@ -811,6 +898,14 @@ mod ffmpeg {
     const LATE_FRAME: f64 = 0.1;
     // A stream ending this far short of its duration died instead of finishing.
     const EARLY_END: f64 = 3.0;
+    // Asked of the audio device per callback. Left to itself PulseAudio (and PipeWire's
+    // stand-in for it) buffers two seconds, which is how long pause, stop and seeks would
+    // lag behind the sound, and how far the picture would run ahead of it.
+    const AUDIO_PERIOD_SECONDS: f64 = 0.04;
+    // A seek while the last one is still starting up waits for it to land rather than
+    // killing it, like VLC's input thread holding seeks back while it buffers; the newest
+    // target replaces any already waiting. Past this the waiting one goes ahead anyway.
+    const SEEK_PATIENCE: Duration = Duration::from_secs(3);
 
     #[derive(Clone, Copy)]
     struct Video {
@@ -840,6 +935,20 @@ mod ffmpeg {
         wall_since: Option<Instant>,
         video_ended: bool,
         frame: Option<Arc<RenderImage>>,
+        // When the running decoders were started, whether they have shown where they
+        // started yet, and the seek waiting for that.
+        started: Instant,
+        landed: bool,
+        pending_seek: Option<f64>,
+        output: Output,
+    }
+
+    // The audio device the decoders are set up for.
+    #[derive(Clone, Copy)]
+    struct Output {
+        has_device: bool,
+        sample_rate: u32,
+        channels: u16,
     }
 
     #[derive(Default)]
@@ -848,6 +957,10 @@ mod ffmpeg {
         generation: u64,
         // Samples handed to the device since the decoders were started.
         played: u64,
+        // Of those, how many were still waiting in the device at the last callback, and
+        // when that was; what is being heard trails `played` by this much.
+        queued: u64,
+        queued_at: Option<Instant>,
         ended: bool,
     }
 
@@ -971,7 +1084,18 @@ mod ffmpeg {
         // Media seconds played since the decoders were started, before the rate is applied.
         fn elapsed(&self, state: &State, sample_rate: u32, channels: u16) -> f64 {
             if state.audio_clock {
-                lock(&self.audio).played as f64 / (sample_rate as f64 * channels as f64)
+                let per_second = sample_rate as f64 * channels as f64;
+                let audio = lock(&self.audio);
+
+                // The device drains what is queued in it at the sample rate.
+                let drained = audio
+                    .queued_at
+                    .map(|at| at.elapsed().as_secs_f64() * per_second)
+                    .unwrap_or(0.0)
+                    .min(audio.queued as f64);
+                let heard = audio.played as f64 - audio.queued as f64 + drained;
+
+                heard.max(0.0) / per_second
             } else {
                 state.wall_elapsed
                     + state
@@ -1005,7 +1129,12 @@ mod ffmpeg {
     }
 
     // Feed the device from the buffer. Runs on the audio thread.
-    fn fill<T: cpal::SizedSample + cpal::FromSample<f32>>(shared: &Shared, output: &mut [T]) {
+    fn fill<T: cpal::SizedSample + cpal::FromSample<f32>>(
+        shared: &Shared,
+        output: &mut [T],
+        info: &cpal::OutputCallbackInfo,
+        per_second: f64,
+    ) {
         let mut written = 0;
 
         if shared.playing.load(Ordering::Relaxed) {
@@ -1023,11 +1152,25 @@ mod ffmpeg {
             }
 
             audio.played += written as u64;
+
+            // What the device still holds from before, plus what was just written.
+            let timestamp = info.timestamp();
+            let latency = timestamp.playback.duration_since(timestamp.callback);
+            audio.queued =
+                ((latency.as_secs_f64() * per_second) as u64 + written as u64).min(audio.played);
+            audio.queued_at = Some(Instant::now());
             drop(audio);
             shared.audio_space.notify_one();
         }
 
-        // Paused, or the decoder has fallen behind: silence.
+        // Paused, or the decoder has fallen behind: silence. Paused, the clock stops where
+        // the sound was cut off.
+        if written == 0 {
+            let mut audio = lock(&shared.audio);
+            audio.queued = 0;
+            audio.queued_at = None;
+        }
+
         for slot in &mut output[written..] {
             *slot = T::from_sample(0.0f32);
         }
@@ -1056,31 +1199,52 @@ mod ffmpeg {
         let device = host.default_output_device()?;
         let supported = device.default_output_config().ok()?;
         let format = supported.sample_format();
-        let config: cpal::StreamConfig = supported.into();
-        let failed = |_| {};
+        let period = match *supported.buffer_size() {
+            cpal::SupportedBufferSize::Range { min, max } => {
+                let frames = (supported.sample_rate() as f64 * AUDIO_PERIOD_SECONDS) as u32;
+                Some(frames.clamp(min, max))
+            }
+            cpal::SupportedBufferSize::Unknown => None,
+        };
+        let mut config: cpal::StreamConfig = supported.into();
+        let per_second = config.sample_rate as f64 * config.channels as f64;
 
-        macro_rules! build {
-            ($sample:ty) => {{
-                let shared = shared.clone();
-                device.build_output_stream(
-                    config.clone(),
-                    move |output: &mut [$sample], _: &cpal::OutputCallbackInfo| {
-                        fill(&shared, output)
-                    },
-                    failed,
-                    None,
-                )
-            }};
-        }
+        let build = |config: &cpal::StreamConfig| {
+            macro_rules! build {
+                ($sample:ty) => {{
+                    let shared = shared.clone();
+                    device.build_output_stream(
+                        config.clone(),
+                        move |output: &mut [$sample], info: &cpal::OutputCallbackInfo| {
+                            fill(&shared, output, info, per_second)
+                        },
+                        |_| {},
+                        None,
+                    )
+                }};
+            }
 
-        let stream = match format {
-            cpal::SampleFormat::F32 => build!(f32),
-            cpal::SampleFormat::I16 => build!(i16),
-            cpal::SampleFormat::U16 => build!(u16),
-            cpal::SampleFormat::I32 => build!(i32),
-            _ => return None,
-        }
-        .ok()?;
+            match format {
+                cpal::SampleFormat::F32 => build!(f32).ok(),
+                cpal::SampleFormat::I16 => build!(i16).ok(),
+                cpal::SampleFormat::U16 => build!(u16).ok(),
+                cpal::SampleFormat::I32 => build!(i32).ok(),
+                _ => None,
+            }
+        };
+
+        // A short buffer, or the device's own when it won't take one.
+        let stream = match period {
+            Some(frames) => {
+                let default = config.clone();
+                config.buffer_size = cpal::BufferSize::Fixed(frames);
+                build(&config).or_else(|| {
+                    config = default;
+                    build(&config)
+                })
+            }
+            None => build(&config),
+        }?;
 
         stream.play().ok()?;
 
@@ -1095,6 +1259,9 @@ mod ffmpeg {
         capacity: usize,
         // Samples the source should still yield from where decoding started, if known.
         expected: Option<f64>,
+        // Whether the first samples mean the seek has landed; with video, its first frame
+        // does.
+        lands: bool,
     ) {
         let mut chunk = [0u8; 16 * 1024];
         let mut pending: Vec<u8> = Vec::new();
@@ -1128,6 +1295,10 @@ mod ffmpeg {
                     .map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])),
             );
             drop(audio);
+
+            if lands && total == 0 && whole > 0 {
+                land(&shared, generation);
+            }
 
             total += (whole / 4) as u64;
             pending.drain(..whole);
@@ -1207,11 +1378,23 @@ mod ffmpeg {
                 return;
             }
             state.frame = Some(frame);
+
+            if first {
+                Player::landed(&shared, &mut state);
+            }
         }
 
         let mut state = lock(&shared.state);
         if shared.is_current(generation) {
             state.video_ended = true;
+        }
+    }
+
+    // The decoders of `generation` have shown where they started.
+    fn land(shared: &Arc<Shared>, generation: u64) {
+        let mut state = lock(&shared.state);
+        if shared.is_current(generation) {
+            Player::landed(shared, &mut state);
         }
     }
 
@@ -1230,6 +1413,14 @@ mod ffmpeg {
                     wall_since: None,
                     video_ended: false,
                     frame: None,
+                    started: Instant::now(),
+                    landed: true,
+                    pending_seek: None,
+                    output: Output {
+                        has_device: false,
+                        sample_rate: 48_000,
+                        channels: 2,
+                    },
                 }),
                 audio: Mutex::default(),
                 audio_space: Condvar::new(),
@@ -1244,6 +1435,12 @@ mod ffmpeg {
                 None => (None, 48_000, 2),
             };
 
+            lock(&shared.state).output = Output {
+                has_device: stream.is_some(),
+                sample_rate,
+                channels,
+            };
+
             Self {
                 shared,
                 stream,
@@ -1256,15 +1453,25 @@ mod ffmpeg {
         fn stop(shared: &Shared, state: &mut State) -> u64 {
             let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
 
-            for mut child in state.children.drain(..) {
+            // Killed at once; reaped elsewhere so the caller (often the UI) doesn't wait.
+            let mut children: Vec<Child> = state.children.drain(..).collect();
+            for child in &mut children {
                 let _ = child.kill();
-                let _ = child.wait();
+            }
+            if !children.is_empty() {
+                std::thread::spawn(move || {
+                    for mut child in children {
+                        let _ = child.wait();
+                    }
+                });
             }
 
             let mut audio = lock(&shared.audio);
             audio.samples.clear();
             audio.generation = generation;
             audio.played = 0;
+            audio.queued = 0;
+            audio.queued_at = None;
             audio.ended = false;
             drop(audio);
             shared.audio_space.notify_all();
@@ -1272,8 +1479,28 @@ mod ffmpeg {
             state.video_ended = false;
             state.wall_elapsed = 0.0;
             state.wall_since = None;
+            state.pending_seek = None;
+            state.landed = true;
 
             generation
+        }
+
+        // The running decoders have shown where they started: go on to any seek that came
+        // in meanwhile.
+        fn landed(shared: &Arc<Shared>, state: &mut State) {
+            state.landed = true;
+
+            if let Some(position) = state.pending_seek.take() {
+                let output = state.output;
+                Self::start(
+                    shared,
+                    state,
+                    position,
+                    output.has_device,
+                    output.sample_rate,
+                    output.channels,
+                );
+            }
         }
 
         // (Re)start decoding at `position`. Used for the initial load, seeks and rate changes.
@@ -1300,6 +1527,8 @@ mod ffmpeg {
             state.base = position;
             state.failed = false;
             state.audio_clock = info.has_audio && has_device;
+            state.started = Instant::now();
+            state.landed = false;
 
             if shared.playing.load(Ordering::SeqCst) {
                 state.wall_since = Some(Instant::now());
@@ -1348,6 +1577,8 @@ mod ffmpeg {
                 });
                 let shared = shared.clone();
 
+                let lands = info.video.is_none();
+
                 std::thread::spawn(move || {
                     read_audio(
                         shared,
@@ -1355,6 +1586,7 @@ mod ffmpeg {
                         generation,
                         per_second * AUDIO_BUFFER_SECONDS,
                         expected,
+                        lands,
                     )
                 });
             }
@@ -1489,7 +1721,14 @@ mod ffmpeg {
             let mut state = lock(&self.shared.state);
 
             if state.info.is_some() {
-                self.restart(&mut state, seconds_from_start);
+                // Dragging the seek bar asks many times a second, far faster than a decoder
+                // starts (seconds, for a remote source); restarting on each would never show
+                // anything.
+                if !state.landed && !state.failed && state.started.elapsed() < SEEK_PATIENCE {
+                    state.pending_seek = Some(seconds_from_start.max(0.0));
+                } else {
+                    self.restart(&mut state, seconds_from_start);
+                }
             } else {
                 // Still probing: the decoders start from here once it is done.
                 state.base = seconds_from_start.max(0.0);
@@ -1525,6 +1764,10 @@ mod ffmpeg {
 
         pub fn current_time(&self) -> f64 {
             let state = lock(&self.shared.state);
+
+            if let Some(position) = state.pending_seek {
+                return position;
+            }
 
             match state.info {
                 Some(info)
@@ -1602,6 +1845,268 @@ mod ffmpeg {
     impl Drop for Player {
         fn drop(&mut self) {
             self.clear();
+        }
+    }
+
+    /// The size stills of `source` come out at when scaled to `width`, keeping the shape
+    /// playback shows it in. `None` for audio, or a source ffprobe cannot open.
+    pub fn thumb_size(source: &str, width: u32) -> Option<(u32, u32)> {
+        let video = probe(source)?.video?;
+        let width = (width / 2).max(1) * 2;
+        let height = width as f64 * video.height as f64 / video.width as f64;
+
+        Some((width, ((height / 2.0).round() as u32).max(1) * 2))
+    }
+
+    // Start ffmpeg writing BGRA frames of `size` for `source`, with its process parked in
+    // `running` so another thread can kill it.
+    fn spawn_stills(
+        source: &str,
+        input: &[&str],
+        filter: &str,
+        output: &[&str],
+        running: &Running,
+    ) -> Option<ChildStdout> {
+        let mut child = command(&media_tool("ffmpeg")?)
+            .args(["-v", "error"])
+            .args(input)
+            .args(["-i", source, "-an", "-sn", "-vf", filter])
+            .args(output)
+            .args(["-f", "rawvideo", "pipe:1"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .ok()?;
+
+        let pipe = child.stdout.take();
+        *lock(&running.child) = Some(child);
+        pipe
+    }
+
+    // Reap the process `spawn_stills` parked. False when it was already gone, meaning
+    // another thread killed it.
+    fn reap(running: &Running) -> bool {
+        match lock(&running.child).take() {
+            Some(mut child) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The keyframe at or before `seconds`, at `size`, as BGRA.
+    pub fn frame_at(
+        source: &str,
+        seconds: f64,
+        (width, height): (u32, u32),
+        running: &Running,
+    ) -> Grab {
+        let filter = format!("scale={width}:{height},format=bgra");
+        let Some(mut pipe) = spawn_stills(
+            source,
+            // Land on the keyframe rather than decode on from it to the exact time.
+            &["-noaccurate_seek", "-ss", &format!("{seconds:.3}")],
+            &filter,
+            &["-frames:v", "1"],
+            running,
+        ) else {
+            return Grab::Failed;
+        };
+
+        let mut pixels = vec![0u8; width as usize * height as usize * 4];
+        let read = pipe.read_exact(&mut pixels);
+
+        if !reap(running) {
+            return Grab::Cancelled;
+        }
+
+        match read
+            .ok()
+            .and_then(|_| image::RgbaImage::from_raw(width, height, pixels))
+        {
+            Some(image) => Grab::Frame(image),
+            None => Grab::Failed,
+        }
+    }
+
+    /// A still every `interval` seconds through the whole source, decoding only keyframes,
+    /// handed to `each` with its index until it returns false.
+    pub fn keyframes(
+        source: &str,
+        interval: u32,
+        (width, height): (u32, u32),
+        running: &Running,
+        mut each: impl FnMut(usize, image::RgbaImage) -> bool,
+    ) {
+        let filter = format!("fps=1/{interval},scale={width}:{height},format=bgra");
+        let Some(mut pipe) = spawn_stills(source, &["-skip_frame", "nokey"], &filter, &[], running)
+        else {
+            return;
+        };
+
+        let size = width as usize * height as usize * 4;
+
+        for index in 0.. {
+            let mut pixels = vec![0u8; size];
+            if pipe.read_exact(&mut pixels).is_err() {
+                break;
+            }
+
+            let Some(image) = image::RgbaImage::from_raw(width, height, pixels) else {
+                break;
+            };
+
+            if !each(index, image) {
+                break;
+            }
+        }
+
+        reap(running);
+    }
+}
+
+/// Stills for the seek bar's hover preview, decoded apart from playback: AVFoundation's
+/// image generator on macOS while it can read the source, ffmpeg otherwise; FFmpeg's
+/// libraries, keeping the source open between stills, on Linux and Windows.
+pub mod thumbs {
+    use std::process::Child;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    #[cfg(target_os = "macos")]
+    pub use super::ffmpeg::{keyframes, thumb_size};
+    #[cfg(not(target_os = "macos"))]
+    pub use super::libav::{keyframes, thumb_size};
+
+    /// Lets another thread abandon the still being decoded, to move on to another.
+    #[derive(Default)]
+    pub struct Cancel {
+        // Read by FFmpeg while a read blocks, aborting it.
+        pub(super) flag: Arc<AtomicBool>,
+        // The `ffmpeg` process decoding, where stills come from one.
+        pub(super) child: Mutex<Option<Child>>,
+    }
+
+    pub type Running = Arc<Cancel>;
+
+    impl Cancel {
+        pub fn cancel(&self) {
+            self.flag.store(true, Ordering::SeqCst);
+
+            let child = self
+                .child
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .take();
+            if let Some(mut child) = child {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+
+        pub(super) fn cancelled(&self) -> bool {
+            self.flag.load(Ordering::SeqCst)
+        }
+    }
+
+    /// Whether a coarse grid of stills can be decoded up front.
+    pub fn can_grid() -> bool {
+        #[cfg(target_os = "macos")]
+        return crate::ytdlp::media_tool("ffmpeg").is_some()
+            && crate::ytdlp::media_tool("ffprobe").is_some();
+
+        #[cfg(not(target_os = "macos"))]
+        true
+    }
+
+    pub enum Grab {
+        /// BGRA pixels.
+        Frame(image::RgbaImage),
+        /// Another thread cancelled it.
+        Cancelled,
+        Failed,
+    }
+
+    /// Fetches stills of one source. Lives on the thread that uses it.
+    pub struct Grabber {
+        source: String,
+        width: u32,
+        // ffmpeg's output size, probed on first use.
+        #[cfg(target_os = "macos")]
+        size: Option<Option<(u32, u32)>>,
+        #[cfg(target_os = "macos")]
+        native: Option<super::macos::Thumbnailer>,
+        // Opened on first use and kept, so the source is opened once for every still.
+        #[cfg(not(target_os = "macos"))]
+        thumbnailer: Option<super::libav::Thumbnailer>,
+    }
+
+    impl Grabber {
+        pub fn new(source: &str, is_file: bool, width: u32) -> Self {
+            #[cfg(not(target_os = "macos"))]
+            let _ = is_file;
+
+            Self {
+                source: source.to_string(),
+                width,
+                #[cfg(target_os = "macos")]
+                size: None,
+                #[cfg(target_os = "macos")]
+                native: super::macos::Thumbnailer::new(source, is_file, width),
+                #[cfg(not(target_os = "macos"))]
+                thumbnailer: None,
+            }
+        }
+
+        /// The frame near `seconds`: up to `tolerance` after it from AVFoundation, the
+        /// keyframe at or before it from ffmpeg. Blocks.
+        #[cfg(target_os = "macos")]
+        pub fn frame_at(&mut self, seconds: f64, tolerance: f64, running: &Running) -> Grab {
+            if let Some(native) = &self.native {
+                match native.frame_at(seconds, tolerance) {
+                    Some(image) => return Grab::Frame(image),
+                    // Something AVFoundation cannot read; ffmpeg from here on.
+                    None => self.native = None,
+                }
+            }
+
+            let (source, width) = (&self.source, self.width);
+            match *self.size.get_or_insert_with(|| thumb_size(source, width)) {
+                Some(size) => super::ffmpeg::frame_at(&self.source, seconds, size, running),
+                None => Grab::Failed,
+            }
+        }
+
+        /// The keyframe at or before `seconds`. Blocks.
+        #[cfg(not(target_os = "macos"))]
+        pub fn frame_at(&mut self, seconds: f64, _tolerance: f64, running: &Running) -> Grab {
+            // Whatever cancelled the last still is done with.
+            running.flag.store(false, Ordering::SeqCst);
+
+            // A second go on a fresh connection when the first fails: a dropped one, say.
+            for _ in 0..2 {
+                if self.thumbnailer.is_none() {
+                    self.thumbnailer =
+                        super::libav::Thumbnailer::open(&self.source, self.width, &running.flag);
+                }
+
+                if let Some(image) = self
+                    .thumbnailer
+                    .as_mut()
+                    .and_then(|thumbnailer| thumbnailer.frame_at(seconds))
+                {
+                    return Grab::Frame(image);
+                }
+
+                if running.cancelled() {
+                    return Grab::Cancelled;
+                }
+
+                self.thumbnailer = None;
+            }
+
+            Grab::Failed
         }
     }
 }

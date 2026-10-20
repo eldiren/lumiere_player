@@ -1,6 +1,6 @@
 [package]
 name = "lumiere-player"
-version = "0.6.9"
+version = "0.7.0"
 edition = "2024"
 
 [features]
@@ -33,6 +33,9 @@ ureq = { version = "2", features = ["json", "cookies"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 cpal = { version = "0.18.2", features = ["pulseaudio"] }
+# Playback and seek-bar stills: FFmpeg's libraries in-process, so a source is opened once
+# rather than once per seek or still.
+ffmpeg-next = { version = "8.0.0", default-features = false, features = ["format", "codec", "filter", "software-scaling"] }
 souvlaki = { version = "0.8.3", default-features = false, features = ["use_zbus"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -44,7 +47,9 @@ core-foundation = "0.10"
 core-video = "0.5"
 objc2 = "0.6"
 objc2-app-kit = "0.3"
-objc2-av-foundation = { version = "0.3", features = ["objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
+objc2-av-foundation = { version = "0.3", features = ["objc2-core-media", "objc2-core-video", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
 objc2-core-media = "0.3"
 objc2-core-video = "0.3"
 objc2-foundation = "0.3"

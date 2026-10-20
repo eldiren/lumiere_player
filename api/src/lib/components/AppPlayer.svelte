@@ -15,6 +15,7 @@
   let ctrlsMode = $state("none");
   let fullscreen = $state(false);
   let ctrlsTimer: ReturnType<typeof setTimeout>;
+  let ctrlsContainer: HTMLDivElement | null = $state(null);
 
   $effect(() => {
     if (videoPlayerContainer) videoPlayerContainer.appendChild($player.video);
@@ -33,7 +34,12 @@
       ctrlsMode = "grid";
 
       clearTimeout(ctrlsTimer);
-      ctrlsTimer = setTimeout(() => {
+      ctrlsTimer = setTimeout(function hide() {
+        // Resting on the controls (reading the seek bar's preview, say) counts as using them.
+        if (ctrlsContainer?.matches(":hover")) {
+          ctrlsTimer = setTimeout(hide, 1000);
+          return;
+        }
         ctrlsMode = "none";
       }, 5000);
     } else {
@@ -98,6 +104,7 @@
       style="grid-row: 1; grid-column: 1;">
     </div>
     <div
+      bind:this={ctrlsContainer}
       id="ctrlsContainer"
       class="absolute bottom-0 z-10 w-full"
       style="display: {ctrlsMode}; grid-row: 1; grid-column: 1;">

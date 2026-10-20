@@ -10,6 +10,7 @@ OUT=target/release/bundle
 APPDIR="$OUT/Lumiere Player.AppDir"
 APPIMAGE="$OUT/Lumiere Player-$VERSION-$ARCH.AppImage"
 TOOL="$OUT/appimagetool-$ARCH.AppImage"
+DEPLOY="$OUT/linuxdeploy-$ARCH.AppImage"
 
 cargo build --release
 
@@ -37,6 +38,19 @@ X-AppImage-Version=$VERSION
 DESKTOP
 cp "$APPDIR/lumiere-player.desktop" "$APPDIR/usr/share/applications/"
 
+# FFmpeg's libraries, and what they pull in, beside the binary. linuxdeploy leaves out what
+# every distribution has (glibc, the graphics stack...) and points the binary's rpath at
+# usr/lib.
+if [ ! -x "$DEPLOY" ]; then
+  curl -fL -o "$DEPLOY" \
+    "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-$ARCH.AppImage"
+  chmod +x "$DEPLOY"
+fi
+"$DEPLOY" --appimage-extract-and-run --appdir "$APPDIR" \
+  --executable "$APPDIR/usr/bin/lumiere-player"
+
+# linuxdeploy leaves AppRun as a link to the binary; writing through it would replace it.
+rm -f "$APPDIR/AppRun"
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 exec "$(dirname "$(readlink -f "$0")")/usr/bin/lumiere-player" "$@"

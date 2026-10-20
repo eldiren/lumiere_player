@@ -44,6 +44,11 @@ impl Controls {
         }
     }
 
+    /// Whether the pointer is on the seek bar or scrubbing it, where its preview shows.
+    pub fn seeking(&self, cx: &gpui_kit::App) -> bool {
+        self.seek.read(cx).is_active()
+    }
+
     fn bookmarks_popover(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = palette(cx);
         let store = self.store.clone();

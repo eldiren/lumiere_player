@@ -2,7 +2,7 @@
 
 Lumiere Player is a web, desktop and mobile modern audio/video player. It supports users, notes, bookmarks, local, and remote play.
 
-Current version: **0.6.9**
+Current version: **0.7.0**
 
 ## Supported Platforms
 
@@ -66,15 +66,19 @@ Per platform:
 - **Linux**: the development libraries GPUI and the audio output link against. On Debian/Ubuntu
 
   ```bash
-  sudo apt install build-essential clang cmake libfontconfig-dev libfreetype-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libssl-dev libzstd-dev libvulkan-dev
+  sudo apt install build-essential clang cmake pkg-config libfontconfig-dev libfreetype-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libssl-dev libzstd-dev libvulkan-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev
   ```
 
-- **Windows**: the MSVC build tools.
+- **Windows**: the MSVC build tools, LLVM (for `libclang`), and a shared FFmpeg 8 build (for
+  example the `win64-lgpl-shared-8.0` archive from BtbN/FFmpeg-Builds). Point `FFMPEG_DIR` at
+  the unpacked archive before building, and ship the DLLs from its `bin/` next to the exe.
 
-On Linux and Windows playback is decoded by `ffmpeg`/`ffprobe`. A copy already on the system
-is used; otherwise install it from the app's preferences (the same one yt-dlp uses). The
-media keys and the system's now-playing display work through MPRIS on Linux and the System
-Media Transport Controls on Windows.
+On Linux and Windows playback, and the seek bar's previews, are decoded in-process by
+FFmpeg's libraries (`ffmpeg-next`, built against FFmpeg 8): each source is opened once, so
+seeking and previews cost a seek rather than a new `ffmpeg` process and connection. The
+`ffmpeg` command itself is still used by yt-dlp; a copy already on the system is used,
+otherwise install it from the app's preferences. The media keys and the system's now-playing
+display work through MPRIS on Linux and the System Media Transport Controls on Windows.
 
 To run it in development
 
@@ -106,8 +110,11 @@ cd frontend
 script/bundle-linux.sh
 ```
 
-The AppImage does not bundle system libraries, so it needs a distribution at least as new as
-the one it was built on.
+The AppImage carries FFmpeg's libraries and what they link against (gathered by
+linuxdeploy), but not the base system libraries, so it needs a distribution at least as new
+as the one it was built on. FFmpeg as distributions package it usually includes GPL parts
+(x264, x265...), which makes an AppImage that bundles it GPL too; build against an LGPL
+FFmpeg if that matters.
 
 Settings live in `~/Library/Application Support/lumiere-player-gpui` on macOS and
 `~/.local/share/lumiere-player-gpui` on Linux. On first launch the API url, storage url,

@@ -6,6 +6,7 @@
 mod artwork;
 mod mutations;
 mod playback;
+mod scrub_thumbs;
 mod transfers;
 
 use std::collections::{HashMap, HashSet};
@@ -29,6 +30,7 @@ use crate::settings::{Settings, data_dir};
 use crate::util::Cue;
 
 pub use playback::PlayerState;
+pub use scrub_thumbs::ScrubPreview;
 pub use transfers::ActiveTransfer;
 
 const PROBE_MIN_DELAY: Duration = Duration::from_secs(5);
@@ -146,6 +148,10 @@ pub struct Store {
     now_playing_shown: Option<(NowPlayingInfo, Instant)>,
 
     art: artwork::ArtCache,
+    scrub_thumbs: scrub_thumbs::ScrubThumbs,
+    /// A seek-bar hover the UI driver asked for, picked up by the seek scrubber.
+    #[cfg(feature = "ui-driver")]
+    pub driver_hover: Option<f32>,
 
     _tasks: Vec<Task<()>>,
 }
@@ -209,6 +215,9 @@ impl Store {
             wake_lock: crate::wake_lock::WakeLock::new(),
             now_playing_shown: None,
             art: artwork::ArtCache::default(),
+            scrub_thumbs: scrub_thumbs::ScrubThumbs::default(),
+            #[cfg(feature = "ui-driver")]
+            driver_hover: None,
             _tasks: Vec::new(),
         };
 
