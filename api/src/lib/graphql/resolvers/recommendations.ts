@@ -1,7 +1,8 @@
 import { Media, MediaModel } from "$lib/server/models/Media";
+import { PlayDataModel } from "$lib/server/models/PlayData";
 import type { Context } from "$lib/server/models/User";
 import { authCheck } from "$lib/server/util/check-auth";
-import { addLocation, MediaType, flattenMetadataQuery } from "$lib/server/util/media";
+import { addLocation, MediaType } from "$lib/server/util/media";
 import { env } from "$env/dynamic/private";
 import axios from "axios";
 import mongoose from "mongoose";
@@ -71,6 +72,27 @@ const buildMedia = (opts: {
     description: ""
   }) as unknown as Media;
 
+// Pull just the artist (and artwork) out of a track. Cheaper than
+// flattenMetadataQuery when every track in the library is scanned.
+const projectArtist = {
+  $project: {
+    artwork: 1,
+    artist: {
+      $let: {
+        vars: {
+          a: {
+            $arrayElemAt: [
+              { $filter: { input: "$metadata", cond: { $eq: ["$$this.name", "artist"] } } },
+              0
+            ]
+          }
+        },
+        in: "$$a.value"
+      }
+    }
+  }
+};
+
 // Cover Art Archive thumbnail for a ListenBrainz release.
 const caaUrl = (mbid?: string, caaId?: number | string) =>
   mbid && caaId
@@ -85,8 +107,11 @@ const getListenBrainzRecommendations = async (
   limit: number,
   acl: ReturnType<typeof authCheck>
 ) => {
-  const result: { albums: RecommendationItem[]; artists: RecommendationItem[]; songs: RecommendationItem[] } =
-    { albums: [], artists: [], songs: [] };
+  const result: {
+    albums: RecommendationItem[];
+    artists: RecommendationItem[];
+    songs: RecommendationItem[];
+  } = { albums: [], artists: [], songs: [] };
 
   try {
     const validate = await axios.get("https://api.listenbrainz.org/1/validate-token", {
@@ -109,11 +134,14 @@ const getListenBrainzRecommendations = async (
       stat("recordings")
     ]);
 
-    const artistsRaw: any[] = artistsRes.status === "fulfilled" ? (artistsRes.value.data?.payload?.artists ?? []) : [];
+    const artistsRaw: any[] =
+      artistsRes.status === "fulfilled" ? (artistsRes.value.data?.payload?.artists ?? []) : [];
     const releasesRaw: any[] =
       releasesRes.status === "fulfilled" ? (releasesRes.value.data?.payload?.releases ?? []) : [];
     const recordingsRaw: any[] =
-      recordingsRes.status === "fulfilled" ? (recordingsRes.value.data?.payload?.recordings ?? []) : [];
+      recordingsRes.status === "fulfilled"
+        ? (recordingsRes.value.data?.payload?.recordings ?? [])
+        : [];
 
     const lower = (s?: string) => (s || "").toLowerCase();
     const docArtist = (m: any) => lower(m.metadata?.find((x: any) => x.name === "artist")?.value);
@@ -124,9 +152,17 @@ const getListenBrainzRecommendations = async (
     let albumMatches: Media[] = [];
     if (albumNames.length) {
       const docs = await MediaModel.aggregate<Media>([
-        { $match: { mediaType: MediaType.ALBUM, acl, $expr: { $in: [{ $toLower: "$name" }, albumNames] } } }
+        {
+          $match: {
+            mediaType: MediaType.ALBUM,
+            acl,
+            $expr: { $in: [{ $toLower: "$name" }, albumNames] }
+          }
+        }
       ]).allowDiskUse(true);
-      albumMatches = addLocation(await MediaModel.populate(docs, { path: "parents.parent", model: "Media" }));
+      albumMatches = addLocation(
+        await MediaModel.populate(docs, { path: "parents.parent", model: "Media" })
+      );
     }
 
     // Artists: there's no artist document, so an artist is "in library" when the
@@ -136,7 +172,7 @@ const getListenBrainzRecommendations = async (
     if (artistNames.length) {
       const docs = await MediaModel.aggregate<{ _id: string }>([
         { $match: { mediaType: MediaType.TRACK, acl } },
-        ...flattenMetadataQuery,
+        projectArtist,
         { $match: { $expr: { $in: [{ $toLower: { $ifNull: ["$artist", ""] } }, artistNames] } } },
         { $group: { _id: { $toLower: "$artist" } } }
       ]).allowDiskUse(true);
@@ -212,67 +248,59 @@ export class RecommendationsResolvers {
 
     // Songs: random sample of tracks, boosting undiscovered (unplayed) and
     // less-played items via the play history in the playdata collection.
-    const songDocs = await MediaModel.aggregate<Media>([
+    // Count this user's plays once up front (index-backed) and score a random
+    // pool of candidates in memory, rather than joining playdata per track.
+    const playsQuery = PlayDataModel.aggregate<{ _id: ObjectId; c: number }>([
+      { $match: { userID: userId } },
+      { $group: { _id: "$mediaID", c: { $sum: 1 } } }
+    ]);
+
+    const candidatesQuery = MediaModel.aggregate<Media>([
       { $match: { mediaType: MediaType.TRACK, acl } },
-      {
-        $lookup: {
-          from: "playdata",
-          let: { mid: "$_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $and: [{ $eq: ["$mediaID", "$$mid"] }, { $eq: ["$userID", userId] }] }
-              }
-            },
-            { $count: "c" }
-          ],
-          as: "plays"
-        }
-      },
-      { $addFields: { playCount: { $ifNull: [{ $arrayElemAt: ["$plays.c", 0] }, 0] } } },
-      {
-        $addFields: {
-          // Random base (0-1) plus a discovery bonus: unplayed gets the most,
-          // less-played gets a diminishing boost.
-          score: {
-            $add: [
-              { $rand: {} },
-              {
-                $cond: [
-                  { $eq: ["$playCount", 0] },
-                  0.6,
-                  { $multiply: [{ $divide: [1, { $add: ["$playCount", 1] }] }, 0.4] }
-                ]
-              }
-            ]
-          }
-        }
-      },
-      { $sort: { score: -1 } },
-      { $limit: limit },
-      { $project: { plays: 0, playCount: 0, score: 0 } }
+      { $sample: { size: limit * 20 } }
     ]).allowDiskUse(true);
 
+    // Random base (0-1) plus a discovery bonus: unplayed gets the most,
+    // less-played gets a diminishing boost.
+    const scoreSongs = (candidates: Media[], playCounts: Map<string, number>) =>
+      candidates
+        .map((m) => {
+          const playCount = playCounts.get(m._id.toString()) ?? 0;
+          const score = Math.random() + (playCount === 0 ? 0.6 : (1 / (playCount + 1)) * 0.4);
+          return { m, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map(({ m }) => m);
+
     // Albums: random sample from the library.
-    const albumDocs = await MediaModel.aggregate<Media>([
+    const albumsQuery = MediaModel.aggregate<Media>([
       { $match: { mediaType: MediaType.ALBUM, acl } },
-      { $addFields: { score: { $rand: {} } } },
-      { $sort: { score: -1 } },
-      { $limit: limit },
-      { $project: { score: 0 } }
+      { $sample: { size: limit } }
     ]).allowDiskUse(true);
 
     // Artists: distinct artists drawn from the library's tracks (there is no
-    // dedicated artist document, so build display-only items).
-    const artistDocs = await MediaModel.aggregate<{ _id: string; artwork: string[] }>([
+    // dedicated artist document, so build display-only items). Only the artist
+    // entry is pulled out of metadata — flattening every field of every track
+    // is what made this slow on large libraries.
+    const artistsQuery = MediaModel.aggregate<{ _id: string; artwork: string[] }>([
       { $match: { mediaType: MediaType.TRACK, acl } },
-      ...flattenMetadataQuery,
+      projectArtist,
       { $match: { artist: { $exists: true, $nin: [null, ""] } } },
       { $group: { _id: "$artist", artwork: { $first: "$artwork" } } },
       { $addFields: { score: { $rand: {} } } },
       { $sort: { score: -1 } },
       { $limit: limit }
     ]).allowDiskUse(true);
+
+    // The song, album and artist queries are independent, so run them together.
+    const [plays, candidates, albumDocs, artistDocs] = await Promise.all([
+      playsQuery,
+      candidatesQuery,
+      albumsQuery,
+      artistsQuery
+    ]);
+    const songDocs = scoreSongs(candidates, new Map(plays.map((p) => [p._id.toString(), p.c])));
 
     const songs = await MediaModel.populate(songDocs, {
       path: "parents.parent",

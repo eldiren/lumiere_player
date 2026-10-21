@@ -1244,13 +1244,24 @@ impl Store {
                 "limit": 12
             }),
             cx,
-            |this, result, _| {
+            |this, result, cx| {
                 this.recommendations_fetching = false;
 
-                if let Ok(data) = result
-                    && let Ok(found) = serde_json::from_value(data["getRecommendations"].clone())
-                {
-                    this.recommendations = found;
+                match result {
+                    Ok(data) => {
+                        if let Ok(found) =
+                            serde_json::from_value(data["getRecommendations"].clone())
+                        {
+                            this.recommendations = found;
+                        }
+                    }
+                    // Offline is already shown app-wide; anything else (a gateway timeout,
+                    // a resolver error) would otherwise just leave the view silently empty.
+                    Err(err) if !err.is_unreachable() => {
+                        eprintln!("getRecommendations failed: {}", err.message());
+                        this.toast(ToastKind::Error, "Couldn't load recommendations", cx);
+                    }
+                    Err(_) => {}
                 }
             },
         );
