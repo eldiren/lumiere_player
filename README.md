@@ -69,9 +69,24 @@ Per platform:
   sudo apt install build-essential clang cmake pkg-config libfontconfig-dev libfreetype-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libssl-dev libzstd-dev libvulkan-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev
   ```
 
-- **Windows**: the MSVC build tools, LLVM (for `libclang`), and a shared FFmpeg 8 build (for
-  example the `win64-lgpl-shared-8.0` archive from BtbN/FFmpeg-Builds). Point `FFMPEG_DIR` at
-  the unpacked archive before building, and ship the DLLs from its `bin/` next to the exe.
+- **Windows**: Rust's MSVC toolchain (install it with `rustup-init.exe` from rustup.rs, or
+  `winget install Rustlang.Rustup`), the MSVC build tools (the Visual Studio Build Tools with
+  the "Desktop development with C++" workload are enough; the IDE isn't needed), LLVM (for
+  `libclang`), and a shared FFmpeg 8 build (the `ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip`
+  archive from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases)). Neither
+  LLVM nor FFmpeg needs administrator rights: unpack them, for example to
+  `%LOCALAPPDATA%\Programs\LLVM` and `%LOCALAPPDATA%\Programs\ffmpeg` (the LLVM installer's
+  files can be unpacked with `msiexec /a LLVM-<version>-win64.msi /qn TARGETDIR=<dir>`), and
+  set the user environment variables
+
+  ```powershell
+  [Environment]::SetEnvironmentVariable('FFMPEG_DIR', "$env:LOCALAPPDATA\Programs\ffmpeg", 'User')
+  [Environment]::SetEnvironmentVariable('LIBCLANG_PATH', "$env:LOCALAPPDATA\Programs\LLVM\bin", 'User')
+  ```
+
+  Then add `%USERPROFILE%\.cargo\bin`, `%LOCALAPPDATA%\Programs\LLVM\bin` and
+  `%LOCALAPPDATA%\Programs\ffmpeg\bin` (FFmpeg's DLLs, for `cargo run`) to your user `PATH`,
+  and open a new terminal.
 
 On Linux and Windows playback, and the seek bar's previews, are decoded in-process by
 FFmpeg's libraries (`ffmpeg-next`, built against FFmpeg 8): each source is opened once, so
@@ -116,8 +131,23 @@ as the one it was built on. FFmpeg as distributions package it usually includes 
 (x264, x265...), which makes an AppImage that bundles it GPL too; build against an LGPL
 FFmpeg if that matters.
 
-Settings live in `~/Library/Application Support/lumiere-player-gpui` on macOS and
-`~/.local/share/lumiere-player-gpui` on Linux. On first launch the API url, storage url,
+To build the Windows app (`target\release\bundle\Lumiere Player\` and
+`target\release\bundle\Lumiere Player-<version>-x86_64.zip`), from `cmd` or PowerShell
+
+```bat
+cd frontend
+script\bundle-windows.cmd
+```
+
+The script uses `FFMPEG_DIR` and `LIBCLANG_PATH`, defaulting to the
+`%LOCALAPPDATA%\Programs` locations above, and copies FFmpeg's DLLs and license next to
+`Lumiere Player.exe`; the folder (or the zip) runs as is, without an installer. The app
+icon and version info are embedded in the exe by `build.rs`, which generates the `.ico` from
+`assets/appIcon.png`. A first release build takes several minutes, because of the fat LTO
+in the release profile.
+
+Settings live in `~/Library/Application Support/lumiere-player-gpui` on macOS,
+`~/.local/share/lumiere-player-gpui` on Linux and `%APPDATA%\lumiere-player-gpui` on Windows. On first launch the API url, storage url,
 local media directory and ListenBrainz token are copied from the old Electron app if it is
 installed; you will need to log in again. To run a second copy with its own profile (the
 remote play port must differ too)
