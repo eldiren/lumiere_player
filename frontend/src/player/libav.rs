@@ -19,7 +19,6 @@ use gpui_kit::RenderImage;
 use super::thumbs::Running;
 use super::{ItemStatus, TimeControl, VideoFrame};
 use av::format::stream::Disposition;
-use av::software::scaling;
 use av::{Packet, codec, decoder, filter, frame, media};
 
 // Decoded video is scaled down to fit this; anything larger only costs memory and copying.
@@ -216,10 +215,49 @@ fn even(value: f64) -> u32 {
     ((value / 2.0).round() as u32).max(1) * 2
 }
 
+// A swscale context spread over the CPU's cores. Conversion is most of what the decoding
+// thread does, and on one core a 1080p picture takes about as long as it is on screen,
+// which leaves nothing to read ahead with: the audio runs dry and the clock stalls.
+// `scaling::Context` sets up its context before the thread count can be given, and runs
+// it through `sws_scale`, which works on one thread whatever the count.
+struct SwsContext(*mut av::ffi::SwsContext);
+
+// Used by one thread at a time, as `scaling::Context` is.
+unsafe impl Send for SwsContext {}
+
+impl SwsContext {
+    fn new(
+        (format, width, height): (av::format::Pixel, u32, u32),
+        (dst_width, dst_height): (u32, u32),
+    ) -> Option<Self> {
+        unsafe {
+            let context = Self(av::ffi::sws_alloc_context());
+            let sws = context.0.as_mut()?;
+            sws.src_format = av::ffi::AVPixelFormat::from(format) as c_int;
+            sws.src_w = width as c_int;
+            sws.src_h = height as c_int;
+            sws.dst_format = av::ffi::AVPixelFormat::AV_PIX_FMT_BGRA as c_int;
+            sws.dst_w = dst_width as c_int;
+            sws.dst_h = dst_height as c_int;
+            sws.flags = av::ffi::SwsFlags::SWS_BILINEAR as _;
+            sws.threads = 0;
+
+            (av::ffi::sws_init_context(context.0, std::ptr::null_mut(), std::ptr::null_mut()) >= 0)
+                .then_some(context)
+        }
+    }
+}
+
+impl Drop for SwsContext {
+    fn drop(&mut self) {
+        unsafe { av::ffi::sws_free_context(&mut self.0) }
+    }
+}
+
 // Converts decoded pictures to BGRA of one size, rebuilt when the pictures change shape.
 #[derive(Default)]
 struct Scaler {
-    context: Option<(av::format::Pixel, u32, u32, scaling::Context)>,
+    context: Option<(av::format::Pixel, u32, u32, SwsContext)>,
 }
 
 impl Scaler {
@@ -231,39 +269,59 @@ impl Scaler {
             .as_ref()
             .is_none_or(|(format, w, h, _)| (*format, *w, *h) != key)
         {
-            let mut context = scaling::Context::get(
-                key.0,
-                key.1,
-                key.2,
-                av::format::Pixel::BGRA,
-                width,
-                height,
-                scaling::Flags::BILINEAR,
-            )
-            .ok()?;
-            set_colors(&mut context, picture);
+            let context = SwsContext::new(key, (width, height))?;
+            set_colors(&context, picture);
             self.context = Some((key.0, key.1, key.2, context));
         }
 
         let (_, _, _, context) = self.context.as_mut()?;
-        let mut converted = frame::Video::empty();
-        context.run(picture, &mut converted).ok()?;
 
-        // Rows can be padded past the width.
-        let (stride, row) = (converted.stride(0), width as usize * 4);
-        let data = converted.data(0);
-        let mut pixels = Vec::with_capacity(row * height as usize);
-        for y in 0..height as usize {
-            pixels.extend_from_slice(data.get(y * stride..y * stride + row)?);
+        // Scaled straight into the image's own pixels, rows unpadded. Each frame needs new
+        // memory anyway, as the image takes it; going through a frame of FFmpeg's and
+        // copying out of it doubled that, and fresh memory is slow to first touch (on
+        // Windows a buffer this size is new pages from the system every time).
+        let row = width as usize * 4;
+        let size = row * height as usize;
+        // Zeroed memory, for a buffer this size, comes from the system already zero.
+        let mut pixels = vec![0u8; size];
+
+        let scaled = unsafe {
+            let mut converted = frame::Video::empty();
+            let target = converted.as_mut_ptr();
+            (*target).format = av::ffi::AVPixelFormat::AV_PIX_FMT_BGRA as c_int;
+            (*target).width = width as c_int;
+            (*target).height = height as c_int;
+            (*target).data[0] = pixels.as_mut_ptr();
+            (*target).linesize[0] = row as c_int;
+            // Lent rather than given: swscale holds it only while it scales, and the
+            // frame lets go of it before `pixels` is used.
+            (*target).buf[0] = av::ffi::av_buffer_create(
+                pixels.as_mut_ptr(),
+                size,
+                Some(borrowed),
+                std::ptr::null_mut(),
+                0,
+            );
+            if (*target).buf[0].is_null() {
+                return None;
+            }
+
+            av::ffi::sws_scale_frame(context.0, target, picture.as_ptr())
+        };
+        if scaled < 0 {
+            return None;
         }
 
         image::RgbaImage::from_raw(width, height, pixels)
     }
 }
 
+// The release callback of memory FFmpeg was only lent.
+unsafe extern "C" fn borrowed(_opaque: *mut c_void, _data: *mut u8) {}
+
 // Tell the scaler which YUV matrix and range the picture was made with; it otherwise
 // assumes standard-definition (BT.601) colours, which are off for HD.
-fn set_colors(context: &mut scaling::Context, picture: &frame::Video) {
+fn set_colors(context: &SwsContext, picture: &frame::Video) {
     use av::color::{Range, Space};
 
     let space = match picture.color_space() {
@@ -280,7 +338,7 @@ fn set_colors(context: &mut scaling::Context, picture: &frame::Video) {
 
     unsafe {
         av::ffi::sws_setColorspaceDetails(
-            context.as_mut_ptr(),
+            context.0,
             av::ffi::sws_getCoefficients(space as c_int),
             full as c_int,
             av::ffi::sws_getCoefficients(av::ffi::SWS_CS_DEFAULT as c_int),
@@ -457,6 +515,10 @@ struct AudioBuffer {
     // when that was; what is being heard trails `played` by this much.
     queued: u64,
     queued_at: Option<Instant>,
+    // The furthest the clock has got, in samples, since it was set. Silence the device
+    // played while the decoder fell behind still counts as queued ahead of what follows
+    // it, which would otherwise put the clock back.
+    heard: f64,
 }
 
 struct Shared {
@@ -481,7 +543,7 @@ impl Shared {
         if state.audio_clock {
             let output = state.output;
             let per_second = output.sample_rate as f64 * output.channels as f64;
-            let audio = lock(&self.audio);
+            let mut audio = lock(&self.audio);
 
             // The device drains what is queued in it at the sample rate.
             let drained = audio
@@ -489,7 +551,8 @@ impl Shared {
                 .map(|at| at.elapsed().as_secs_f64() * per_second)
                 .unwrap_or(0.0)
                 .min(audio.queued as f64);
-            let heard = audio.played as f64 - audio.queued as f64 + drained;
+            let heard = (audio.played as f64 - audio.queued as f64 + drained).max(audio.heard);
+            audio.heard = heard;
 
             heard.max(0.0) / per_second
         } else if state.show_next {
@@ -554,6 +617,7 @@ impl Shared {
         audio.played = 0;
         audio.queued = 0;
         audio.queued_at = None;
+        audio.heard = 0.0;
         drop(audio);
 
         state.base = position;
@@ -594,21 +658,28 @@ fn fill<T: cpal::SizedSample + cpal::FromSample<f32>>(
         audio.played += written as u64;
 
         // What the device still holds from before, plus what was just written.
-        let timestamp = info.timestamp();
-        let latency = timestamp.playback.duration_since(timestamp.callback);
-        audio.queued =
-            ((latency.as_secs_f64() * per_second) as u64 + written as u64).min(audio.played);
-        audio.queued_at = Some(Instant::now());
+        if written > 0 {
+            let timestamp = info.timestamp();
+            let latency = timestamp.playback.duration_since(timestamp.callback);
+            audio.queued =
+                ((latency.as_secs_f64() * per_second) as u64 + written as u64).min(audio.played);
+            audio.queued_at = Some(Instant::now());
+        }
         drop(audio);
         shared.wake.notify_one();
     }
 
-    // Paused, or the decoder has fallen behind: silence. Paused, the clock stops where the
-    // sound was cut off.
+    // Paused, or the decoder has fallen behind: silence, while what went out before goes on
+    // draining. Forgetting it would put the clock ahead of the sound by the device's
+    // latency, and back again once there was more to play. Paused, the clock stops where
+    // the sound runs out.
     if written == 0 {
         let mut audio = lock(&shared.audio);
-        audio.queued = 0;
-        audio.queued_at = None;
+        if let Some(at) = audio.queued_at {
+            let drained = (at.elapsed().as_secs_f64() * per_second) as u64;
+            audio.queued = audio.queued.saturating_sub(drained);
+            audio.queued_at = Some(Instant::now());
+        }
     }
 
     for slot in &mut output[written..] {
@@ -1435,5 +1506,64 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         self.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Plays `LUMIERE_TEST_MEDIA` (a video with sound, 25 fps or more) on the real audio
+    // device, and checks the clock keeps up with the wall clock and only goes forward, and
+    // that the picture keeps up with the clock. It needs a sound device, so it only runs
+    // when asked: `LUMIERE_TEST_MEDIA=<file> cargo test --release -- --ignored`.
+    #[test]
+    #[ignore]
+    fn playback_keeps_time() {
+        let Some(source) = std::env::var_os("LUMIERE_TEST_MEDIA") else {
+            return;
+        };
+        let mut player = Player::new();
+        player.set_source(&source.to_string_lossy(), true);
+
+        let opened = Instant::now();
+        while player.status() != ItemStatus::Ready {
+            assert!(opened.elapsed() < Duration::from_secs(10), "never opened");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        player.play();
+        let started = Instant::now();
+        let (mut last, mut frames, mut stalls) = (0.0, 0, 0);
+        let mut shown: Option<Arc<RenderImage>> = None;
+
+        while started.elapsed() < Duration::from_secs(6) {
+            if let Some(VideoFrame::Image(image)) = player.video_frame()
+                && shown.as_ref().is_none_or(|shown| !Arc::ptr_eq(shown, &image))
+            {
+                frames += 1;
+                shown = Some(image);
+            }
+
+            let time = player.current_time();
+            assert!(time >= last, "the clock went back from {last} to {time}");
+            last = time;
+
+            // Past the start (a 4K decoder takes a moment to get going), decoding should
+            // stay ahead of the clock.
+            if started.elapsed() > Duration::from_secs(1)
+                && player.time_control() == TimeControl::Waiting
+            {
+                stalls += 1;
+            }
+
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        let wall = started.elapsed().as_secs_f64();
+        assert!((last - wall).abs() < 0.25, "the clock at {last} after {wall} s");
+        assert_eq!(stalls, 0, "stalled waiting for decoded audio");
+        // 25 fps for six seconds, less a little for the start.
+        assert!(frames >= 140, "only {frames} frames shown in {wall} s");
     }
 }

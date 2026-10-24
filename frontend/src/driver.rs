@@ -12,7 +12,7 @@
 //! ytdownload                      login <user> <password>
 //! rate <id> <0-100>               download <id>                bookmark <id> <time> <note>
 //! screenshot <file.png>          open <path>                  hover <0-1>
-//! preview <seconds> <file.png>
+//! preview <seconds> <file.png>    status
 //! reveal <collection id> <type> <name>|<item id>               offline   logout
 //! ```
 
@@ -232,6 +232,14 @@ fn run(store: &Entity<Store>, line: &str, window: &mut gpui_kit::Window, cx: &mu
         "open" => {
             let media = crate::local_media::parse_media_file(std::path::Path::new(args));
             store.update(cx, |store, cx| store.open_local_file(media, cx));
+        }
+        // What the seek bar shows, to stdout.
+        "status" => {
+            let state = &store.read(cx).player_state;
+            println!(
+                "ui-driver: time={:.3} duration={:.3} playing={}",
+                state.current_time, state.duration, state.playing
+            );
         }
         "offline" => store.update(cx, |store, cx| store.check_connection(cx)),
         "logout" => store.update(cx, |store, cx| store.logout(cx)),
