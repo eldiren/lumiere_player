@@ -90,7 +90,14 @@ Per platform:
 
 On Linux and Windows playback, and the seek bar's previews, are decoded in-process by
 FFmpeg's libraries (`ffmpeg-next`, built against FFmpeg 8): each source is opened once, so
-seeking and previews cost a seek rather than a new `ffmpeg` process and connection. The
+seeking and previews cost a seek rather than a new `ffmpeg` process and connection. On
+Windows video is decoded on the GPU (D3D11VA), and scaled and converted to the image shown by
+the GPU's video processor; `LUMIERE_PLAYER_HWDEC=none` decodes on the CPU instead. On Linux,
+where it hasn't been tried yet, it is opt-in with `LUMIERE_PLAYER_HWDEC=auto`: VA-API (Intel,
+AMD, or NVIDIA through `nvidia-vaapi-driver`), then CUDA, then VDPAU, with `scale_vaapi`
+scaling and converting on the GPU where the driver can and `scale_cuda` only scaling. An
+FFmpeg device name (`d3d11va`, `vaapi`, `cuda`, `vulkan`...) uses only that one. What the
+device can't decode goes to the CPU. The
 `ffmpeg` command itself is still used by yt-dlp; a copy already on the system is used,
 otherwise install it from the app's preferences. The media keys and the system's now-playing
 display work through MPRIS on Linux and the System Media Transport Controls on Windows.

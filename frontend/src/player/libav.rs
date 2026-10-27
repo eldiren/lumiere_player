@@ -5,6 +5,12 @@
 //! The seek-bar stills work the same way, through a `Thumbnailer` that keeps its source
 //! open between stills. `cpal` plays the audio and is the clock; frames are converted to
 //! BGRA and painted through GPUI's `img` element.
+//!
+//! Video is decoded on the GPU where there is a device for it (D3D11VA on Windows; on Linux,
+//! when asked, VA-API, CUDA or VDPAU), and its pictures scaled and converted there too
+//! (`d3d11`, `vpp`), so what is copied back is the image to show; where the device can't
+//! convert, they are copied back for swscale. What the device cannot decode, or stops
+//! decoding, goes back to the CPU.
 
 use std::collections::VecDeque;
 use std::ffi::{CString, c_int, c_void};
@@ -20,6 +26,10 @@ use super::thumbs::Running;
 use super::{ItemStatus, TimeControl, VideoFrame};
 use av::format::stream::Disposition;
 use av::{Packet, codec, decoder, filter, frame, media};
+
+#[cfg(windows)]
+mod d3d11;
+mod vpp;
 
 // Decoded video is scaled down to fit this; anything larger only costs memory and copying.
 const MAX_WIDTH: f64 = 1920.;
@@ -40,11 +50,121 @@ const EARLY_END: f64 = 3.0;
 const AUDIO_PERIOD_SECONDS: f64 = 0.04;
 // Packets read looking for a keyframe after a still's seek before giving up on it.
 const STILL_PACKETS: usize = 500;
+// Packets in a row the hardware decoder fails on before the video goes back to the CPU.
+const DEVICE_ERRORS: usize = 8;
+
+// The kinds of hardware decoding device to try, best first.
+#[cfg(windows)]
+const DEVICE_KINDS: &[av::ffi::AVHWDeviceType] =
+    &[av::ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA];
+#[cfg(not(windows))]
+const DEVICE_KINDS: &[av::ffi::AVHWDeviceType] = &[
+    av::ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
+    // NVIDIA's own driver, without the VA-API bridge.
+    av::ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_CUDA,
+    av::ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VDPAU,
+];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+// Every frame shown is new memory: its image takes its pixels, and GPUI lets go of them once
+// it has drawn it. Memory this size goes back to the system when freed and comes back as
+// fresh pages, which are slow to first touch: under Windows' virtualization-based security,
+// 12 ms for a 1080p image's, where copying the picture into them once touched took 2. So the
+// allocator keeps a few large blocks back as they are freed and hands them out again,
+// already touched, to the next allocation of the same size, as the next frame's is.
+struct Recycling;
+
+#[global_allocator]
+static ALLOCATOR: Recycling = Recycling;
+
+// Blocks of these sizes are kept (a 1080p image is 8 MB), as many as this, by address and
+// size; their alignment is the system allocator's own.
+const RECYCLED_SIZES: std::ops::RangeInclusive<usize> = (1 << 20)..=(16 << 20);
+const RECYCLED_BLOCKS: usize = 6;
+static RECYCLED: Mutex<[(usize, usize); RECYCLED_BLOCKS]> = Mutex::new([(0, 0); RECYCLED_BLOCKS]);
+
+fn recycles(layout: std::alloc::Layout) -> bool {
+    RECYCLED_SIZES.contains(&layout.size()) && layout.align() <= 16
+}
+
+fn recycled(layout: std::alloc::Layout) -> Option<*mut u8> {
+    let mut blocks = lock(&RECYCLED);
+    let block = blocks
+        .iter_mut()
+        .find(|(address, size)| *address != 0 && *size == layout.size())?;
+
+    Some(std::mem::take(&mut block.0) as *mut u8)
+}
+
+unsafe impl std::alloc::GlobalAlloc for Recycling {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        match recycles(layout).then(|| recycled(layout)).flatten() {
+            Some(block) => block,
+            None => unsafe { std::alloc::System.alloc(layout) },
+        }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        match recycles(layout).then(|| recycled(layout)).flatten() {
+            Some(block) => {
+                unsafe { block.write_bytes(0, layout.size()) };
+                block
+            }
+            None => unsafe { std::alloc::System.alloc_zeroed(layout) },
+        }
+    }
+
+    unsafe fn dealloc(&self, block: *mut u8, layout: std::alloc::Layout) {
+        if recycles(layout) {
+            let mut blocks = lock(&RECYCLED);
+            // An empty place, or else one of another size: a video of another size is on,
+            // and what it frees is what will be wanted.
+            let place = blocks
+                .iter()
+                .position(|(address, _)| *address == 0)
+                .or_else(|| blocks.iter().position(|(_, size)| *size != layout.size()));
+
+            if let Some(place) = place {
+                let kept = (block as usize, layout.size());
+                let (old, size) = std::mem::replace(&mut blocks[place], kept);
+                drop(blocks);
+
+                if old != 0 {
+                    unsafe {
+                        std::alloc::System.dealloc(
+                            old as *mut u8,
+                            std::alloc::Layout::from_size_align_unchecked(size, 16),
+                        )
+                    };
+                }
+                return;
+            }
+        }
+
+        unsafe { std::alloc::System.dealloc(block, layout) }
+    }
+
+    unsafe fn realloc(&self, block: *mut u8, layout: std::alloc::Layout, size: usize) -> *mut u8 {
+        let new = unsafe { std::alloc::Layout::from_size_align_unchecked(size, layout.align()) };
+        if !recycles(layout) && !recycles(new) {
+            return unsafe { std::alloc::System.realloc(block, layout, size) };
+        }
+
+        // Moved, into a block that may be recycled, out of one that may be kept.
+        unsafe {
+            let moved = self.alloc(new);
+            if !moved.is_null() {
+                std::ptr::copy_nonoverlapping(block, moved, layout.size().min(size));
+                self.dealloc(block, layout);
+            }
+            moved
+        }
+    }
 }
 
 fn init() {
@@ -182,21 +302,166 @@ fn seconds(rational: av::Rational) -> f64 {
     }
 }
 
+// A hardware decoding device. Every video decodes on the same one: opening one starts up
+// the driver, and finding there is none tries each kind in turn.
+struct Device {
+    kind: av::ffi::AVHWDeviceType,
+    context: *mut av::ffi::AVBufferRef,
+}
+
+// The reference is counted atomically, and FFmpeg locks the device for each decoder using it.
+unsafe impl Send for Device {}
+unsafe impl Sync for Device {}
+
+impl Device {
+    fn create(kind: av::ffi::AVHWDeviceType) -> Option<Self> {
+        let mut context = std::ptr::null_mut();
+        let created = unsafe {
+            av::ffi::av_hwdevice_ctx_create(
+                &mut context,
+                kind,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+
+        (created >= 0).then_some(Self { kind, context })
+    }
+
+    // Whether the codec has a decoder on this kind of device. Whether the device can decode
+    // the stream's profile only shows once it is tried.
+    fn decodes(&self, codec: &av::Codec) -> bool {
+        (0..)
+            .map_while(|index| unsafe {
+                av::ffi::avcodec_get_hw_config(codec.as_ptr(), index).as_ref()
+            })
+            .any(|config| {
+                config.methods & av::ffi::AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX as c_int != 0
+                    && config.device_type == self.kind
+            })
+    }
+}
+
+impl Drop for Device {
+    fn drop(&mut self) {
+        unsafe { av::ffi::av_buffer_unref(&mut self.context) }
+    }
+}
+
+// The device found (`Some(None)`: there is none to use); `None` until it has been looked for.
+static DEVICE: Mutex<Option<Option<Arc<Device>>>> = Mutex::new(None);
+static SEARCHING: AtomicBool = AtomicBool::new(false);
+
+// The kinds of device to try: the platform's, or with `LUMIERE_PLAYER_HWDEC` set to an
+// FFmpeg device name (`d3d11va`, `vaapi`, `cuda`, `vulkan`...) only that one, and to `none`
+// none. On Windows they are tried unless told otherwise; on Linux, where they haven't been,
+// only when asked (`auto`).
+fn device_kinds() -> Vec<av::ffi::AVHWDeviceType> {
+    match std::env::var("LUMIERE_PLAYER_HWDEC") {
+        Ok(name) if name == "auto" => DEVICE_KINDS.to_vec(),
+        Ok(name) if !name.is_empty() => CString::new(name)
+            .ok()
+            .map(|name| unsafe { av::ffi::av_hwdevice_find_type_by_name(name.as_ptr()) })
+            .filter(|kind| *kind != av::ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_NONE)
+            .into_iter()
+            .collect(),
+        _ if cfg!(windows) => DEVICE_KINDS.to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+// Look for a device on a thread of its own: opening one starts up the driver, which can
+// take seconds (D3D11VA three, CUDA ten, on an NVIDIA card under Windows). Videos opened
+// before it is found decode on the CPU.
+fn find_device() {
+    if lock(&DEVICE).is_some() || SEARCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+
+    std::thread::spawn(|| {
+        init();
+        let found = device_kinds()
+            .into_iter()
+            .find_map(Device::create)
+            .map(Arc::new);
+
+        *lock(&DEVICE) = Some(found);
+        SEARCHING.store(false, Ordering::SeqCst);
+    });
+}
+
+fn device() -> Option<Arc<Device>> {
+    find_device();
+    lock(&DEVICE).clone().flatten()
+}
+
+// Let go of a device that has stopped working, so the next video looks for a new one.
+fn forget_device(failed: &Arc<Device>) {
+    let mut device = lock(&DEVICE);
+
+    if let Some(Some(current)) = device.as_ref()
+        && Arc::ptr_eq(current, failed)
+    {
+        *device = None;
+    }
+}
+
+// Whether a decoder, or a picture, is on a hardware device.
+fn on_device(decoder: &decoder::Video) -> bool {
+    unsafe { !(*decoder.as_ptr()).hw_device_ctx.is_null() }
+}
+
+fn in_device_memory(picture: &frame::Video) -> bool {
+    unsafe { !(*picture.as_ptr()).hw_frames_ctx.is_null() }
+}
+
+// The codec's decoder that runs on `device`. FFmpeg's first choice may not: for AV1 that is
+// dav1d, which only runs on the CPU.
+fn device_decoder(id: codec::Id, device: &Device) -> Option<av::Codec> {
+    let id = av::ffi::AVCodecID::from(id);
+    let mut opaque = std::ptr::null_mut();
+
+    std::iter::from_fn(|| unsafe { av::ffi::av_codec_iterate(&mut opaque).as_ref() })
+        .filter(|codec| codec.id == id && unsafe { av::ffi::av_codec_is_decoder(*codec) } != 0)
+        .map(|codec| unsafe { av::Codec::wrap(codec) })
+        .find(|codec| device.decodes(codec))
+}
+
+// With a `device` that has a decoder for the codec, the video decodes on it; FFmpeg still
+// decodes on the CPU, on this one thread, a stream the device turns down.
 fn video_decoder(
     input: &Input,
     index: usize,
     threading: codec::threading::Type,
+    device: Option<&Device>,
 ) -> Option<decoder::Video> {
     let stream = input.context.stream(index)?;
     let mut context = codec::context::Context::from_parameters(stream.parameters()).ok()?;
+    let device = device.and_then(|device| Some((device, device_decoder(context.id(), device)?)));
+
     context.set_threading(codec::threading::Config {
         kind: threading,
-        count: 0,
+        // On a device, threads only add pictures held back, and surfaces for them.
+        count: if device.is_some() { 1 } else { 0 },
     });
+
+    if let Some((device, _)) = device {
+        unsafe {
+            (*context.as_mut_ptr()).hw_device_ctx = av::ffi::av_buffer_ref(device.context);
+        }
+    }
 
     let mut decoder = context.decoder();
     decoder.set_packet_time_base(stream.time_base());
-    decoder.video().ok()
+
+    match device {
+        Some((_, codec)) => decoder
+            .open_as(codec)
+            .and_then(|opened| opened.video())
+            .ok(),
+        None => decoder.video().ok(),
+    }
 }
 
 // The shape a video is shown in: its stored size stretched by its pixel aspect ratio.
@@ -278,12 +543,12 @@ impl Scaler {
 
         // Scaled straight into the image's own pixels, rows unpadded. Each frame needs new
         // memory anyway, as the image takes it; going through a frame of FFmpeg's and
-        // copying out of it doubled that, and fresh memory is slow to first touch (on
-        // Windows a buffer this size is new pages from the system every time).
+        // copying out of it doubled that, and memory this size is slow to first touch (see
+        // `Recycling`).
         let row = width as usize * 4;
         let size = row * height as usize;
-        // Zeroed memory, for a buffer this size, comes from the system already zero.
-        let mut pixels = vec![0u8; size];
+        // Written in full by the scaler, so not zeroed first, as a recycled block would be.
+        let mut pixels = Vec::<u8>::with_capacity(size);
 
         let scaled = unsafe {
             let mut converted = frame::Video::empty();
@@ -312,12 +577,138 @@ impl Scaler {
             return None;
         }
 
+        unsafe { pixels.set_len(size) };
         image::RgbaImage::from_raw(width, height, pixels)
     }
 }
 
 // The release callback of memory FFmpeg was only lent.
 unsafe extern "C" fn borrowed(_opaque: *mut c_void, _data: *mut u8) {}
+
+// Copies pictures decoded on a device back into memory for the scaler, into the same frame
+// each time: as for the scaler's own output, fresh memory this size is slow to first touch.
+#[derive(Default)]
+struct Download {
+    frame: Option<frame::Video>,
+}
+
+impl Download {
+    fn run(&mut self, picture: &frame::Video) -> Option<&frame::Video> {
+        let frame = self.frame.get_or_insert_with(frame::Video::empty);
+
+        unsafe {
+            let (target, source) = (frame.as_mut_ptr(), picture.as_ptr());
+
+            // A picture of another size needs memory of its own.
+            if ((*target).width, (*target).height) != ((*source).width, (*source).height) {
+                av::ffi::av_frame_unref(target);
+            }
+
+            if av::ffi::av_hwframe_transfer_data(target, source, 0) < 0 {
+                // Into fresh memory, in case it was the old frame that would not take it
+                // (the stream changed bit depth).
+                av::ffi::av_frame_unref(target);
+                if av::ffi::av_hwframe_transfer_data(target, source, 0) < 0 {
+                    return None;
+                }
+            }
+
+            // What the scaler needs to get the colours right. `av_frame_copy_props` would
+            // pile up each picture's side data on the one frame.
+            (*target).colorspace = (*source).colorspace;
+            (*target).color_range = (*source).color_range;
+        }
+
+        Some(frame)
+    }
+}
+
+// Scales pictures to the size shown on the device that decoded them, and converts them to
+// BGRA there where it can, so what comes back is the image to show rather than the whole
+// decoded picture for swscale: D3D11's video processor, or FFmpeg's filter for the device.
+enum Converter {
+    #[cfg(windows)]
+    D3d11(d3d11::Converter),
+    Filter(vpp::Converter),
+}
+
+impl Converter {
+    fn new(device: &Device) -> Option<Self> {
+        #[cfg(windows)]
+        if let Some(converter) = d3d11::Converter::new(device) {
+            return Some(Self::D3d11(converter));
+        }
+
+        vpp::Converter::new(device).map(Self::Filter)
+    }
+
+    // The picture at `time` made into an image of `size`, with `scaler` for what the device
+    // only scales. D3D11's comes out a picture later, the GPU making one while the one before
+    // is read back: with it, an image ready (an earlier picture's, at its time), or
+    // `Some(None)` before the first.
+    fn run(
+        &mut self,
+        picture: &frame::Video,
+        time: f64,
+        size: (u32, u32),
+        scaler: &mut Scaler,
+    ) -> Option<Option<(f64, image::RgbaImage)>> {
+        match self {
+            #[cfg(windows)]
+            Self::D3d11(converter) => converter.run(picture, time, size),
+            Self::Filter(converter) => converter
+                .run(picture, size, scaler)
+                .map(|image| Some((time, image))),
+        }
+    }
+
+    // The image still to come, at the end of the stream.
+    fn finish(&mut self) -> Option<(f64, image::RgbaImage)> {
+        match self {
+            #[cfg(windows)]
+            Self::D3d11(converter) => converter.finish(),
+            Self::Filter(_) => None,
+        }
+    }
+
+    // Forget the image to come, after a seek.
+    fn clear(&mut self) {
+        match self {
+            #[cfg(windows)]
+            Self::D3d11(converter) => converter.clear(),
+            Self::Filter(_) => {}
+        }
+    }
+}
+
+// The image out of memory a picture was mapped or copied back into: `height` rows of BGRA,
+// `pitch` bytes apart, with the alpha set where it was left undefined (`bgr0`).
+fn copy_image(
+    source: *const u8,
+    pitch: usize,
+    (width, height): (u32, u32),
+    opaque: bool,
+) -> Option<image::RgbaImage> {
+    let row = width as usize * 4;
+    if source.is_null() || pitch < row {
+        return None;
+    }
+
+    let mut pixels = Vec::with_capacity(row * height as usize);
+    for y in 0..height as usize {
+        let line = unsafe { std::slice::from_raw_parts(source.add(y * pitch), row) };
+        pixels.extend_from_slice(line);
+    }
+    if !opaque {
+        pixels
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .for_each(|pixel| pixel[3] = 255);
+    }
+
+    image::RgbaImage::from_raw(width, height, pixels)
+}
 
 // Tell the scaler which YUV matrix and range the picture was made with; it otherwise
 // assumes standard-definition (BT.601) colours, which are off for HD.
@@ -369,8 +760,9 @@ impl Thumbnailer {
     pub fn open(source: &str, width: u32, abort: &Arc<AtomicBool>) -> Option<Self> {
         let mut input = Input::open(source, abort)?;
         let stream = input.video_stream()?;
-        // One keyframe at a time: frame threading would hold each back for more.
-        let decoder = video_decoder(&input, stream, codec::threading::Type::Slice)?;
+        // One keyframe at a time: frame threading would hold each back for more. On the CPU,
+        // as a device's start-up and copy back would cost about what one keyframe does.
+        let decoder = video_decoder(&input, stream, codec::threading::Type::Slice, None)?;
         let (display_width, display_height) = display_size(&decoder)?;
 
         let width = (width / 2).max(1) * 2;
@@ -605,6 +997,27 @@ impl Shared {
         while state.pictures.front().is_some_and(|picture| picture.time <= now) {
             state.frame = state.pictures.pop_front().map(|picture| picture.image);
         }
+    }
+
+    // Queue a decoded frame's image, unless a seek has moved on from what it was decoded for
+    // (false then).
+    fn queue(&self, generation: u64, time: f64, image: image::RgbaImage) -> bool {
+        let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
+            image
+        )]));
+
+        let mut state = lock(&self.state);
+        if !self.is_current(generation) {
+            return false;
+        }
+
+        state.pictures.push_back(Picture { time, image });
+
+        // Where a seek landed goes up at once, even while paused.
+        if state.show_next {
+            self.present(&mut state);
+        }
+        true
     }
 
     // Set the clock to `position` and drop everything decoded for the old one.
@@ -922,6 +1335,13 @@ struct VideoDecoding {
     // How long a frame lasts, and when the next one is due, for frames without a timestamp.
     frame_duration: f64,
     next: f64,
+    // The device decoding runs on, if any. Its pictures are made into images there by
+    // `converter`, or where it can't, copied back through `download` for the scaler.
+    device: Option<Arc<Device>>,
+    converter: Option<Converter>,
+    download: Download,
+    // Packets in a row the device has failed on.
+    errors: usize,
 }
 
 impl VideoDecoding {
@@ -930,7 +1350,15 @@ impl VideoDecoding {
         let fps = seconds(stream.avg_frame_rate());
         let time_base = seconds(stream.time_base());
 
-        let decoder = video_decoder(input, index, codec::threading::Type::Frame)?;
+        let device = device();
+        let decoder = video_decoder(
+            input,
+            index,
+            codec::threading::Type::Frame,
+            device.as_deref(),
+        )
+        .or_else(|| video_decoder(input, index, codec::threading::Type::Frame, None))?;
+        let device = device.filter(|_| on_device(&decoder));
         let (width, height) = display_size(&decoder)?;
         let scale = (MAX_WIDTH / width).min(MAX_HEIGHT / height).min(1.0);
 
@@ -942,8 +1370,53 @@ impl VideoDecoding {
             size: (even(width * scale), even(height * scale)),
             frame_duration: if fps > 0.0 { 1.0 / fps.min(240.0) } else { 0.04 },
             next: 0.0,
+            converter: device.as_deref().and_then(Converter::new),
+            device,
+            download: Download::default(),
+            errors: 0,
         })
     }
+
+    // A decoded picture, at `time`, as the image to show; on a device, made there if it can
+    // be, or else copied back and converted here. The device's converter may give an earlier
+    // picture's image instead, at that one's time. `Err` when the copy back fails.
+    fn image(
+        &mut self,
+        decoded: &frame::Video,
+        time: f64,
+    ) -> Result<Option<(f64, image::RgbaImage)>, Fallback> {
+        if self.device.is_none() {
+            return Ok(self
+                .scaler
+                .run(decoded, self.size)
+                .map(|image| (time, image)));
+        }
+
+        if let Some(converter) = &mut self.converter {
+            match converter.run(decoded, time, self.size, &mut self.scaler) {
+                Some(image) => return Ok(image),
+                // What it can't make (a format the processor doesn't take), the scaler does
+                // from here on.
+                None => self.converter = None,
+            }
+        }
+
+        let picture = self.download.run(decoded).ok_or(Fallback::Failed)?;
+        Ok(self
+            .scaler
+            .run(picture, self.size)
+            .map(|image| (time, image)))
+    }
+}
+
+// Why a video goes back from its device to the CPU.
+#[derive(Clone, Copy, PartialEq)]
+enum Fallback {
+    // The device turned the stream down (a profile it has no decoder for); FFmpeg went on
+    // decoding it on the CPU, but on one thread.
+    Declined,
+    // The device has stopped decoding, or its pictures can't be copied back.
+    Failed,
 }
 
 enum Step {
@@ -1038,6 +1511,9 @@ impl Media {
         if let Some(video) = &mut self.video {
             video.decoder.flush();
             video.next = position;
+            if let Some(converter) = &mut video.converter {
+                converter.clear();
+            }
         }
 
         self.target = position;
@@ -1118,14 +1594,37 @@ impl Media {
     fn decode_video(&mut self, packet: Option<&Packet>, shared: &Shared, generation: u64) {
         let Some(video) = &mut self.video else { return };
 
-        let _ = match packet {
+        let sent = match packet {
             Some(packet) => video.decoder.send_packet(packet),
             None => video.decoder.send_eof(),
         };
 
+        let mut fallback = None;
+        if video.device.is_some() {
+            match sent {
+                Ok(()) | Err(av::Error::Eof) => {}
+                Err(av::Error::Other { errno }) if errno == av::error::EAGAIN => {}
+                Err(_) => {
+                    video.errors += 1;
+                    if video.errors >= DEVICE_ERRORS {
+                        fallback = Some(Fallback::Failed);
+                    }
+                }
+            }
+        }
+
         let mut decoded = frame::Video::empty();
 
-        while video.decoder.receive_frame(&mut decoded).is_ok() {
+        while fallback.is_none() && video.decoder.receive_frame(&mut decoded).is_ok() {
+            if video.device.is_some() {
+                video.errors = 0;
+
+                if !in_device_memory(&decoded) {
+                    fallback = Some(Fallback::Declined);
+                    break;
+                }
+            }
+
             let time = decoded
                 .timestamp()
                 .map(|timestamp| timestamp as f64 * video.time_base - self.start)
@@ -1149,24 +1648,56 @@ impl Media {
                 }
             }
 
-            let Some(image) = video.scaler.run(&decoded, video.size) else {
-                continue;
+            let (time, image) = match video.image(&decoded, time) {
+                Ok(Some(image)) => image,
+                Ok(None) => continue,
+                Err(failed) => {
+                    fallback = Some(failed);
+                    break;
+                }
             };
-            let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
-                image
-            )]));
-
-            let mut state = lock(&shared.state);
-            if !shared.is_current(generation) {
+            if !shared.queue(generation, time, image) {
                 return;
             }
+        }
 
-            state.pictures.push_back(Picture { time, image });
+        if let Some(fallback) = fallback {
+            self.decode_on_cpu(fallback, shared, generation);
+        } else if packet.is_none()
+            && let Some((time, image)) = video.converter.as_mut().and_then(Converter::finish)
+        {
+            shared.queue(generation, time, image);
+        }
+    }
 
-            // Where a seek landed goes up at once, even while paused.
-            if state.show_next {
-                shared.present(&mut state);
-            }
+    // Take the video off its device: a decoder on the CPU, threaded, picks it up from the
+    // playhead, as after a seek, since it has none of the old one's pictures to go on.
+    fn decode_on_cpu(&mut self, fallback: Fallback, shared: &Shared, generation: u64) {
+        let Some(video) = &mut self.video else { return };
+        let Some(decoder) = video_decoder(
+            &self.input,
+            video.stream,
+            codec::threading::Type::Frame,
+            None,
+        ) else {
+            return;
+        };
+
+        if let Some(device) = video.device.take()
+            && fallback == Fallback::Failed
+        {
+            forget_device(&device);
+        }
+        video.decoder = decoder;
+        video.converter = None;
+        video.download = Download::default();
+
+        let mut state = lock(&shared.state);
+        // A seek on its way starts it over anyway.
+        if shared.is_current(generation) && state.seek.is_none() {
+            let position = shared.time(&state);
+            shared.reset(&mut state, position);
+            state.seek = Some(position);
         }
     }
 }
@@ -1292,6 +1823,9 @@ impl Player {
             muted: AtomicBool::new(false),
             volume: AtomicU32::new(1.0f32.to_bits()),
         });
+
+        // Ready, if there is one to use, by the time the first video plays.
+        find_device();
 
         let stream = open_stream(&shared).map(|(stream, sample_rate, channels)| {
             lock(&shared.state).output = Output {
