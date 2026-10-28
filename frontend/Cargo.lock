@@ -4169,7 +4169,7 @@ dependencies = [
 
 [[package]]
 name = "lumiere-player"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4200,6 +4200,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "smallvec",
  "souvlaki",
  "tungstenite",

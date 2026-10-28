@@ -69,6 +69,7 @@ Thumbs.db
 
 # local config
 *.env*
+!*.env.example
 .editorconfig
 .browserslistrc
 frontend/src/config.js

@@ -2,7 +2,7 @@
 
 Lumiere Player is a web, desktop and mobile modern audio/video player. It supports users, notes, bookmarks, local, and remote play.
 
-Current version: **0.7.1**
+Current version: **0.7.2**
 
 ## Supported Platforms
 
