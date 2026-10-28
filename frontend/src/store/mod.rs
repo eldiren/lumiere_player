@@ -300,6 +300,11 @@ impl Store {
         self._tasks.push(task);
     }
 
+    /// The HTTP client, for work outside the store (app updates).
+    pub fn api(&self) -> Arc<Api> {
+        self.api.clone()
+    }
+
     /// Flush the mirror on quit.
     pub fn shutdown(&mut self) {
         self.settings.volume = Some(self.player_state.volume);

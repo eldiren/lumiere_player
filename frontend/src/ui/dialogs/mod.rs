@@ -12,7 +12,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::select::{SearchableVec, Select, SelectState};
-use gpui_kit::component::{Disableable as _, IndexPath, Placement, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    Disableable as _, IndexPath, Placement, Sizable as _, WindowExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, ClipboardItem, Context, Entity, InteractiveElement as _, IntoElement,
@@ -23,6 +25,7 @@ use gpui_kit::{
 use super::{icon_button, palette};
 use crate::gql;
 use crate::store::{Store, ToastKind};
+use crate::updater::{UpdateState, Updater};
 use crate::util::{from_now, plural};
 use crate::ytdlp::YtDlp;
 
@@ -201,6 +204,7 @@ impl Render for Preferences {
         let colors = palette(cx);
         let remote = self.store.read(cx).remote_address();
         let ytdlp = YtDlp::status(cx);
+        let update = Updater::status(cx);
 
         let row =
             |label: &'static str, input: &Entity<InputState>, action: gpui_kit::AnyElement| {
@@ -265,6 +269,20 @@ impl Render for Preferences {
 
         let installing = ytdlp.state == "installing";
 
+        let current = env!("CARGO_PKG_VERSION");
+        let update_text = match &update.state {
+            UpdateState::Checking => format!("{current} (checking…)"),
+            UpdateState::Downloading(fraction) => format!(
+                "{current} (downloading {}… {}%)",
+                update.latest,
+                (fraction * 100.).round()
+            ),
+            UpdateState::Ready => format!("{current} ({} installs on quit)", update.latest),
+            UpdateState::Available => format!("{current} ({} available)", update.latest),
+            UpdateState::Error(error) => error.clone(),
+            UpdateState::Idle => current.to_string(),
+        };
+
         v_flex()
             .gap_3()
             .child(row(
@@ -316,6 +334,42 @@ impl Render for Preferences {
                     }))
                     .into_any_element(),
             ))
+            .child(
+                h_flex()
+                    .items_end()
+                    .gap_2()
+                    .child(readonly("Lumiere Player", update_text))
+                    .child(
+                        icon_button("check-update", IconName::RefreshCw)
+                            .tooltip("Check for updates")
+                            .disabled(matches!(
+                                update.state,
+                                UpdateState::Checking | UpdateState::Downloading(_)
+                            ))
+                            .on_click(|_, _, cx| Updater::check(true, cx)),
+                    )
+                    .when(update.state == UpdateState::Ready, |this| {
+                        this.child(
+                            Button::new("restart-update")
+                                .small()
+                                .label("Restart to Update")
+                                .on_click(|_, _, cx| Updater::restart(cx)),
+                        )
+                    })
+                    // A copy that can't replace itself, or a failed attempt: get it by hand.
+                    .when(
+                        !update.latest.is_empty()
+                            && (update.state == UpdateState::Available
+                                || matches!(update.state, UpdateState::Error(_))),
+                        |this| {
+                            this.child(
+                                icon_button("open-release", IconName::ExternalLink)
+                                    .tooltip("Open the release page")
+                                    .on_click(|_, _, cx| Updater::open_release_page(cx)),
+                            )
+                        },
+                    ),
+            )
             .child(
                 h_flex()
                     .items_end()

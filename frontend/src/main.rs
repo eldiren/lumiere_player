@@ -14,6 +14,7 @@ mod remote;
 mod settings;
 mod store;
 mod ui;
+mod updater;
 mod util;
 mod wake_lock;
 mod ytdlp;
@@ -296,6 +297,7 @@ fn main() {
 
             register_actions(store.clone(), window, cx);
             ytdlp::YtDlp::init(store.clone(), cx);
+            updater::Updater::init(store.clone(), cx);
 
             #[cfg(feature = "ui-driver")]
             driver::start(store.clone(), window, cx);
@@ -310,6 +312,7 @@ fn main() {
 
             cx.on_app_quit(move |cx| {
                 store.update(cx, |store, _| store.shutdown());
+                updater::Updater::finish(cx);
                 async {}
             })
             .detach();
