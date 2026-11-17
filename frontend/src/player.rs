@@ -347,10 +347,7 @@ mod mp4 {
                 .ok_or(io::ErrorKind::Unsupported)?;
 
             let mut block = Vec::with_capacity(BLOCK as usize);
-            response
-                .into_reader()
-                .take(BLOCK)
-                .read_to_end(&mut block)?;
+            response.into_reader().take(BLOCK).read_to_end(&mut block)?;
 
             Ok((block, length))
         }
@@ -459,8 +456,8 @@ mod mp4 {
             .into_iter()
             .filter(|(kind, ..)| kind == b"trak")
             .filter(|&(_, start, end)| {
-                let Some((start, _)) = child(file, (start, end), b"mdia")
-                    .and_then(|mdia| child(file, mdia, b"hdlr"))
+                let Some((start, _)) =
+                    child(file, (start, end), b"mdia").and_then(|mdia| child(file, mdia, b"hdlr"))
                 else {
                     return false;
                 };
@@ -702,7 +699,9 @@ mod macos {
         /// Whether AVFoundation can decode every audio and video track of a ready item. A
         /// file whose video it has no decoder for still readies, and plays only the audio.
         pub fn decodes_all_tracks(&self) -> bool {
-            self.audiovisual_tracks().into_iter().all(|playable| playable)
+            self.audiovisual_tracks()
+                .into_iter()
+                .all(|playable| playable)
         }
 
         /// How many audio and video tracks AVFoundation exposes. It leaves out entirely a

@@ -10,13 +10,14 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use gpui_kit::{App, AppContext as _, AsyncApp, Entity, Global};
 use serde_json::{Value, json};
 
 use crate::local_media::audio_properties;
 use crate::model::media_type;
-use crate::settings::data_dir;
+use crate::settings::{Proxies, data_dir};
 use crate::store::{Store, ToastKind};
 use crate::util::{content_type_for, now_iso};
 
@@ -98,6 +99,8 @@ pub struct DownloadJob {
     pub file_name: String,
     pub options: FormatOptions,
     pub playlist: Option<PlaylistRef>,
+    /// Proxies to download through, captured when the job was queued.
+    pub proxy: Option<Proxies>,
 }
 
 pub struct YtDlp {
@@ -510,6 +513,10 @@ fn format_args(options: &FormatOptions, has_ffmpeg: bool) -> Vec<String> {
     args(&["-f", &selector, "--merge-output-format", &options.container])
 }
 
+/// yt-dlp's generic extractor option for fetching pages as a browser would; yt-dlp names it
+/// in its error when a Cloudflare challenge blocks the plain request.
+const IMPERSONATE_ARG: &str = "generic:impersonate";
+
 impl Runner {
     fn base_args(&self) -> Vec<String> {
         let mut args = vec!["--no-update".to_string()];
@@ -529,13 +536,57 @@ impl Runner {
 
     /// Run yt-dlp to completion. `on_line` sees stdout line by line as it is produced;
     /// `job_id` registers the process so it can be cancelled.
+    ///
+    /// A site behind a Cloudflare challenge answers yt-dlp's generic extractor with a 403,
+    /// and yt-dlp suggests retrying while impersonating a browser; that retry is done here
+    /// once, so neither probing nor downloading has to know about it.
     fn run(
         &self,
         args: &[String],
+        proxies: Option<&Proxies>,
         job_id: Option<&str>,
         mut on_line: impl FnMut(&str),
     ) -> Result<String, String> {
-        let mut child = Command::new(bin_path())
+        match self.run_once(args, proxies, job_id, &mut on_line) {
+            Err(err)
+                if err.contains(IMPERSONATE_ARG) && !args.iter().any(|a| a == IMPERSONATE_ARG) =>
+            {
+                let mut retry = vec!["--extractor-args".to_string(), IMPERSONATE_ARG.to_string()];
+                retry.extend_from_slice(args);
+                self.run_once(&retry, proxies, job_id, &mut on_line)
+            }
+            result => result,
+        }
+    }
+
+    fn run_once(
+        &self,
+        args: &[String],
+        proxies: Option<&Proxies>,
+        job_id: Option<&str>,
+        on_line: &mut impl FnMut(&str),
+    ) -> Result<String, String> {
+        let mut command = Command::new(bin_path());
+
+        // yt-dlp's `--proxy` takes one proxy for everything; without it, it reads the
+        // per-scheme environment variables instead (and `__noproxy__` goes direct). The
+        // inherited ones are replaced so the user's shell can't redirect a download.
+        if let Some(proxies) = proxies {
+            for name in ["ALL_PROXY", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY"] {
+                command.env_remove(name);
+            }
+            command
+                .env(
+                    "http_proxy",
+                    proxies.http.as_deref().unwrap_or("__noproxy__"),
+                )
+                .env(
+                    "https_proxy",
+                    proxies.https.as_deref().unwrap_or("__noproxy__"),
+                );
+        }
+
+        let mut child = command
             .args(self.base_args())
             .args(args)
             .stdin(Stdio::null())
@@ -606,11 +657,18 @@ impl Runner {
     }
 
     fn read_version(&self) -> Result<String, String> {
-        self.run(&["--version".to_string()], None, |_| {})
+        self.run(&["--version".to_string()], None, None, |_| {})
             .map(|out| out.trim().to_string())
     }
 
-    pub fn probe(&self, url: &str, no_playlist: bool) -> Result<ProbeResult, String> {
+    /// Look a link up with yt-dlp. Everything
+    /// goes through `proxy` when one is given.
+    pub fn probe(
+        &self,
+        url: &str,
+        no_playlist: bool,
+        proxies: Option<&Proxies>,
+    ) -> Result<ProbeResult, String> {
         if !self.ready {
             return Err("yt-dlp is not installed yet".to_string());
         }
@@ -622,8 +680,13 @@ impl Runner {
         args.push("--".to_string());
         args.push(url.to_string());
 
-        let stdout = self.run(&args, None, |_| {})?;
-        let info: Value = serde_json::from_str(&stdout).map_err(|e| e.to_string())?;
+        let info = match self
+            .run(&args, proxies, None, |_| {})
+            .and_then(|stdout| serde_json::from_str::<Value>(&stdout).map_err(|e| e.to_string()))
+        {
+            Ok(info) => info,
+            Err(err) => return Err(err),
+        };
 
         let is_playlist = info["_type"] == "playlist" || info["entries"].is_array();
 
@@ -739,7 +802,7 @@ impl Runner {
 
         let mut info = Value::Null;
 
-        let result = self.run(&args, Some(&job.job_id), |line| {
+        let result = self.run(&args, job.proxy.as_ref(), Some(&job.job_id), |line| {
             if let Some(payload) = line.strip_prefix("LPPROG") {
                 // A partial line fails to parse; the next one will do.
                 if let Ok(p) = serde_json::from_str::<Value>(payload) {
@@ -803,10 +866,13 @@ impl Runner {
             .unwrap_or_default();
 
         let is_audio = job.options.mode == "audio";
-        let title = text(&info["title"]);
         let id = text(&info["id"]);
 
-        let thumbnail = fetch_thumbnail(&best_thumbnail(&info), &job.job_id);
+        let title = text(&info["title"]);
+        let description = text(&info["description"]);
+        let thumbnail_url = best_thumbnail(&info);
+
+        let thumbnail = fetch_thumbnail(&thumbnail_url, &job.job_id, job.proxy.as_ref());
 
         let mut metadata: Vec<Value> = Vec::new();
         let mut push =
@@ -895,7 +961,7 @@ impl Runner {
             "dateAdded": now,
             "dateModified": now,
             "rating": 0,
-            "description": text(&info["description"]),
+            "description": description,
             "bookmarks": bookmarks,
             "artwork": [],
             "tags": info["tags"].as_array().cloned().unwrap_or_default(),
@@ -913,18 +979,62 @@ pub struct Downloaded {
     pub thumbnail: Option<PathBuf>,
 }
 
+const MAX_REDIRECTS: usize = 8;
+
+/// GET `url`, following redirects, each request through the proxy for its scheme (so an
+/// http→https redirect switches to the HTTPS proxy). A proxy ureq can't speak fails the
+/// request instead of quietly going direct.
+fn get_through(url: &str, proxies: Option<&Proxies>) -> Result<ureq::Response, String> {
+    let mut current = url::Url::parse(url).map_err(|e| e.to_string())?;
+
+    for _ in 0..=MAX_REDIRECTS {
+        let mut builder = ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout_connect(Duration::from_secs(15))
+            .timeout(Duration::from_secs(45));
+
+        if let Some(proxy) = proxies
+            .and_then(|p| p.for_url(current.as_str()))
+            .filter(|p| !p.is_empty())
+        {
+            let proxy =
+                ureq::Proxy::new(proxy).map_err(|_| format!("Unsupported proxy: {proxy}"))?;
+            builder = builder.proxy(proxy);
+        }
+
+        let response = builder
+            .build()
+            .get(current.as_str())
+            .call()
+            .map_err(|e| e.to_string())?;
+
+        if (300..400).contains(&response.status())
+            && let Some(location) = response.header("location")
+        {
+            current = current.join(location).map_err(|e| e.to_string())?;
+            if !matches!(current.scheme(), "http" | "https") {
+                return Err(format!("Redirected to an unsupported link: {current}"));
+            }
+            continue;
+        }
+
+        return Ok(response);
+    }
+
+    Err("Too many redirects".to_string())
+}
+
 /// Fetch the thumbnail into the temp directory. The extension comes from the bytes, not
 /// the URL — YouTube serves webp from paths that don't always say so, and the extension
 /// decides the content type the upload is signed for.
-fn fetch_thumbnail(url: &str, job_id: &str) -> Option<PathBuf> {
+fn fetch_thumbnail(url: &str, job_id: &str, proxies: Option<&Proxies>) -> Option<PathBuf> {
     if url.is_empty() {
         return None;
     }
 
+    // Through the download's proxies, like everything else about the download.
     let mut bytes = Vec::new();
-    agent()
-        .get(url)
-        .call()
+    get_through(url, proxies)
         .ok()?
         .into_reader()
         .take(32 * 1024 * 1024)

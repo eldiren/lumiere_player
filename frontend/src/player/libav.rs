@@ -526,7 +526,11 @@ struct Scaler {
 }
 
 impl Scaler {
-    fn run(&mut self, picture: &frame::Video, (width, height): (u32, u32)) -> Option<image::RgbaImage> {
+    fn run(
+        &mut self,
+        picture: &frame::Video,
+        (width, height): (u32, u32),
+    ) -> Option<image::RgbaImage> {
         let key = (picture.format(), picture.width(), picture.height());
 
         if self
@@ -994,7 +998,11 @@ impl Shared {
         }
 
         let now = self.time(state);
-        while state.pictures.front().is_some_and(|picture| picture.time <= now) {
+        while state
+            .pictures
+            .front()
+            .is_some_and(|picture| picture.time <= now)
+        {
             state.frame = state.pictures.pop_front().map(|picture| picture.image);
         }
     }
@@ -1038,10 +1046,7 @@ impl Shared {
         state.show_next = true;
         state.decoded_all = false;
         state.wall_elapsed = 0.0;
-        state.wall_since = self
-            .playing
-            .load(Ordering::SeqCst)
-            .then(Instant::now);
+        state.wall_since = self.playing.load(Ordering::SeqCst).then(Instant::now);
     }
 }
 
@@ -1368,7 +1373,11 @@ impl VideoDecoding {
             decoder,
             scaler: Scaler::default(),
             size: (even(width * scale), even(height * scale)),
-            frame_duration: if fps > 0.0 { 1.0 / fps.min(240.0) } else { 0.04 },
+            frame_duration: if fps > 0.0 {
+                1.0 / fps.min(240.0)
+            } else {
+                0.04
+            },
             next: 0.0,
             converter: device.as_deref().and_then(Converter::new),
             device,
@@ -1493,8 +1502,8 @@ impl Media {
             return true;
         }
 
-        let audio_full = self.audio.is_none()
-            || lock(&shared.audio).samples.len() >= self.audio_capacity;
+        let audio_full =
+            self.audio.is_none() || lock(&shared.audio).samples.len() >= self.audio_capacity;
         let video_full = self.video.is_none() || state.pictures.len() >= VIDEO_AHEAD;
 
         audio_full && video_full
@@ -1528,9 +1537,17 @@ impl Media {
             Ok(()) => {
                 let index = packet.stream();
 
-                if self.audio.as_ref().is_some_and(|audio| audio.stream == index) {
+                if self
+                    .audio
+                    .as_ref()
+                    .is_some_and(|audio| audio.stream == index)
+                {
                     self.decode_audio(Some(&packet), shared, generation);
-                } else if self.video.as_ref().is_some_and(|video| video.stream == index) {
+                } else if self
+                    .video
+                    .as_ref()
+                    .is_some_and(|video| video.stream == index)
+                {
                     self.decode_video(Some(&packet), shared, generation);
                 }
 
@@ -1773,8 +1790,8 @@ fn run(shared: Arc<Shared>, source: String, abort: Arc<AtomicBool>) {
                 ended = true;
 
                 // Stopped well short of the end: the stream broke rather than finished.
-                let broken = media.info.duration > 0.0
-                    && media.reached < media.info.duration - EARLY_END;
+                let broken =
+                    media.info.duration > 0.0 && media.reached < media.info.duration - EARLY_END;
 
                 let mut state = lock(&shared.state);
                 if shared.is_current(generation) {
@@ -2073,7 +2090,9 @@ mod tests {
 
         while started.elapsed() < Duration::from_secs(6) {
             if let Some(VideoFrame::Image(image)) = player.video_frame()
-                && shown.as_ref().is_none_or(|shown| !Arc::ptr_eq(shown, &image))
+                && shown
+                    .as_ref()
+                    .is_none_or(|shown| !Arc::ptr_eq(shown, &image))
             {
                 frames += 1;
                 shown = Some(image);
@@ -2095,7 +2114,10 @@ mod tests {
         }
 
         let wall = started.elapsed().as_secs_f64();
-        assert!((last - wall).abs() < 0.25, "the clock at {last} after {wall} s");
+        assert!(
+            (last - wall).abs() < 0.25,
+            "the clock at {last} after {wall} s"
+        );
         assert_eq!(stalls, 0, "stalled waiting for decoded audio");
         // 25 fps for six seconds, less a little for the start.
         assert!(frames >= 140, "only {frames} frames shown in {wall} s");

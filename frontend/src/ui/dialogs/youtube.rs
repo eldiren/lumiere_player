@@ -9,6 +9,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::progress::Progress;
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{
     Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
@@ -23,6 +24,7 @@ use serde_json::json;
 
 use super::{Choice, open_preferences};
 use crate::assets;
+use crate::settings::{Proxies, ProxySettings};
 use crate::store::{Store, ToastKind};
 use crate::ui::{artwork, icon_button, palette};
 use crate::util::{new_id, plural};
@@ -141,6 +143,108 @@ struct QueueItem {
     request: DownloadJob,
 }
 
+/// The manual proxy configuration's inputs, laid out like a browser's connection settings.
+struct ProxyInputs {
+    http_host: Entity<InputState>,
+    http_port: Entity<InputState>,
+    https_host: Entity<InputState>,
+    https_port: Entity<InputState>,
+    socks_host: Entity<InputState>,
+    socks_port: Entity<InputState>,
+    https_same: bool,
+    socks_v5: bool,
+}
+
+impl ProxyInputs {
+    fn new(saved: &ProxySettings, window: &mut Window, cx: &mut Context<YoutubeDialog>) -> Self {
+        let host = |value: &str, window: &mut Window, cx: &mut Context<YoutubeDialog>| {
+            let value = value.to_string();
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder("host or user:password@host")
+                    .default_value(value)
+            })
+        };
+        let port =
+            |value: u16, default: &str, window: &mut Window, cx: &mut Context<YoutubeDialog>| {
+                let value = if value == 0 {
+                    String::new()
+                } else {
+                    value.to_string()
+                };
+                let default = default.to_string();
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(default)
+                        .pattern(regex::Regex::new(r"^\d{0,5}$").expect("valid regex"))
+                        .default_value(value)
+                })
+            };
+
+        // The greyed HTTPS row starts out showing the HTTP proxy it stands in for.
+        let (https_host, https_port) = if saved.https_same {
+            (&saved.http_host, saved.http_port)
+        } else {
+            (&saved.https_host, saved.https_port)
+        };
+
+        Self {
+            http_host: host(&saved.http_host, window, cx),
+            http_port: port(saved.http_port, "8080", window, cx),
+            https_host: host(https_host, window, cx),
+            https_port: port(https_port, "8080", window, cx),
+            socks_host: host(&saved.socks_host, window, cx),
+            socks_port: port(saved.socks_port, "1080", window, cx),
+            https_same: saved.https_same,
+            socks_v5: saved.socks_v5,
+        }
+    }
+
+    fn inputs(&self) -> [&Entity<InputState>; 6] {
+        [
+            &self.http_host,
+            &self.http_port,
+            &self.https_host,
+            &self.https_port,
+            &self.socks_host,
+            &self.socks_port,
+        ]
+    }
+
+    fn settings(&self, cx: &App) -> ProxySettings {
+        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_string();
+        let port = |input: &Entity<InputState>| text(input).parse::<u16>().unwrap_or(0);
+
+        ProxySettings {
+            http_host: text(&self.http_host),
+            http_port: port(&self.http_port),
+            https_same: self.https_same,
+            https_host: text(&self.https_host),
+            https_port: port(&self.https_port),
+            socks_host: text(&self.socks_host),
+            socks_port: port(&self.socks_port),
+            socks_v5: self.socks_v5,
+        }
+    }
+
+    /// While "Also use this proxy for HTTPS" is on, the greyed HTTPS row shows the HTTP one.
+    fn mirror_https(&self, window: &mut Window, cx: &mut App) {
+        if !self.https_same {
+            return;
+        }
+
+        for (from, to) in [
+            (&self.http_host, &self.https_host),
+            (&self.http_port, &self.https_port),
+        ] {
+            let value = from.read(cx).value().to_string();
+            if to.read(cx).value() != value.as_str() {
+                to.update(cx, |input, cx| input.set_value(value, window, cx));
+            }
+        }
+    }
+}
+
 struct Handle(Entity<YoutubeDialog>);
 
 impl Global for Handle {}
@@ -189,6 +293,8 @@ pub struct YoutubeDialog {
     store: Entity<Store>,
     url: Entity<InputState>,
     file_name: Entity<InputState>,
+    proxy: ProxyInputs,
+    use_proxy: bool,
     probing: bool,
     probe_error: String,
     probe_token: u64,
@@ -224,7 +330,12 @@ impl YoutubeDialog {
 
         let url = cx.new(|cx| InputState::new(window, cx).placeholder("https://"));
 
-        let _subscriptions =
+        let settings = &store.read(cx).settings;
+        let use_proxy = settings.youtube_proxy_enabled;
+        let saved_proxy = settings.youtube_proxy.clone();
+        let proxy = ProxyInputs::new(&saved_proxy, window, cx);
+
+        let mut _subscriptions =
             vec![
                 cx.subscribe_in(&url, window, |this, _, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::PressEnter { .. }) {
@@ -234,10 +345,27 @@ impl YoutubeDialog {
                 }),
             ];
 
+        for input in proxy.inputs() {
+            _subscriptions.push(cx.subscribe_in(
+                input,
+                window,
+                |this, _, event: &InputEvent, window, cx| match event {
+                    InputEvent::Change => {
+                        this.proxy.mirror_https(window, cx);
+                        cx.notify();
+                    }
+                    InputEvent::Blur | InputEvent::PressEnter { .. } => this.save_proxy(cx),
+                    _ => {}
+                },
+            ));
+        }
+
         let mut this = Self {
             store,
             url,
             file_name: cx.new(|cx| InputState::new(window, cx)),
+            proxy,
+            use_proxy,
             probing: false,
             probe_error: String::new(),
             probe_token: 0,
@@ -475,7 +603,9 @@ impl YoutubeDialog {
 
         let runner = YtDlp::runner(cx);
         let url = target.trim().to_string();
-        let lookup = cx.background_spawn(async move { runner.probe(&url, no_playlist) });
+        let proxy = self.active_proxy(cx);
+        let lookup =
+            cx.background_spawn(async move { runner.probe(&url, no_playlist, proxy.as_ref()) });
 
         cx.spawn(async move |this, cx| {
             let result = lookup.await;
@@ -568,6 +698,125 @@ impl YoutubeDialog {
         .detach();
     }
 
+    /// The proxies lookups and downloads should go through, or `None` when switched off
+    /// (or nothing is filled in).
+    fn active_proxy(&self, cx: &App) -> Option<Proxies> {
+        if !self.use_proxy {
+            return None;
+        }
+        self.proxy.settings(cx).resolve()
+    }
+
+    fn save_proxy(&mut self, cx: &mut Context<Self>) {
+        let enabled = self.use_proxy;
+        let proxy = self.proxy.settings(cx);
+
+        self.store.update(cx, |store, cx| {
+            if store.settings.youtube_proxy_enabled != enabled
+                || store.settings.youtube_proxy != proxy
+            {
+                store.settings.youtube_proxy_enabled = enabled;
+                store.settings.youtube_proxy = proxy;
+                store.save_settings(cx);
+            }
+        });
+    }
+
+    fn render_proxy_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        const LABEL_WIDTH: f32 = 96.;
+        const PORT_WIDTH: f32 = 84.;
+
+        let colors = palette(cx);
+        let proxy = &self.proxy;
+        let configured = self.active_proxy(cx).is_some();
+
+        let row = |label: &'static str,
+                   host: &Entity<InputState>,
+                   port: &Entity<InputState>,
+                   disabled: bool| {
+            let color = if disabled {
+                colors.text_muted
+            } else {
+                colors.text
+            };
+
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .w(px(LABEL_WIDTH))
+                        .flex_none()
+                        .text_right()
+                        .text_sm()
+                        .text_color(color)
+                        .child(label),
+                )
+                .child(div().flex_1().child(Input::new(host).disabled(disabled)))
+                .child(div().text_sm().text_color(color).child("Port"))
+                .child(
+                    div()
+                        .w(px(PORT_WIDTH))
+                        .flex_none()
+                        .child(Input::new(port).disabled(disabled)),
+                )
+        };
+
+        // Lines the checkbox and radios up under the inputs, past the label column.
+        let indented = || h_flex().pl(px(LABEL_WIDTH + 8.));
+
+        v_flex()
+            .gap_2()
+            .child(row("HTTP Proxy", &proxy.http_host, &proxy.http_port, false))
+            .child(
+                indented().child(
+                    Checkbox::new("yt-proxy-https-same")
+                        .label("Also use this proxy for HTTPS")
+                        .checked(proxy.https_same)
+                        .on_change(cx.listener(|this, checked: &bool, window, cx| {
+                            this.proxy.https_same = *checked;
+                            this.proxy.mirror_https(window, cx);
+                            this.save_proxy(cx);
+                            cx.notify();
+                        })),
+                ),
+            )
+            .child(row(
+                "HTTPS Proxy",
+                &proxy.https_host,
+                &proxy.https_port,
+                proxy.https_same,
+            ))
+            .child(div().h_2())
+            .child(row(
+                "SOCKS Host",
+                &proxy.socks_host,
+                &proxy.socks_port,
+                false,
+            ))
+            .child(
+                indented().child(
+                    RadioGroup::horizontal("yt-proxy-socks-version")
+                        .child(Radio::new("yt-proxy-socks4").label("SOCKS v4"))
+                        .child(Radio::new("yt-proxy-socks5").label("SOCKS v5"))
+                        .selected_index(Some(usize::from(proxy.socks_v5)))
+                        .on_change(cx.listener(|this, index: &usize, _, cx| {
+                            this.proxy.socks_v5 = *index == 1;
+                            this.save_proxy(cx);
+                            cx.notify();
+                        })),
+                ),
+            )
+            .when(!configured, |this| {
+                this.child(
+                    div()
+                        .text_sm()
+                        .text_color(colors.text_muted)
+                        .child("Enter an HTTP or SOCKS proxy host to download through it."),
+                )
+            })
+    }
+
     fn selected_count(&self) -> usize {
         self.info
             .as_ref()
@@ -590,6 +839,7 @@ impl YoutubeDialog {
                 // Wait for ffmpeg on first launch rather than quietly falling back to low
                 // quality.
                 && status.ffmpeg_state != "installing"
+                && (!self.use_proxy || self.active_proxy(cx).is_some())
                 && (!info.is_playlist || self.selected_count() > 0)
         })
     }
@@ -615,6 +865,8 @@ impl YoutubeDialog {
         };
         let folder = self.save_folder(cx);
         let options = self.options.clone();
+        let proxy = self.active_proxy(cx);
+        self.save_proxy(cx);
 
         if !info.is_playlist {
             let name = self.file_name.read(cx).value().trim().to_string();
@@ -633,6 +885,7 @@ impl YoutubeDialog {
                     },
                     options,
                     playlist: None,
+                    proxy,
                 },
             );
         } else {
@@ -669,6 +922,7 @@ impl YoutubeDialog {
                             index: index + 1,
                             count,
                         }),
+                        proxy: proxy.clone(),
                     },
                 );
             }
@@ -1468,6 +1722,23 @@ impl Render for YoutubeDialog {
                                         .text_color(colors.danger)
                                         .child(SharedString::from(self.probe_error.clone())),
                                 )
+                            }),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_2()
+                            .child(
+                                Checkbox::new("yt-use-proxy")
+                                    .label("Download through a proxy")
+                                    .checked(self.use_proxy)
+                                    .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                        this.use_proxy = *checked;
+                                        this.save_proxy(cx);
+                                        cx.notify();
+                                    })),
+                            )
+                            .when(self.use_proxy, |this| {
+                                this.child(self.render_proxy_settings(cx))
                             }),
                     )
                     .children(preview)

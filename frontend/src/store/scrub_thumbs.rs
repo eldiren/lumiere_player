@@ -362,7 +362,9 @@ impl Store {
         cx.background_spawn(async move {
             let size = image.size(0);
             let (w, h) = (size.width.0 as u32, size.height.0 as u32);
-            let Some(pixels) = image.as_bytes(0) else { return };
+            let Some(pixels) = image.as_bytes(0) else {
+                return;
+            };
             let Some(frame) = image::RgbaImage::from_raw(w, h, pixels.to_vec()) else {
                 return;
             };

@@ -292,7 +292,7 @@ impl Install {
     }
 }
 
-// "…/Lumiere Player-0.7.2-x86_64.AppImage" -> "….AppImage<suffix>"
+// "…/Lumiere Player-ver-x86_64.AppImage" -> "….AppImage<suffix>"
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(suffix);

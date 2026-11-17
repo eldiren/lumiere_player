@@ -23,7 +23,9 @@ fn windows_resources() {
     let frames: Vec<IcoFrame> = [16, 20, 24, 32, 40, 48, 64, 128, 256]
         .into_iter()
         .map(|size| {
-            let rgba = icon.resize_exact(size, size, FilterType::Lanczos3).into_rgba8();
+            let rgba = icon
+                .resize_exact(size, size, FilterType::Lanczos3)
+                .into_rgba8();
             IcoFrame::as_png(rgba.as_raw(), size, size, ExtendedColorType::Rgba8).unwrap()
         })
         .collect();

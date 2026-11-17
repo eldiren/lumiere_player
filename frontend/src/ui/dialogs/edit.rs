@@ -14,9 +14,8 @@ use gpui_kit::component::{Disableable as _, Icon, Sizable as _, WindowExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement as _, IntoElement,
-    ParentElement as _, PathPromptOptions, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, WeakEntity, Window, div, px,
-    rgba,
+    ParentElement as _, PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, WeakEntity, Window, div, px, rgba,
 };
 use serde_json::{Value, json};
 
@@ -108,7 +107,13 @@ fn as_text(value: &Value) -> String {
 
 // The subtitle's language rides in its file name: `<name>_<lang>.vtt`.
 fn subtitle_lang(uri: &str) -> String {
-    let file = uri.split('?').next().unwrap_or("").rsplit('/').next().unwrap_or("");
+    let file = uri
+        .split('?')
+        .next()
+        .unwrap_or("")
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
 
     file.strip_suffix(".vtt")
         .and_then(|stem| stem.rsplit_once('_'))
@@ -129,8 +134,11 @@ fn artwork_key(url: &str) -> String {
 fn youtube_video_id(media: &Media) -> Option<String> {
     let id = media.meta_str("youtubeID");
 
-    (id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-        .then_some(id)
+    (id.len() == 11
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+    .then_some(id)
 }
 
 // Try each thumbnail URL in turn (not every video has the largest size) and hand the first
@@ -200,7 +208,12 @@ pub struct EditDialog {
 }
 
 impl EditDialog {
-    fn new(store: Entity<Store>, media: Vec<Media>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        store: Entity<Store>,
+        media: Vec<Media>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let first = media[0].clone();
         let media_ids = media.iter().map(|m| m.id.clone()).collect();
 
@@ -264,34 +277,37 @@ impl EditDialog {
             },
         );
 
-        let _subscriptions = vec![add_on_enter, cx.observe_in(&store, window, |this, store, window, cx| {
-            let state = store.read(cx);
-            let collections = Self::collection_options(state);
-            let users = Self::user_options(state);
-            let artwork = state
-                .edit_media
-                .first()
-                .map(|m| m.artwork.clone())
-                .unwrap_or_default();
+        let _subscriptions = vec![
+            add_on_enter,
+            cx.observe_in(&store, window, |this, store, window, cx| {
+                let state = store.read(cx);
+                let collections = Self::collection_options(state);
+                let users = Self::user_options(state);
+                let artwork = state
+                    .edit_media
+                    .first()
+                    .map(|m| m.artwork.clone())
+                    .unwrap_or_default();
 
-            if collections.len() != this.collection_count {
-                this.collection_count = collections.len();
-                this.collection = Choice::searchable(collections, "", window, cx);
-            }
+                if collections.len() != this.collection_count {
+                    this.collection_count = collections.len();
+                    this.collection = Choice::searchable(collections, "", window, cx);
+                }
 
-            if users.len() != this.user_count {
-                this.user_count = users.len();
-                this.user = Choice::searchable(users, "", window, cx);
-            }
+                if users.len() != this.user_count {
+                    this.user_count = users.len();
+                    this.user = Choice::searchable(users, "", window, cx);
+                }
 
-            if artwork != this.art_seen {
-                this.art_seen = artwork.clone();
-                this.art_list = artwork;
-                this.art_index = 0;
-            }
+                if artwork != this.art_seen {
+                    this.art_seen = artwork.clone();
+                    this.art_list = artwork;
+                    this.art_index = 0;
+                }
 
-            cx.notify();
-        })];
+                cx.notify();
+            }),
+        ];
 
         Self {
             collection_count: collections.len(),
@@ -463,14 +479,19 @@ impl EditDialog {
             .take(if as_cover { 1 } else { usize::MAX })
             .filter_map(|file| {
                 let ext = file.extension()?.to_str()?.to_lowercase();
-                matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif").then_some((ext, file))
+                matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif")
+                    .then_some((ext, file))
             })
             .enumerate()
             .map(|(index, (ext, file))| {
                 // Only the very first image claims the `_cover` key; anything added on top
                 // of an existing image gets its own `_meta` key, otherwise it would
                 // overwrite the cover.
-                let position = if as_cover { 0 } else { self.art_list.len() + index };
+                let position = if as_cover {
+                    0
+                } else {
+                    self.art_list.len() + index
+                };
 
                 let name = if position >= 1 {
                     format!("{id}_meta{}.{ext}", position - 1)
@@ -509,7 +530,10 @@ impl EditDialog {
                         return;
                     };
 
-                    let urls = data["createArtUrls"].as_array().cloned().unwrap_or_default();
+                    let urls = data["createArtUrls"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
 
                     for ((name, file), url) in images.into_iter().zip(urls) {
                         let Some(url) = url.as_str() else { continue };
@@ -569,9 +593,9 @@ impl EditDialog {
                 json!({ "mediaID": album_id }),
                 cx,
                 move |_, result, cx| {
-                    let cover = result
-                        .ok()
-                        .and_then(|data| data["getMedia"]["artwork"][0].as_str().map(str::to_string));
+                    let cover = result.ok().and_then(|data| {
+                        data["getMedia"]["artwork"][0].as_str().map(str::to_string)
+                    });
 
                     view.update(cx, |this, cx| {
                         this.grabbing_art = false;
@@ -600,8 +624,9 @@ impl EditDialog {
             .collect();
         let view = cx.entity().downgrade();
 
-        self.store
-            .update(cx, |store, cx| fetch_youtube_thumbnail(store, urls, view, cx));
+        self.store.update(cx, |store, cx| {
+            fetch_youtube_thumbnail(store, urls, view, cx)
+        });
     }
 
     fn upload_subtitle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -637,12 +662,16 @@ impl EditDialog {
                         json!({ "fileNames": [name.clone()] }),
                         cx,
                         move |store, result, cx| {
-                            let url = result
-                                .ok()
-                                .and_then(|d| d["createSubtitleUrls"][0].as_str().map(str::to_string));
+                            let url = result.ok().and_then(|d| {
+                                d["createSubtitleUrls"][0].as_str().map(str::to_string)
+                            });
 
                             let Some(url) = url else {
-                                store.toast(ToastKind::Error, "Could not start the subtitle upload", cx);
+                                store.toast(
+                                    ToastKind::Error,
+                                    "Could not start the subtitle upload",
+                                    cx,
+                                );
                                 return;
                             };
 
@@ -675,7 +704,13 @@ impl Render for EditDialog {
         let is_admin = self.store.read(cx).user.is_admin;
         let ids = self.media_ids.clone();
 
-        let caption = |text: &'static str| div().py_1().text_xs().text_color(colors.text_muted).child(text);
+        let caption = |text: &'static str| {
+            div()
+                .py_1()
+                .text_xs()
+                .text_color(colors.text_muted)
+                .child(text)
+        };
         let rule = || div().my_3().h(px(2.)).w_full().bg(colors.separator);
 
         // ---- collections the item is in
@@ -691,7 +726,11 @@ impl Render for EditDialog {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(div().text_color(colors.text).child(parent.parent.name.clone()))
+                    .child(
+                        div()
+                            .text_color(colors.text)
+                            .child(parent.parent.name.clone()),
+                    )
                     .child(
                         icon_button(
                             SharedString::from(format!("leave-{parent_id}")),
@@ -719,7 +758,11 @@ impl Render for EditDialog {
             media_type::ALBUM => Some(media.name.clone()),
             media_type::AUDIO_TRACK if album_parent.is_none() => {
                 let album = media.meta_str("album");
-                Some(if album.is_empty() { media.name.clone() } else { album })
+                Some(if album.is_empty() {
+                    media.name.clone()
+                } else {
+                    album
+                })
             }
             _ => None,
         };
@@ -788,9 +831,9 @@ impl Render for EditDialog {
                                 },
                             )
                             .tooltip(if field.deleted { "Restore" } else { "Delete" })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.toggle_delete(&name, cx)
-                            })),
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.toggle_delete(&name, cx)),
+                            ),
                         )
                     })
             })
@@ -815,7 +858,14 @@ impl Render for EditDialog {
                         h_flex()
                             .gap_2()
                             .items_center()
-                            .child(div().flex_1().child(self.collection.element().placeholder("Collection").search_placeholder("Find collection")))
+                            .child(
+                                div().flex_1().child(
+                                    self.collection
+                                        .element()
+                                        .placeholder("Collection")
+                                        .search_placeholder("Find collection"),
+                                ),
+                            )
                             .child(div().w(px(120.)).child(self.position.element()))
                             .child(icon_button("add-to-collection", IconName::Plus).on_click(
                                 cx.listener(|this, _, _, cx| {
@@ -842,7 +892,14 @@ impl Render for EditDialog {
                                     .gap_3()
                                     .items_center()
                                     .flex_wrap()
-                                    .child(div().w(px(180.)).child(self.user.element().placeholder("User").search_placeholder("Find user")))
+                                    .child(
+                                        div().w(px(180.)).child(
+                                            self.user
+                                                .element()
+                                                .placeholder("User")
+                                                .search_placeholder("Find user"),
+                                        ),
+                                    )
                                     .child(
                                         v_flex()
                                             .w(px(220.))
@@ -859,10 +916,12 @@ impl Render for EditDialog {
                                         Checkbox::new("recursive")
                                             .label("Recursive")
                                             .checked(self.recursive)
-                                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                                                this.recursive = *checked;
-                                                cx.notify();
-                                            })),
+                                            .on_change(cx.listener(
+                                                |this, checked: &bool, _, cx| {
+                                                    this.recursive = *checked;
+                                                    cx.notify();
+                                                },
+                                            )),
                                     )
                                     .child(
                                         Button::new("set-permissions")
@@ -888,7 +947,9 @@ impl Render for EditDialog {
                                                 let recursive = this.recursive;
 
                                                 this.store.update(cx, |store, cx| {
-                                                    store.set_permissions(&user, ids, recursive, roles, cx)
+                                                    store.set_permissions(
+                                                        &user, ids, recursive, roles, cx,
+                                                    )
                                                 });
                                             })),
                                     ),
@@ -909,7 +970,8 @@ impl Render for EditDialog {
                                             icon_button("art-previous", IconName::ChevronLeft)
                                                 .disabled(art_index == 0)
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.art_index = this.art_index.saturating_sub(1);
+                                                    this.art_index =
+                                                        this.art_index.saturating_sub(1);
                                                     cx.notify();
                                                 })),
                                         )
@@ -926,21 +988,32 @@ impl Render for EditDialog {
                                             .drag_over::<ExternalPaths>(|style, _, _, _| {
                                                 style.bg(rgba(0x96000033))
                                             })
-                                            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
-                                                this.upload_artwork(paths.paths().to_vec(), false, cx)
-                                            }))
+                                            .on_drop(cx.listener(
+                                                |this, paths: &ExternalPaths, _, cx| {
+                                                    this.upload_artwork(
+                                                        paths.paths().to_vec(),
+                                                        false,
+                                                        cx,
+                                                    )
+                                                },
+                                            ))
                                             .child(cover)
                                             .when(!self.art_list.is_empty(), |this| {
                                                 this.child(
                                                     div().absolute().bottom_1().right_1().child(
                                                         icon_button("art-delete", IconName::Trash)
-                                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                                if art_index < this.art_list.len() {
-                                                                    this.art_list.remove(art_index);
-                                                                }
-                                                                this.art_index = 0;
-                                                                cx.notify();
-                                                            })),
+                                                            .on_click(cx.listener(
+                                                                move |this, _, _, cx| {
+                                                                    if art_index
+                                                                        < this.art_list.len()
+                                                                    {
+                                                                        this.art_list
+                                                                            .remove(art_index);
+                                                                    }
+                                                                    this.art_index = 0;
+                                                                    cx.notify();
+                                                                },
+                                                            )),
                                                     ),
                                                 )
                                             }),
@@ -979,9 +1052,14 @@ impl Render for EditDialog {
                                                     .icon(Icon::new(IconName::DiscAlbum))
                                                     .label("Use album artwork")
                                                     .loading(self.grabbing_art)
-                                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                                        this.grab_album_art(album_id.clone(), cx)
-                                                    })),
+                                                    .on_click(cx.listener(
+                                                        move |this, _, _, cx| {
+                                                            this.grab_album_art(
+                                                                album_id.clone(),
+                                                                cx,
+                                                            )
+                                                        },
+                                                    )),
                                             )
                                         },
                                     )
@@ -993,7 +1071,10 @@ impl Render for EditDialog {
                                                 .label("Get thumbnail from YouTube")
                                                 .loading(self.grabbing_thumbnail)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                                    this.grab_youtube_thumbnail(video_id.clone(), cx)
+                                                    this.grab_youtube_thumbnail(
+                                                        video_id.clone(),
+                                                        cx,
+                                                    )
                                                 })),
                                         )
                                     })
@@ -1003,23 +1084,29 @@ impl Render for EditDialog {
                                                 .small()
                                                 .icon(Icon::new(IconName::Search))
                                                 .label("Find artwork online")
-                                                .on_click(cx.listener(move |this, _, window, cx| {
-                                                    let view = cx.entity().downgrade();
+                                                .on_click(cx.listener(
+                                                    move |this, _, window, cx| {
+                                                        let view = cx.entity().downgrade();
 
-                                                    artwork_search::open(
-                                                        &this.store,
-                                                        album.clone(),
-                                                        artist.clone(),
-                                                        move |file, cx| {
-                                                            view.update(cx, |this, cx| {
-                                                                this.upload_artwork(vec![file], true, cx)
-                                                            })
-                                                            .ok();
-                                                        },
-                                                        window,
-                                                        cx,
-                                                    );
-                                                })),
+                                                        artwork_search::open(
+                                                            &this.store,
+                                                            album.clone(),
+                                                            artist.clone(),
+                                                            move |file, cx| {
+                                                                view.update(cx, |this, cx| {
+                                                                    this.upload_artwork(
+                                                                        vec![file],
+                                                                        true,
+                                                                        cx,
+                                                                    )
+                                                                })
+                                                                .ok();
+                                                            },
+                                                            window,
+                                                            cx,
+                                                        );
+                                                    },
+                                                )),
                                         )
                                     }),
                             ),

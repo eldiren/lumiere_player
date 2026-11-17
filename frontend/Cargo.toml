@@ -25,13 +25,15 @@ mdns-sd = "0.21.4"
 # Local filtering of the media list: Unicode case folding and diacritic normalization.
 nucleo-matcher = "0.3.1"
 percent-encoding = "2.3.2"
+regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 # Checking downloaded app updates against the digest GitHub publishes for each asset.
 sha2 = "0.10.9"
 smallvec = "1.16.2"
 tungstenite = "0.30.0"
-ureq = { version = "2", features = ["json", "cookies"] }
+ureq = { version = "2", features = ["json", "cookies", "socks-proxy"] }
+url = "2.5.8"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 cpal = { version = "0.18.2", features = ["pulseaudio"] }
