@@ -1,6 +1,6 @@
 [package]
 name = "lumiere-player"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2024"
 
 [features]
@@ -34,6 +34,8 @@ smallvec = "1.16.2"
 tungstenite = "0.30.0"
 ureq = { version = "2", features = ["json", "cookies", "socks-proxy"] }
 url = "2.5.8"
+# Local subtitle generation (whisper.cpp, built from source: needs CMake and a C++ compiler).
+whisper-rs = "0.16.0"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 cpal = { version = "0.18.2", features = ["pulseaudio"] }
@@ -63,6 +65,8 @@ objc2-core-media = "0.3"
 objc2-core-video = "0.3"
 objc2-foundation = "0.3"
 objc2-media-player = "0.3"
+# Whisper on the GPU through Metal.
+whisper-rs = { version = "0.16.0", features = ["metal"] }
 
 [target.'cfg(windows)'.build-dependencies]
 # build.rs: the executable's icon, generated from assets/appIcon.png, and version info.

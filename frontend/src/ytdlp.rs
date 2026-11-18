@@ -262,7 +262,7 @@ fn agent() -> ureq::Agent {
 
 // Download a binary next to the old one and swap it in, so a failed or interrupted download
 // never leaves the app without a working copy. Progress is reported in whole percents.
-fn download_binary(
+pub(crate) fn download_binary(
     url: &str,
     target: &Path,
     gzipped: bool,

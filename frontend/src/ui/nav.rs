@@ -302,7 +302,7 @@ impl Render for NavBar {
         let pending = state.pending_mutations();
         let failed = state.failed_mutations().len();
         let syncing = state.syncing_mutations;
-        let transfers = state.transfers.len();
+        let transfers = state.transfers.len() + state.transcriptions.len();
 
         let act = |action: fn(&mut Store, &mut Context<Store>)| {
             let store = store.clone();

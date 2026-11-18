@@ -9,6 +9,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::progress::Progress;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{Disableable as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -23,6 +24,7 @@ use super::{Choice, artwork_search};
 use crate::gql;
 use crate::model::{Media, TransferFollowUp, media_type, position_type, role, update_type};
 use crate::store::{Store, ToastKind};
+use crate::transcribe::{self, MODELS};
 use crate::ui::tags::{TagsInput, TagsOptions, tags_of};
 use crate::ui::{artwork, fallback_art, icon_button, palette};
 use crate::util::{SUBTITLE_FALLBACK_LANG, subtitle_file_name};
@@ -202,6 +204,8 @@ pub struct EditDialog {
     recursive: bool,
     new_field: Entity<InputState>,
     subtitle_lang: Entity<InputState>,
+    /// The Whisper model subtitles are generated with.
+    subtitle_model: Choice,
     grabbing_art: bool,
     grabbing_thumbnail: bool,
     _subscriptions: Vec<Subscription>,
@@ -338,6 +342,12 @@ impl EditDialog {
             recursive: false,
             new_field,
             subtitle_lang: cx.new(|cx| InputState::new(window, cx).default_value(lang)),
+            subtitle_model: Choice::new(
+                &MODELS.map(|m| (m.label, m.id)),
+                transcribe::default_model(),
+                window,
+                cx,
+            ),
             grabbing_art: false,
             grabbing_thumbnail: false,
             art_list: first.artwork.clone(),
@@ -657,42 +667,37 @@ impl EditDialog {
 
             cx.update(|_, cx| {
                 store.update(cx, |store, cx| {
-                    store.query(
-                        gql::CREATE_SUBTITLE_URLS,
-                        json!({ "fileNames": [name.clone()] }),
-                        cx,
-                        move |store, result, cx| {
-                            let url = result.ok().and_then(|d| {
-                                d["createSubtitleUrls"][0].as_str().map(str::to_string)
-                            });
-
-                            let Some(url) = url else {
-                                store.toast(
-                                    ToastKind::Error,
-                                    "Could not start the subtitle upload",
-                                    cx,
-                                );
-                                return;
-                            };
-
-                            // The metadata is written once the upload lands; the path is
-                            // bucket-relative and the API prefixes it on read.
-                            store.add_upload(
-                                file,
-                                url,
-                                TransferFollowUp::Subtitle {
-                                    media_ids,
-                                    subtitle: format!("/subtitles/{name}"),
-                                },
-                                cx,
-                            );
-                        },
-                    );
+                    store.upload_subtitle(file, name, media_ids, cx)
                 });
             })
             .ok();
         })
         .detach();
+    }
+
+    // Queue local transcription for every video being edited. The jobs run in the
+    // background from the notifications drawer, and each result is uploaded as that item's
+    // subtitle, whether or not this dialog is still open.
+    fn generate_subtitle(&mut self, cx: &mut Context<Self>) {
+        let lang = self.subtitle_lang.read(cx).value().trim().to_string();
+        let lang = if lang.is_empty() {
+            "auto".to_string()
+        } else {
+            lang
+        };
+        let model = self.subtitle_model.value(cx);
+        let videos: Vec<Media> = self
+            .store
+            .read(cx)
+            .edit_media
+            .iter()
+            .filter(|m| m.media_type == media_type::VIDEO_TRACK)
+            .cloned()
+            .collect();
+
+        self.store.update(cx, |store, cx| {
+            store.queue_transcriptions(videos, &lang, &model, cx)
+        });
     }
 }
 
@@ -784,6 +789,79 @@ impl Render for EditDialog {
             .find(|f| f.name == "artist")
             .map(|f| f.input.read(cx).value().to_string())
             .unwrap_or_default();
+
+        // ---- subtitle generation: a progress bar while this item is being transcribed,
+        // otherwise the model picker
+        let pending = self
+            .store
+            .read(cx)
+            .transcriptions
+            .iter()
+            .find(|t| t.media.id == media.id && t.state.is_pending())
+            .map(|t| (t.id.clone(), t.state.describe()));
+
+        let generator = match pending {
+            Some((job_id, (label, fraction))) => h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_muted)
+                                .child(format!("{label} It keeps going if you close this.")),
+                        )
+                        .child(
+                            Progress::new("subtitle-progress").value(fraction.unwrap_or(0.) * 100.),
+                        ),
+                )
+                .child(
+                    Button::new("subtitle-cancel")
+                        .small()
+                        .label("Cancel")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.store
+                                .update(cx, |store, cx| store.cancel_transcription(&job_id, cx))
+                        })),
+                )
+                .into_any_element(),
+            None => {
+                let model = self.subtitle_model.value(cx);
+                let hint = MODELS
+                    .iter()
+                    .find(|m| m.id == model && !transcribe::model_downloaded(m.id))
+                    .map(|m| format!("Downloads {} MB on first use", m.size_mb))
+                    .unwrap_or_else(|| "Runs on this computer".to_string());
+
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().w(px(260.)).child(self.subtitle_model.element()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(hint),
+                    )
+                    .child(
+                        Button::new("subtitle-generate")
+                            .small()
+                            .icon(Icon::new(IconName::Captions))
+                            .label("Generate")
+                            .tooltip(
+                                "Transcribe the audio locally, in the background, and upload \
+                                 it as the subtitle. Language \"auto\" detects it.",
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.generate_subtitle(cx))),
+                    )
+                    .into_any_element()
+            }
+        };
 
         // ---- metadata rows
         let rows: Vec<_> = self
@@ -1154,6 +1232,7 @@ impl Render for EditDialog {
                                             })),
                                     ),
                             )
+                            .child(div().pt_2().child(generator))
                     })
                     .child(rule())
                     .child(

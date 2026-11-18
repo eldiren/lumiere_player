@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::{Store, ToastKind};
 use crate::api::{ApiError, request_url};
+use crate::gql;
 use crate::model::{Transfer, TransferFollowUp, TransferKind, update_type};
 use crate::util::{content_type_for, new_id, server_rel_path};
 
@@ -108,6 +109,43 @@ impl Store {
         });
 
         self.pump_transfers(cx);
+    }
+
+    /// Upload a WebVTT file as the subtitle of `media_ids`, stored under `name` in the
+    /// bucket's subtitles folder. The media's `subtitle` metadata is written once it lands.
+    pub fn upload_subtitle(
+        &mut self,
+        file: PathBuf,
+        name: String,
+        media_ids: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.query(
+            gql::CREATE_SUBTITLE_URLS,
+            json!({ "fileNames": [name.clone()] }),
+            cx,
+            move |store, result, cx| {
+                let url = result
+                    .ok()
+                    .and_then(|d| d["createSubtitleUrls"][0].as_str().map(str::to_string));
+
+                let Some(url) = url else {
+                    store.toast(ToastKind::Error, "Could not start the subtitle upload", cx);
+                    return;
+                };
+
+                // The path is bucket-relative; the API prefixes it on read.
+                store.add_upload(
+                    file,
+                    url,
+                    TransferFollowUp::Subtitle {
+                        media_ids,
+                        subtitle: format!("/subtitles/{name}"),
+                    },
+                    cx,
+                );
+            },
+        );
     }
 
     pub fn remove_transfer(&mut self, id: &str, cx: &mut Context<Self>) {

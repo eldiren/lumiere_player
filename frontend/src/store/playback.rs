@@ -433,18 +433,26 @@ impl Store {
         self.get_media(media_id, true, false, cx);
     }
 
-    fn load_source(&mut self, media: &Media, cx: &mut Context<Self>) {
-        // Play the downloaded copy from disk when there is one, otherwise stream it.
+    /// Where an item's media can be read from, and whether that is a file on disk: the
+    /// downloaded copy when there is one, otherwise the stream. Empty when it has neither.
+    pub fn media_source(&mut self, media: &Media, cx: &mut Context<Self>) -> (String, bool) {
         let local = self.resolve_local_media(&media.id, cx);
         let remote = media.meta_str("location");
 
-        let (source, is_file) = if !local.is_empty() {
+        if !local.is_empty() {
             (local, true)
         } else if let Some(path) = local_path(&remote) {
             (path, true)
+        } else if remote.is_empty() {
+            (String::new(), false)
         } else {
             (request_url(&remote), false)
-        };
+        }
+    }
+
+    fn load_source(&mut self, media: &Media, cx: &mut Context<Self>) {
+        // Play the downloaded copy from disk when there is one, otherwise stream it.
+        let (source, is_file) = self.media_source(media, cx);
 
         let state = &mut self.player_state;
         state.loaded = false;

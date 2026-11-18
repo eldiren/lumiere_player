@@ -24,7 +24,8 @@ use gpui_kit::{
 
 use super::{icon_button, palette};
 use crate::gql;
-use crate::store::{Store, ToastKind};
+use crate::store::{Store, ToastKind, TranscriptionState};
+use crate::transcribe;
 use crate::updater::{UpdateState, Updater};
 use crate::util::{from_now, plural};
 use crate::ytdlp::YtDlp;
@@ -462,8 +463,9 @@ impl Render for Transfers {
         let colors = palette(cx);
         let store = self.store.clone();
         let transfers = self.store.read(cx).transfers.clone();
+        let transcriptions = self.store.read(cx).transcriptions.clone();
 
-        if transfers.is_empty() {
+        if transfers.is_empty() && transcriptions.is_empty() {
             return div()
                 .p_4()
                 .text_color(colors.text)
@@ -475,6 +477,99 @@ impl Render for Transfers {
             .id("transfers")
             .size_full()
             .overflow_y_scroll()
+            .children(transcriptions.into_iter().map(|job| {
+                let id = job.id.clone();
+                let (label, fraction) = job.state.describe();
+                let failed = matches!(job.state, TranscriptionState::Failed(_));
+
+                let action =
+                    |name: &str,
+                     icon: IconName,
+                     tip: &'static str,
+                     run: fn(&mut Store, &str, &mut Context<Store>)| {
+                        let store = store.clone();
+                        let id = id.clone();
+
+                        icon_button(SharedString::from(format!("{name}-{id}")), icon)
+                            .tooltip(tip)
+                            .on_click(move |_, _, cx| {
+                                store.update(cx, |store, cx| run(store, &id, cx))
+                            })
+                    };
+
+                let status = div()
+                    .flex_1()
+                    .text_xs()
+                    .text_color(if failed {
+                        colors.danger
+                    } else {
+                        colors.text_muted
+                    })
+                    .child(label);
+
+                let body = match &job.state {
+                    TranscriptionState::Queued | TranscriptionState::Running(_) => v_flex()
+                        .gap_1()
+                        .child(h_flex().gap_2().items_center().child(status).child(action(
+                            "cancel-sub",
+                            IconName::X,
+                            "Cancel",
+                            |store, id, cx| store.cancel_transcription(id, cx),
+                        )))
+                        .when_some(fraction, |this, fraction| {
+                            this.child(
+                                Progress::new(SharedString::from(format!("sub-progress-{id}")))
+                                    .value(fraction * 100.),
+                            )
+                        })
+                        .into_any_element(),
+                    TranscriptionState::Done => h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(status)
+                        .child(action(
+                            "remove-sub",
+                            IconName::X,
+                            "Remove",
+                            |store, id, cx| store.remove_transcription(id, cx),
+                        ))
+                        .into_any_element(),
+                    TranscriptionState::Failed(_) | TranscriptionState::Cancelled => h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(status)
+                        .child(action(
+                            "retry-sub",
+                            IconName::RefreshCw,
+                            "Retry",
+                            |store, id, cx| store.retry_transcription(id, cx),
+                        ))
+                        .child(action(
+                            "remove-sub",
+                            IconName::X,
+                            "Remove",
+                            |store, id, cx| store.remove_transcription(id, cx),
+                        ))
+                        .into_any_element(),
+                };
+
+                v_flex()
+                    .p_2()
+                    .gap_1()
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .text_center()
+                            .text_color(colors.text)
+                            .child(format!(
+                                "Subtitles for {} ({})",
+                                job.media.name,
+                                transcribe::model_label(&job.model)
+                            )),
+                    )
+                    .child(body)
+            }))
             .children(transfers.into_iter().map(|transfer| {
                 let id = transfer.id.clone();
 

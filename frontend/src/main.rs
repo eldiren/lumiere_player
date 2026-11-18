@@ -13,6 +13,7 @@ mod player;
 mod remote;
 mod settings;
 mod store;
+mod transcribe;
 mod ui;
 mod updater;
 mod util;
@@ -297,6 +298,7 @@ fn main() {
 
             register_actions(store.clone(), window, cx);
             ytdlp::YtDlp::init(store.clone(), cx);
+            transcribe::init();
             updater::Updater::init(store.clone(), cx);
 
             #[cfg(feature = "ui-driver")]

@@ -7,6 +7,7 @@ mod artwork;
 mod mutations;
 mod playback;
 mod scrub_thumbs;
+mod transcriptions;
 mod transfers;
 
 use std::collections::{HashMap, HashSet};
@@ -31,6 +32,7 @@ use crate::util::Cue;
 
 pub use playback::PlayerState;
 pub use scrub_thumbs::ScrubPreview;
+pub use transcriptions::{Transcription, TranscriptionState};
 pub use transfers::ActiveTransfer;
 
 const PROBE_MIN_DELAY: Duration = Duration::from_secs(5);
@@ -134,6 +136,10 @@ pub struct Store {
 
     pub transfers: Vec<Transfer>,
     active_transfer: Option<ActiveTransfer>,
+    /// Subtitle generation jobs, shown in the notifications drawer.
+    pub transcriptions: Vec<Transcription>,
+    /// The id of the job running now.
+    active_transcription: Option<String>,
 
     pub syncing_mutations: bool,
     flushing: bool,
@@ -205,6 +211,8 @@ impl Store {
             last_source_id: String::new(),
             transfers: Vec::new(),
             active_transfer: None,
+            transcriptions: Vec::new(),
+            active_transcription: None,
             syncing_mutations: false,
             flushing: false,
             retry_task: None,
