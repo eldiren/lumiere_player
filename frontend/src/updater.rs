@@ -91,7 +91,7 @@ impl Install {
         }
     }
 
-    /// The end of the release asset this copy wants, e.g. "-0.7.3-x86_64.AppImage". The
+    /// The end of the release asset this copy wants, e.g. "-ver-x86_64.AppImage". The
     /// prefix is left out on purpose: GitHub turns the space in "Lumiere Player" into a dot.
     fn asset_suffix(&self, version: &str) -> String {
         let arch = std::env::consts::ARCH;
@@ -435,7 +435,7 @@ fn lookup(base: &str, install: Option<&Install>) -> Result<Lookup, String> {
         return Ok(Lookup::UpToDate);
     }
 
-    // Tagged "v0.7.3", or plain "0.7.3".
+    // Tagged "v<ver>", or plain "ver".
     let mut release = None;
     for tag in [format!("v{version}"), version.clone()] {
         let url = format!("https://api.github.com/repos/{REPO}/releases/tags/{tag}");

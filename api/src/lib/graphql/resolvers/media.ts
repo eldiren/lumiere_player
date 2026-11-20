@@ -30,6 +30,7 @@ import {
   safePathSegment,
   type ListenBrainzTrackDictType
 } from "$lib/server/util/media";
+import { buildFuzzyQuery, nameWordsFilter, rankDocuments, tokenize } from "$lib/server/util/search";
 
 import {
   Resolver,
@@ -57,48 +58,11 @@ const parseVal = (val: unknown) => {
   return val;
 };
 
-const FUZZY_ALPHABET = "abcdefghijklmnopqrstuvwxyz".split("");
-// Only words this long or longer get expanded — short tokens generate mostly
-// noise and few real typos.
-const FUZZY_MIN_LEN = 4;
-
-// Every string within edit distance 1 of `term`: deletions, transpositions,
-// single-character replacements and insertions. Mongo's $text search has no
-// native typo tolerance, so we approximate it by OR-ing these into the query.
-const editVariants = (term: string): string[] => {
-  const variants = new Set<string>();
-
-  for (let i = 0; i <= term.length; i++) {
-    const left = term.slice(0, i);
-    const right = term.slice(i);
-
-    if (right) variants.add(left + right.slice(1)); // deletion
-    if (right.length > 1) variants.add(left + right[1] + right[0] + right.slice(2)); // transposition
-
-    for (const c of FUZZY_ALPHABET) {
-      if (right) variants.add(left + c + right.slice(1)); // replacement
-      variants.add(left + c + right); // insertion
-    }
-  }
-
-  variants.delete(term);
-  return [...variants];
-};
-
-// Expand a raw query into a typo-tolerant $text search string: each term is
-// OR-ed together with its edit-distance-1 variants. Exact matches still rank
-// highest via textScore, so the variants only surface results when nothing
-// better exists.
-const buildFuzzyQuery = (query: string): string => {
-  const out = new Set<string>();
-
-  for (const term of query.toLowerCase().split(/\s+/).filter(Boolean)) {
-    out.add(term);
-    if (term.length >= FUZZY_MIN_LEN) for (const v of editVariants(term)) out.add(v);
-  }
-
-  return [...out].join(" ");
-};
+// Upper bound on documents pulled from Mongo per retrieval query before
+// rankDocuments() re-orders them. Pagination happens after ranking.
+const SEARCH_CANDIDATES = 500;
+// Only the fields rankDocuments() reads; the page itself is re-fetched in full.
+const SEARCH_PROJECTION = { name: 1, tags: 1, metadata: 1, description: 1, bookmarks: 1 } as const;
 
 const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
   const nameIdx = updates.findIndex((d) => d.name === "name");
@@ -492,35 +456,63 @@ export class MediaResolvers {
     const trimmedQuery = query.trim();
     const aclQuery = authCheck(context.locals.user);
 
-    // Full-document text search against the wildcard text index ($** -> "text"
-    // on the Media model): every string field in the document is considered,
-    // and we project + sort by the computed relevance score so the closest
-    // matches are returned first.
-    const runTextSearch = (search: string) =>
-      MediaModel.find(
-        { $text: { $search: search }, acl: aclQuery },
-        { score: { $meta: "textScore" } }
-      )
-        .sort({ score: { $meta: "textScore" } })
+    let media: Media[] = [];
+
+    if (!trimmedQuery) {
+      media = await MediaModel.find({ acl: aclQuery })
         .skip(offset)
         .limit(limit)
         .populate("parents.parent");
+    } else {
+      // Retrieval: Mongo only gathers candidates; ranking happens in rankDocuments()
+      // (Meilisearch-style rules — see util/search.ts). textScore order is kept as
+      // the final tie-breaker since the ranker's sort is stable.
+      type Candidate = Pick<
+        Media,
+        "_id" | "name" | "tags" | "metadata" | "description" | "bookmarks"
+      >;
 
-    // First pass uses the exact terms (precise, fast). If that returns fewer
-    // than a full page, retry with typo-tolerant edit-distance variants so
-    // misspellings still match — exact hits stay on top via textScore.
-    let media = trimmedQuery
-      ? await runTextSearch(trimmedQuery)
-      : await MediaModel.find({ acl: aclQuery })
-          .skip(offset)
-          .limit(limit)
-          .populate("parents.parent");
+      const textCandidates = (search: string) =>
+        MediaModel.find(
+          { $text: { $search: search }, acl: aclQuery },
+          { ...SEARCH_PROJECTION, score: { $meta: "textScore" } }
+        )
+          .sort({ score: { $meta: "textScore" } })
+          .limit(SEARCH_CANDIDATES)
+          .lean<Candidate[]>();
 
-    if (trimmedQuery && media.length < limit) {
-      const fuzzyQuery = buildFuzzyQuery(trimmedQuery);
-      const exactTerms = trimmedQuery.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+      const nameFilter = nameWordsFilter(trimmedQuery);
 
-      if (fuzzyQuery !== exactTerms) media = await runTextSearch(fuzzyQuery);
+      const [exact, byName] = await Promise.all([
+        textCandidates(trimmedQuery),
+        nameFilter
+          ? MediaModel.find({ ...nameFilter, acl: aclQuery }, SEARCH_PROJECTION)
+              .limit(SEARCH_CANDIDATES)
+              .lean<Candidate[]>()
+          : Promise.resolve([] as Candidate[])
+      ]);
+
+      const candidates = new Map<string, Candidate>();
+      for (const c of [...byName, ...exact]) candidates.set(String(c._id), c);
+
+      // Typo tolerance: only widen to edit-distance variants when the exact pass
+      // can't fill the requested page. Merged, not substituted — the ranker
+      // penalises typo matches, so exact hits stay on top.
+      if (candidates.size < offset + limit) {
+        const fuzzyQuery = buildFuzzyQuery(trimmedQuery);
+        if (fuzzyQuery !== tokenize(trimmedQuery).join(" ")) {
+          for (const c of await textCandidates(fuzzyQuery))
+            if (!candidates.has(String(c._id))) candidates.set(String(c._id), c);
+        }
+      }
+
+      const pageIds = rankDocuments([...candidates.values()], trimmedQuery)
+        .slice(offset, offset + limit)
+        .map((c) => String(c._id));
+
+      const pageDocs = await MediaModel.find({ _id: { $in: pageIds } }).populate("parents.parent");
+      const byId = new Map(pageDocs.map((d) => [String(d._id), d]));
+      media = pageIds.map((id) => byId.get(id)).filter((d): d is NonNullable<typeof d> => !!d);
     }
 
     if (youtube) {
