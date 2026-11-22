@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { File, UploadType } from "expo-file-system";
 import { useAppProvider } from "./AppProvider";
 import { useStore } from "@/components/AppStore";
-import { ensureParentDir, localFile, localRelPath } from "@/utils";
+import { ensureParentDir, localFile, localRelPath, storageAuthHeaders } from "@/utils";
 import NotificationItem from "./AppNotificationItem";
 
 const AppNotification: React.FC = () => {
@@ -133,6 +133,7 @@ const AppNotification: React.FC = () => {
               if (destination.exists) destination.delete();
 
               const downloadTask = File.createDownloadTask(notification.url, destination, {
+                headers: storageAuthHeaders(notification.url),
                 onProgress: ({ bytesWritten, totalBytes }) => {
                   editNotification(nId, {
                     loaded: bytesWritten,

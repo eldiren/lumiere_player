@@ -312,7 +312,11 @@ impl Store {
 
                 // `location` is the relative path used for the on-disk target; the same
                 // helper resolves it at play time, so the two always agree.
-                let location = server_rel_path(&transfer.url, &self.settings.storage_url);
+                let location = server_rel_path(
+                    &transfer.url,
+                    &self.settings.storage_prefix,
+                    &self.settings.storage_url,
+                );
                 let target = Path::new(&root).join(location);
                 let url = request_url(&transfer.url);
 

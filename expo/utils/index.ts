@@ -16,3 +16,4 @@ export const getCoverArt = (media: MediaItemType) => {
   else if (media.mediaType === MediaType.VIDEO) return Image.resolveAssetSource(UnknownVideo).uri;
   else return Image.resolveAssetSource(UnknownCollection).uri;
 };
+export * from "./storageAuth";

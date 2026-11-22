@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import Loki from "lokijs";
+import { MMKV } from "react-native-mmkv";
 import { MediaItemType } from "@/interfaces/types";
 
 // Downloaded media mirrors the server's path layout under this subfolder of the app's
@@ -12,15 +13,31 @@ import { MediaItemType } from "@/interfaces/types";
 //      Rebuilding from the current `Paths.document` avoids that entirely.
 export const MEDIA_DIR = "media";
 
-// The API serves files as `${STORAGE_URL}/media/<relative-path>` (see
-// api/src/lib/server/util/media.ts `addLocation`). Everything after the first `/media/`
-// is the server-relative path we mirror locally.
+const preferences = new MMKV({ id: "player-preferences" });
+
+// `${STORAGE_URL}/<bucket>` as reported by the API's `storagePrefix` query (fetched in
+// AppProvider). Cached in MMKV so offline playback can still resolve downloads.
+export const STORAGE_PREFIX_KEY = "storagePrefix";
+export const setStoragePrefix = (prefix: string) =>
+  preferences.set(STORAGE_PREFIX_KEY, prefix.replace(/\/+$/, ""));
+
+// Used before the prefix is known (or against an older API): the default bucket name.
+const DEFAULT_BUCKET_MARKER = "/media/";
+
+// The API serves files as `${STORAGE_URL}/<bucket>/<relative-path>` (see
+// api/src/lib/server/util/media.ts `addLocation`). Everything after that prefix is the
+// server-relative path we mirror locally.
 export const serverRelPath = (remoteUrl: string): string | null => {
   if (!remoteUrl) return null;
-  const marker = "/media/";
-  const idx = remoteUrl.indexOf(marker);
-  if (idx === -1) return null;
-  const raw = remoteUrl.slice(idx + marker.length).split(/[?#]/)[0];
+  const prefix = preferences.getString(STORAGE_PREFIX_KEY);
+  let start: number;
+  if (prefix && remoteUrl.startsWith(prefix)) start = prefix.length;
+  else {
+    const idx = remoteUrl.indexOf(DEFAULT_BUCKET_MARKER);
+    if (idx === -1) return null;
+    start = idx + DEFAULT_BUCKET_MARKER.length - 1;
+  }
+  const raw = remoteUrl.slice(start).replace(/^\/+/, "").split(/[?#]/)[0];
   if (!raw) return null;
   return raw
     .split("/")

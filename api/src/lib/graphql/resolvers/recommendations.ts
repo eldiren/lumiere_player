@@ -3,6 +3,7 @@ import { PlayDataModel } from "$lib/server/models/PlayData";
 import type { Context } from "$lib/server/models/User";
 import { authCheck } from "$lib/server/util/check-auth";
 import { addLocation, MediaType } from "$lib/server/util/media";
+import { storagePrefix } from "$lib/server/util/storage";
 import { env } from "$env/dynamic/private";
 import axios from "axios";
 import mongoose from "mongoose";
@@ -319,7 +320,7 @@ export class RecommendationsResolvers {
           name: a._id,
           mediaType: MediaType.ALBUM,
           artist: a._id,
-          artwork: a.artwork?.length ? `${env.STORAGE_URL}/media${a.artwork[0]}` : undefined
+          artwork: a.artwork?.length ? `${storagePrefix()}${a.artwork[0]}` : undefined
         }),
         // Artists aren't navigable documents, so treat as display-only.
         false,

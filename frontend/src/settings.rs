@@ -15,6 +15,10 @@ pub struct Settings {
     pub api_url: String,
     #[serde(rename = "storageUrl")]
     pub storage_url: String,
+    /// `${STORAGE_URL}/<bucket>` as reported by the API's `storagePrefix` query. Cached so
+    /// offline playback can still map media URLs to their downloaded paths.
+    #[serde(rename = "storagePrefix")]
+    pub storage_prefix: String,
     #[serde(rename = "localMediaDir")]
     pub media_dir: String,
     #[serde(rename = "listenBrainzToken")]

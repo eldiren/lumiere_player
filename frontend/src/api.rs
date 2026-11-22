@@ -192,11 +192,58 @@ impl Api {
         )
     }
 
-    pub fn get_bytes(&self, url: &str) -> Result<Vec<u8>, ApiError> {
-        let response = plain_agent()
-            .get(&request_url(url))
+    /// The `Cookie` header this session would send to `url`. The store matches cookies by
+    /// domain and path, so only the API's own host gets one — never a third-party URL.
+    fn cookie_header(&self, url: &str) -> Option<String> {
+        let parsed = url::Url::parse(url).ok()?;
+        let store = self.agent.cookie_store();
+        let pairs: Vec<String> = store
+            .get_request_values(&parsed)
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
+
+        (!pairs.is_empty()).then(|| pairs.join("; "))
+    }
+
+    /// Whether `url` is on the API's host, so it may be the authenticated `/files` route
+    /// (private bucket) and has to go through `resolve_storage_url` before a reader that
+    /// can't send the session cookie (the player, ffmpeg) opens it.
+    pub fn needs_auth(&self, url: &str) -> bool {
+        self.cookie_header(url).is_some()
+    }
+
+    /// The API serves a private bucket at `/files/<bucket>/<key>`: it checks the session and
+    /// redirects to a short-lived presigned URL. Make that request with the session cookie
+    /// and return where it points, so the bytes are then fetched without the cookie (it never
+    /// reaches the storage host). Any other URL, or a response that isn't a redirect, comes
+    /// back unchanged.
+    pub fn resolve_storage_url(&self, url: &str) -> Result<String, ApiError> {
+        let Some(cookie) = self.cookie_header(url) else {
+            return Ok(url.to_string());
+        };
+
+        let response = ureq::AgentBuilder::new()
+            .timeout(REQUEST_TIMEOUT)
+            .redirects(0)
+            .user_agent(concat!("LumierePlayer/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .get(url)
+            .set("Cookie", &cookie)
             .call()
-            .map_err(transport_error)?;
+            .map_err(|err| match err {
+                ureq::Error::Status(401, _) => ApiError::Auth,
+                err => transport_error(err),
+            })?;
+
+        match response.header("location") {
+            Some(location) if (300..400).contains(&response.status()) => Ok(location.to_string()),
+            _ => Ok(url.to_string()),
+        }
+    }
+
+    pub fn get_bytes(&self, url: &str) -> Result<Vec<u8>, ApiError> {
+        let url = self.resolve_storage_url(&request_url(url))?;
+        let response = plain_agent().get(&url).call().map_err(transport_error)?;
 
         let mut bytes = Vec::new();
         response
@@ -223,10 +270,8 @@ impl Api {
             fs::create_dir_all(parent).map_err(|err| ApiError::general(err.to_string()))?;
         }
 
-        let response = plain_agent()
-            .get(&request_url(url))
-            .call()
-            .map_err(transport_error)?;
+        let url = self.resolve_storage_url(&request_url(url))?;
+        let response = plain_agent().get(&url).call().map_err(transport_error)?;
 
         let total = response
             .header("content-length")

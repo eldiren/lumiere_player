@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 
 use super::{Store, ToastKind};
 use crate::api::request_url;
+
+/// The API signs `/files` redirects for an hour; refresh a little before that.
+const SIGNED_SOURCE_TTL: Duration = Duration::from_secs(50 * 60);
 use crate::model::{Media, RemoteCommand};
 use crate::now_playing::{NowPlaying, NowPlayingInfo};
 use crate::player::{ItemStatus, TimeControl, VideoFrame};
@@ -446,13 +449,82 @@ impl Store {
         } else if remote.is_empty() {
             (String::new(), false)
         } else {
-            (request_url(&remote), false)
+            let url = request_url(&remote);
+            (self.signed_source(&url).unwrap_or(url), false)
         }
+    }
+
+    /// The presigned URL a private-bucket stream URL redirects to, while it is still valid.
+    fn signed_source(&self, url: &str) -> Option<String> {
+        self.signed_sources
+            .get(url)
+            .filter(|(_, at)| at.elapsed() < SIGNED_SOURCE_TTL)
+            .map(|(signed, _)| signed.clone())
+    }
+
+    /// The player and ffmpeg can't send the session cookie, so a stream on the API's
+    /// authenticated `/files` route is first swapped for the presigned URL it redirects to,
+    /// then the item is loaded again. True while that is in flight.
+    fn sign_source(&mut self, media: &Media, cx: &mut Context<Self>) -> bool {
+        let remote = media.meta_str("location");
+        if remote.is_empty() || local_path(&remote).is_some() {
+            return false;
+        }
+
+        let url = request_url(&remote);
+        if self.signed_source(&url).is_some() || !self.api.needs_auth(&url) {
+            return false;
+        }
+
+        let api = self.api.clone();
+        let media_id = media.id.clone();
+        let resolve = {
+            let url = url.clone();
+            cx.background_spawn(async move { api.resolve_storage_url(&url) })
+        };
+
+        cx.spawn(async move |this, cx| {
+            let result = resolve.await;
+
+            this.update(cx, |this, cx| {
+                if this.current_media.id != media_id {
+                    return;
+                }
+
+                match result {
+                    Ok(signed) => {
+                        this.signed_sources.insert(url, (signed, Instant::now()));
+                        // `recover()` queues its resume point before this lands; keep it.
+                        let seek = this.player_state.pending_seek;
+                        let media = this.current_media.clone();
+                        this.load_source(&media, cx);
+                        this.player_state.pending_seek = seek;
+                    }
+                    Err(err) => {
+                        this.note_result(&Err(err), cx);
+                        this.player_state.errored = true;
+                    }
+                }
+
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+
+        true
     }
 
     fn load_source(&mut self, media: &Media, cx: &mut Context<Self>) {
         // Play the downloaded copy from disk when there is one, otherwise stream it.
         let (source, is_file) = self.media_source(media, cx);
+
+        if !is_file && self.sign_source(media, cx) {
+            self.player.clear();
+            self.player_state.has_source = false;
+            self.player_state.loaded = false;
+            return;
+        }
 
         let state = &mut self.player_state;
         state.loaded = false;
@@ -560,7 +632,11 @@ impl Store {
             return String::new();
         }
 
-        let rel = server_rel_path(&media.meta_str("location"), &self.settings.storage_url);
+        let rel = server_rel_path(
+            &media.meta_str("location"),
+            &self.settings.storage_prefix,
+            &self.settings.storage_url,
+        );
 
         // A path already stored for this item wins while it still resolves; otherwise fall
         // back to where a download of this item would have put the file.

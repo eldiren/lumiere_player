@@ -77,24 +77,34 @@ pub fn plural(count: usize) -> &'static str {
 }
 
 /// Downloads mirror the server's folder layout on disk: the API serves every file as
-/// `${STORAGE_URL}/media/<relative-path>` (see `addLocation` in
-/// `api/src/lib/server/util/media.ts`), so everything after that bucket segment is the path
-/// recreated under the local media directory. Deployments that don't carry the segment fall
-/// back to stripping the storage URL prefix.
+/// `${STORAGE_URL}/<bucket>/<relative-path>` (see `addLocation` in
+/// `api/src/lib/server/util/media.ts`), so everything after `storage_prefix` (that
+/// `${STORAGE_URL}/<bucket>` base, from the API's `storagePrefix` query) is the path
+/// recreated under the local media directory. Before the prefix is known, a `/media/`
+/// segment (the default bucket) is used; failing that, the storage URL is stripped.
 ///
 /// Both the downloader and the "is it already on disk?" check go through this, so the path
 /// a download writes to is exactly the one playback looks for later.
-pub fn server_rel_path(raw_url: &str, storage_url: &str) -> String {
+pub fn server_rel_path(raw_url: &str, storage_prefix: &str, storage_url: &str) -> String {
     if raw_url.is_empty() {
         return String::new();
     }
 
-    const BUCKET_MARKER: &str = "/media/";
+    const DEFAULT_BUCKET_MARKER: &str = "/media/";
 
-    let rel = match raw_url.find(BUCKET_MARKER) {
-        Some(idx) => raw_url[idx + BUCKET_MARKER.len()..].to_string(),
-        None if !storage_url.is_empty() => raw_url.replacen(storage_url, "", 1),
-        None => raw_url.to_string(),
+    let prefix = storage_prefix.trim_end_matches('/');
+
+    let rel = if !prefix.is_empty() && raw_url.starts_with(prefix) {
+        raw_url[prefix.len()..].trim_start_matches('/').to_string()
+    } else if let Some(idx) = raw_url.find(DEFAULT_BUCKET_MARKER) {
+        raw_url[idx + DEFAULT_BUCKET_MARKER.len()..].to_string()
+    } else if !storage_url.is_empty() {
+        raw_url
+            .replacen(storage_url, "", 1)
+            .trim_start_matches('/')
+            .to_string()
+    } else {
+        raw_url.to_string()
     };
 
     let rel = rel.split(['?', '#']).next().unwrap_or("").to_string();

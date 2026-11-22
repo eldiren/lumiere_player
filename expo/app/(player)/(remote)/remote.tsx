@@ -5,7 +5,7 @@ import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { MovingText } from "@/components/MovingText";
 import { useRemote } from "@/components/RemoteProvider";
 import { useIndicatorColor } from "@/hooks/useIndicatorColor";
-import { colors } from "@/utils";
+import { authSource, colors } from "@/utils";
 
 import {
   ActivityIndicator,
@@ -103,7 +103,7 @@ const RemoteScreen: React.FC = () => {
                 <Image
                   className="h-full w-full rounded"
                   style={{ resizeMode: "contain" }}
-                  source={{ uri: media.artwork }}
+                  source={authSource(media.artwork)}
                 />
               ) : (
                 <MaterialIcons name="music-note" size={96} color={colors.iconsZinc500} />

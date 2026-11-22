@@ -47,6 +47,12 @@ export const isFollowingQuery = gql`
   }
 `;
 
+export const storagePrefixQuery = gql`
+  query storagePrefix {
+    storagePrefix
+  }
+`;
+
 export const getUserInfoQuery = gql`
   query getUserInfo($username: String, $id: ID) {
     getUserInfo(username: $username, id: $id) {

@@ -5,7 +5,9 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useNotifications } from "@/hooks/useNotifications";
 import Loki from "lokijs";
 import { LokiExpoAdapter } from "@/utils/lokiExpoAdapter";
-import { resolveLocalMedia } from "@/utils";
+import { resolveLocalMedia, setStoragePrefix, storageAuthHeaders } from "@/utils";
+import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
+import { storagePrefixQuery } from "@/gql";
 import colors from "@/utils/tokens";
 import { ActivityIndicator } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
@@ -93,6 +95,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isOnline, setIsOnline] = useState(true);
   const [isOpenNotificationDrawer, setIsOpenNotificationDrawer] = useState(false);
   const notificationManager = useNotifications();
+  const { apiUrl, fetchGraphQL } = useFetchGraphQL();
+
+  // Learn which bucket the API serves media from, so downloads map remote URLs to the
+  // right local paths. Failures (offline, older API) keep the cached value.
+  useEffect(() => {
+    if (!isOnline || !apiUrl) return;
+    fetchGraphQL<{ storagePrefix: string }, undefined>(storagePrefixQuery)
+      .then((res) => {
+        if (res?.storagePrefix) setStoragePrefix(res.storagePrefix);
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline, apiUrl]);
 
   useEffect(() => {
     const db = new Loki("db.json", {
@@ -264,6 +279,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     player
       .replaceAsync({
         uri: `${location}`,
+        // A private bucket is served through the API's `/files` route, which needs the
+        // session cookie; local files and other hosts get no headers.
+        headers: storageAuthHeaders(location),
         metadata: {
           title: displayedMedia.name,
           artist: displayedMedia.metadata.find((e: any) => e.name === "artist")?.value,

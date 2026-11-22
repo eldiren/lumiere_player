@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FlatList, Image, View, Text, TouchableOpacity } from "react-native";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
-import { colors } from "@/utils";
+import { authSource, colors } from "@/utils";
 
 const AppSlider: React.FC<{
   data: string[];
@@ -25,7 +25,7 @@ const AppSlider: React.FC<{
             <View style={{ width }} className="items-center">
               <View style={{ width: imageSize, height: imageSize }}>
                 <Image
-                  source={{ uri: item }}
+                  source={authSource(item)}
                   style={{ width: imageSize, height: imageSize }}
                   resizeMode="contain"
                 />

@@ -133,6 +133,9 @@ pub struct Store {
     pub player_state: PlayerState,
     pub subtitles: Vec<Cue>,
     last_source_id: String,
+    /// Stream URL on the API's authenticated `/files` route -> the presigned URL it
+    /// redirects to, and when that was fetched (see `Api::resolve_storage_url`).
+    signed_sources: HashMap<String, (String, Instant)>,
 
     pub transfers: Vec<Transfer>,
     active_transfer: Option<ActiveTransfer>,
@@ -209,6 +212,7 @@ impl Store {
             player_state: PlayerState::new(volume),
             subtitles: Vec::new(),
             last_source_id: String::new(),
+            signed_sources: HashMap::new(),
             transfers: Vec::new(),
             active_transfer: None,
             transcriptions: Vec::new(),
@@ -540,6 +544,20 @@ impl Store {
                 && !user.id.is_empty()
             {
                 this.set_user(user);
+            }
+        });
+
+        // The bucket media is served from is server configuration, so learn it alongside
+        // the user. Older APIs without the query leave the cached value (or the `/media/`
+        // fallback in `server_rel_path`) in place.
+        self.request(gql::STORAGE_PREFIX, json!({}), cx, |this, result, _| {
+            if let Ok(data) = result
+                && let Some(prefix) = data["storagePrefix"].as_str()
+                && !prefix.is_empty()
+                && this.settings.storage_prefix != prefix
+            {
+                this.settings.storage_prefix = prefix.to_string();
+                this.settings.save();
             }
         });
     }

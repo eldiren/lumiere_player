@@ -47,6 +47,8 @@ export default $config({
         S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID!,
         S3_ACCESS_SECRET_KEY: process.env.S3_ACCESS_SECRET_KEY!,
         STORAGE_URL: process.env.STORAGE_URL!,
+        S3_BUCKET: process.env.S3_BUCKET ?? "media",
+        S3_PUBLIC_READ: process.env.S3_PUBLIC_READ ?? "true",
         ORIGIN: process.env.ORIGIN!,
         YOUTUBE_API: process.env.YOUTUBE_API!,
         SMTP_HOST: process.env.SMTP_HOST!,

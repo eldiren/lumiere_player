@@ -31,6 +31,7 @@ import {
   type ListenBrainzTrackDictType
 } from "$lib/server/util/media";
 import { buildFuzzyQuery, nameWordsFilter, rankDocuments, tokenize } from "$lib/server/util/search";
+import { makeS3Client, objectAcl, storageBucket, storagePrefix } from "$lib/server/util/storage";
 
 import {
   Resolver,
@@ -119,23 +120,15 @@ const buildMediaPath = (media: Media, updates: MediaUpdateInput[]) => {
 const moveObject = async (oldKey: string, newKey: string) => {
   if (oldKey === newKey) return;
 
-  const s3 = new S3Client({
-    region: "us-east-1",
-    endpoint: env.S3_ENDPOINT!,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: env.S3_ACCESS_KEY_ID!,
-      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-    }
-  });
+  const s3 = makeS3Client();
 
   try {
     await s3.send(
       new CopyObjectCommand({
-        Bucket: "media",
-        CopySource: `/media/${encodeURIComponent(oldKey.slice(1)).replace(/%2F/g, "/")}`,
+        Bucket: storageBucket(),
+        CopySource: `/${storageBucket()}/${encodeURIComponent(oldKey.slice(1)).replace(/%2F/g, "/")}`,
         Key: newKey.slice(1),
-        ACL: "public-read"
+        ...objectAcl()
       })
     );
   } catch (err) {
@@ -146,7 +139,7 @@ const moveObject = async (oldKey: string, newKey: string) => {
   try {
     await s3.send(
       new DeleteObjectCommand({
-        Bucket: "media",
+        Bucket: storageBucket(),
         Key: oldKey.slice(1)
       })
     );
@@ -158,37 +151,26 @@ const moveObject = async (oldKey: string, newKey: string) => {
   return true;
 };
 
-const makeS3Client = () =>
-  new S3Client({
-    region: "us-east-1",
-    endpoint: env.S3_ENDPOINT!,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: env.S3_ACCESS_KEY_ID!,
-      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-    }
-  });
-
 // Stored `location`/`artwork` values are relative paths ("/Music/.../x.mp3"); on read
-// addLocation() prefixes them with `${STORAGE_URL}/media`. Either form may reach here,
+// addLocation() prefixes them with `${STORAGE_URL}/<bucket>`. Either form may reach here,
 // so strip the prefix (if present) and the leading slash to recover the bucket key.
 const s3KeyFromPath = (p: string) => {
   if (!p) return "";
-  const prefix = `${env.STORAGE_URL}/media`;
+  const prefix = storagePrefix();
   let v = env.STORAGE_URL && p.startsWith(prefix) ? p.slice(prefix.length) : p;
   return v.replace(/^\/+/, "");
 };
 
 // Inverse of the `addLocation()` prefixing: a value read back by a client carries
-// `${STORAGE_URL}/media`, but the bucket-relative form is what belongs in the DB.
+// `${STORAGE_URL}/<bucket>`, but the bucket-relative form is what belongs in the DB.
 const stripStorageUrl = (p: unknown) => {
   if (typeof p !== "string" || !env.STORAGE_URL) return p;
-  const prefix = `${env.STORAGE_URL}/media`;
+  const prefix = storagePrefix();
   return p.startsWith(prefix) ? p.slice(prefix.length) : p;
 };
 
 const getS3Object = async (s3: S3Client, key: string) => {
-  const res = await s3.send(new GetObjectCommand({ Bucket: "media", Key: key }));
+  const res = await s3.send(new GetObjectCommand({ Bucket: storageBucket(), Key: key }));
   if (!res.Body) throw new Error(`Empty body for ${key}`);
   return Buffer.from(await res.Body.transformToByteArray());
 };
@@ -339,11 +321,11 @@ const writeMediaTags = async (media: Media) => {
   try {
     await s3.send(
       new PutObjectCommand({
-        Bucket: "media",
+        Bucket: storageBucket(),
         Key: key,
         Body: tagged,
         ContentType: "audio/mpeg",
-        ACL: "public-read"
+        ...objectAcl()
       })
     );
   } catch (err) {
@@ -416,6 +398,13 @@ class MediaInput {
 
 @Resolver()
 export class MediaResolvers {
+  // Public base (`${STORAGE_URL}/<bucket>`) that media/artwork/subtitle URLs are served
+  // under. Clients strip it to recover the bucket-relative path they mirror locally.
+  @Query(() => String)
+  storagePrefix() {
+    return storagePrefix();
+  }
+
   @Authorized()
   @Query(() => Media, { nullable: true })
   async getMedia(@Ctx() context: Context, @Arg("mediaID", () => ID) mediaID: string) {
@@ -581,19 +570,11 @@ export class MediaResolvers {
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
     const pUrls: string[] = [];
-    const s3 = new S3Client({
-      region: "us-east-1",
-      endpoint: env.S3_ENDPOINT!,
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-      }
-    });
+    const s3 = makeS3Client();
 
     for (const f of fileNames) {
       const cmd = new PutObjectCommand({
-        Bucket: "media",
+        Bucket: storageBucket(),
         Key: "newfiles/" + f,
         ContentType: f.endsWith("mp3") ? "audio/mpeg" : "video/mp4"
       });
@@ -612,21 +593,13 @@ export class MediaResolvers {
     @Arg("fileNames", () => [String], { nullable: "items" }) fileNames: string[]
   ) {
     const pUrls: string[] = [];
-    const s3 = new S3Client({
-      region: "us-east-1",
-      endpoint: env.S3_ENDPOINT!,
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: env.S3_ACCESS_KEY_ID!,
-        secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-      }
-    });
+    const s3 = makeS3Client();
 
     for (const f of fileNames) {
       const ext = f.split(".").pop()?.toLowerCase();
 
       const cmd = new PutObjectCommand({
-        Bucket: "media",
+        Bucket: storageBucket(),
         Key: "artwork/queue/" + f,
         // `image/jpg` isn't a real type; clients send `image/jpeg` for .jpg files.
         ContentType: `image/${ext === "jpg" ? "jpeg" : ext}`
@@ -650,7 +623,7 @@ export class MediaResolvers {
 
     for (const f of fileNames) {
       const cmd = new PutObjectCommand({
-        Bucket: "media",
+        Bucket: storageBucket(),
         Key: "subtitles/" + f,
         ContentType: "text/vtt"
       });

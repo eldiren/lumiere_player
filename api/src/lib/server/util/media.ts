@@ -1,11 +1,9 @@
-import { env } from "$env/dynamic/private";
 import mongoose from "mongoose";
 import { Media, MediaModel } from "$lib/server/models/Media";
 import { parseFromTokenizer, type IAudioMetadata } from "music-metadata";
-import https from "https";
-import { type IncomingHttpHeaders } from "http";
-import { S3Client } from "@aws-sdk/client-s3";
+import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import { makeTokenizer, type IS3Options } from "@tokenizer/s3";
+import { makeS3Client, storageBucket, storagePrefix } from "./storage";
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 
 export enum MediaType {
@@ -89,11 +87,11 @@ export const flattenMetadataQuery = [
 
 export const addLocation = (mediaList: Media[]) => {
   const media = mediaList.map((m) => {
-    m.artwork = m.artwork.map((v: string) => `${env.STORAGE_URL}/media${v}`);
+    m.artwork = m.artwork.map((v: string) => `${storagePrefix()}${v}`);
 
     for (let i = 0; i < m.metadata.length; i++) {
       if (m.metadata[i].name === "location")
-        m.metadata[i].value = `${env.STORAGE_URL}/media${m.metadata[i].value}`;
+        m.metadata[i].value = `${storagePrefix()}${m.metadata[i].value}`;
       // Subtitles uploaded through the app are stored bucket-relative ("/subtitles/x_en.vtt").
       // Entries typed in by hand may already be a full URL, so only prefix the relative form.
       else if (
@@ -101,7 +99,7 @@ export const addLocation = (mediaList: Media[]) => {
         typeof m.metadata[i].value === "string" &&
         m.metadata[i].value.startsWith("/")
       )
-        m.metadata[i].value = `${env.STORAGE_URL}/media${m.metadata[i].value}`;
+        m.metadata[i].value = `${storagePrefix()}${m.metadata[i].value}`;
     }
 
     return m;
@@ -207,42 +205,24 @@ export const isValidOrderKey = (key: string) => {
   }
 };
 
-const makeS3TestDataTokenizer = async (key: string, options: IS3Options) => {
-  const s3 = new S3Client({
-    endpoint: env.S3_ENDPOINT!,
-    credentials: {
-      accessKeyId: env.S3_ACCESS_KEY_ID!,
-      secretAccessKey: env.S3_ACCESS_SECRET_KEY!
-    }
-  });
+const makeS3TestDataTokenizer = async (key: string, options: IS3Options) =>
+  await makeTokenizer(makeS3Client(), { Bucket: storageBucket(), Key: key }, options);
 
-  return await makeTokenizer(
-    s3,
-    {
-      Bucket: "media",
-      Key: key
-    },
-    options
-  );
-};
-
-export const addMediaPost = async (req: Request, _res?: Response) => {
-  const mediaUrl = `${env.S3_ENDPOINT!}/${req.body.Key}`;
-  const location = req.body.Key.split("/").slice(1).join("/");
+// Called from the bucket's object-created webhook (`POST /upload`). `eventKey` is the
+// event's `Key`, which is `<bucket>/<object key>`. Everything is read through the
+// authenticated S3 client, so this works whether or not the bucket is public.
+export const addMediaPost = async (eventKey: string) => {
+  const location = eventKey.split("/").slice(1).join("/");
   const fileName = location.split("/").slice(-1)[0];
-  let headers: IncomingHttpHeaders;
+  let headers: { contentType?: string; contentLength?: number };
   let metadata: IAudioMetadata;
 
   try {
-    headers = await new Promise((resolve) => {
-      https.get(mediaUrl, (res) => {
-        resolve({
-          contentType: res.headers["Content-Type"],
-          contentLength: res.headers["Content-Length"]
-        });
-      });
-    });
-    const s3Tokenizer = await makeS3TestDataTokenizer(mediaUrl, { disableChunked: false });
+    const head = await makeS3Client().send(
+      new HeadObjectCommand({ Bucket: storageBucket(), Key: location })
+    );
+    headers = { contentType: head.ContentType, contentLength: head.ContentLength };
+    const s3Tokenizer = await makeS3TestDataTokenizer(location, { disableChunked: false });
 
     metadata = await parseFromTokenizer(s3Tokenizer);
   } catch (err) {
@@ -319,7 +299,7 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
   });
   metadataInput.push({
     name: "size",
-    value: parseInt(headers.contentLength as string)
+    value: headers.contentLength
   });
   metadataInput.push({
     name: "location",
@@ -329,8 +309,8 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
   metadataInput.push({
     name: "kind",
     value: (() => {
-      if (req.body.Key.endsWith("mp4")) return "MPEG-4 video file";
-      if (req.body.Key.endsWith("mp3")) return "MPEG audio file";
+      if (location.endsWith("mp4")) return "MPEG-4 video file";
+      if (location.endsWith("mp3")) return "MPEG audio file";
       return "";
     })()
   });
@@ -338,7 +318,7 @@ export const addMediaPost = async (req: Request, _res?: Response) => {
   const insertRes = await MediaModel.collection.insertOne({
     dateModified: new Date(),
     dateAdded: new Date(),
-    mediaType: req.body.Key.endsWith("mp3") ? MediaType.TRACK : MediaType.VIDEO,
+    mediaType: location.endsWith("mp3") ? MediaType.TRACK : MediaType.VIDEO,
     rating: 0,
     name: metadata?.common.title ? metadata?.common.title : fileName.split(".")[0],
     metadata: metadataInput,

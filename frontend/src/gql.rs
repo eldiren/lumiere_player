@@ -22,6 +22,8 @@ pub const REGISTER: &str = "mutation register($registerInput: RegisterInput!) { 
 
 pub const LOGOUT: &str = "mutation logout { logout }";
 
+pub const STORAGE_PREFIX: &str = "query storagePrefix { storagePrefix }";
+
 pub const GET_USER_INFO: &str = "query getUserInfo($username: String, $id: ID) { \
      getUserInfo(username: $username, id: $id) { _id username email profileimg isAdmin } }";
 
