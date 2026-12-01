@@ -73,6 +73,8 @@ struct Field {
     tags: Option<Entity<TagsInput>>,
     /// The description is edited as multi-line text.
     area: Option<Entity<TextareaState>>,
+    /// Boolean values are edited as a checkbox.
+    toggle: Option<bool>,
     input: Entity<InputState>,
     original: String,
     /// Added in this dialog rather than loaded from the item.
@@ -82,6 +84,10 @@ struct Field {
 
 impl Field {
     fn text(&self, cx: &App) -> String {
+        if let Some(on) = self.toggle {
+            return on.to_string();
+        }
+
         match (&self.tags, &self.area) {
             (Some(tags), _) => tags_of(tags, cx).join(", "),
             (None, Some(area)) => area.read(cx).value().to_string(),
@@ -203,6 +209,8 @@ pub struct EditDialog {
     permissions: Entity<TagsInput>,
     recursive: bool,
     new_field: Entity<InputState>,
+    /// The type a field added from "New Field" gets: text, list or toggle.
+    new_field_type: Choice,
     subtitle_lang: Entity<InputState>,
     /// The Whisper model subtitles are generated with.
     subtitle_model: Choice,
@@ -237,6 +245,7 @@ impl EditDialog {
                 name: name.to_string(),
                 tags,
                 area,
+                toggle: value.as_bool(),
                 input: cx.new(|cx| InputState::new(window, cx).default_value(text.clone())),
                 original: text,
                 added: false,
@@ -341,6 +350,12 @@ impl EditDialog {
             }),
             recursive: false,
             new_field,
+            new_field_type: Choice::new(
+                &[("Text", "text"), ("List", "list"), ("Toggle", "toggle")],
+                "text",
+                window,
+                cx,
+            ),
             subtitle_lang: cx.new(|cx| InputState::new(window, cx).default_value(lang)),
             subtitle_model: Choice::new(
                 &MODELS.map(|m| (m.label, m.id)),
@@ -390,20 +405,25 @@ impl EditDialog {
     fn add_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let raw = self.new_field.read(cx).value().trim().to_string();
 
-        // A leading "@" asks for a list-valued field.
-        let (name, is_list) = match raw.strip_prefix('@') {
-            Some(name) => (name.to_string(), true),
-            None => (raw, false),
+        // The type comes from the picker, or from a shortcut prefix on the name: "@" for a
+        // list, "?" for a toggle.
+        let (name, kind) = if let Some(name) = raw.strip_prefix('@') {
+            (name.to_string(), "list".to_string())
+        } else if let Some(name) = raw.strip_prefix('?') {
+            (name.to_string(), "toggle".to_string())
+        } else {
+            (raw, self.new_field_type.value(cx))
         };
 
         if !name.is_empty() && !self.fields.iter().any(|f| f.name == name) {
-            let tags = is_list
+            let tags = (kind == "list")
                 .then(|| cx.new(|cx| TagsInput::new(Vec::new(), list_options(&name), window, cx)));
 
             self.fields.push(Field {
                 name,
                 tags,
                 area: None,
+                toggle: (kind == "toggle").then_some(false),
                 input: cx.new(|cx| InputState::new(window, cx)),
                 original: String::new(),
                 added: true,
@@ -446,9 +466,10 @@ impl EditDialog {
                 continue;
             };
 
-            let value = match &field.tags {
-                Some(tags) => json!(tags_of(tags, cx)),
-                None => json!(text),
+            let value = match (&field.tags, field.toggle) {
+                (Some(tags), _) => json!(tags_of(tags, cx)),
+                (None, Some(on)) => json!(on),
+                (None, None) => json!(text),
             };
 
             updates.push(json!({ "name": field.name, "value": value, "edit": edit }));
@@ -888,6 +909,25 @@ impl Render for EditDialog {
                                     .child(name.clone()),
                             )
                             .child(match (&field.tags, &field.area) {
+                                _ if field.toggle.is_some() => {
+                                    let toggled = name.clone();
+                                    Checkbox::new(("meta-toggle", index))
+                                        .checked(field.toggle.unwrap_or(false))
+                                        .disabled(frozen || field.deleted)
+                                        .on_change(cx.listener(
+                                            move |this, checked: &bool, _, cx| {
+                                                if let Some(f) = this
+                                                    .fields
+                                                    .iter_mut()
+                                                    .find(|f| f.name == toggled)
+                                                {
+                                                    f.toggle = Some(*checked);
+                                                }
+                                                cx.notify();
+                                            },
+                                        ))
+                                        .into_any_element()
+                                }
                                 (Some(tags), _) => tags.clone().into_any_element(),
                                 (None, Some(area)) => Textarea::new(area)
                                     .h(px(120.))
@@ -1241,6 +1281,7 @@ impl Render for EditDialog {
                             .items_center()
                             .child(caption("Metadata"))
                             .child(div().w(px(200.)).child(Input::new(&self.new_field)))
+                            .child(div().w(px(110.)).child(self.new_field_type.element()))
                             .child(icon_button("add-field", IconName::Plus).on_click(
                                 cx.listener(|this, _, window, cx| this.add_field(window, cx)),
                             )),

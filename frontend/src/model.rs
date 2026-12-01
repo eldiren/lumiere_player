@@ -143,6 +143,11 @@ pub struct Media {
 }
 
 impl Media {
+    /// Flagged `adult: true` in its metadata.
+    pub fn is_adult(&self) -> bool {
+        self.meta("adult").and_then(Value::as_bool).unwrap_or(false)
+    }
+
     pub fn meta(&self, name: &str) -> Option<&Value> {
         self.metadata
             .iter()

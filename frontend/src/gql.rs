@@ -88,8 +88,8 @@ pub const CHANGE_RATING: &str = "mutation changeRating($mediaID: ID!, $rating: I
      parents { parent { _id mediaType name } order } rating } }";
 
 pub const SEARCH: &str = "query search($query: String!, $limit: Int!, $offset: Int!, \
-     $youtube: Boolean) { search(query: $query, limit: $limit, offset: $offset, \
-     youtube: $youtube) { _id name mediaType tags \
+     $youtube: Boolean, $adult: Boolean) { search(query: $query, limit: $limit, \
+     offset: $offset, youtube: $youtube, adult: $adult) { _id name mediaType tags \
      parents { parent { _id mediaType name } order } rating metadata { name value } \
      bookmarks { time note } artwork description } }";
 

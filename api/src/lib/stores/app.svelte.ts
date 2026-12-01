@@ -157,6 +157,11 @@ export const dbInitialized = writable(false);
 // importing, downloading and YouTube capture are desktop-only.
 export const listenBrainzToken = persisted("listenBrainzToken", "");
 export const playerVolume = persisted("playerVolume", 0.3);
+// Whether search results include media flagged `adult: true` in its metadata.
+export const showAdultContent = persisted("showAdultContent", false);
+
+const isAdult = (m: { metadata?: { name: string; value: unknown }[] }) =>
+  !!m.metadata?.some((e) => e.name === "adult" && e.value === true);
 
 export const activeView = persisted<"media" | "recommendations">(
   "activeView",
@@ -1644,10 +1649,13 @@ export class MediaListStore {
       .catch(() => toast.error("Could not add media"));
   };
   searchMedia = (vars: GetSearchResultsQueryVars) => {
+    const adult = get(showAdultContent);
+    vars = { ...vars, adult };
+
     if (!vars.offset) {
       const mItems = MediaListStore.mediaColl.find({ name: vars.query });
 
-      this.data = mItems;
+      this.data = adult ? mItems : mItems.filter((m) => !isAdult(m));
       this.fetching = false;
     }
 

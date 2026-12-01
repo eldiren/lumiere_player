@@ -103,6 +103,7 @@ const MediaEditInfo: React.FC = () => {
   const [recursive, setRecursive] = useState(false);
   const [newPermissions, setNewPermissions] = useState<string[]>([]);
   const [newMetadataName, setNewMetadataName] = useState("");
+  const [newMetadataType, setNewMetadataType] = useState("text");
   const [grabbingArt, setGrabbingArt] = useState(false);
   const [uploadingArt, setUploadingArt] = useState(false);
   const { user } = useAuthStore();
@@ -229,15 +230,26 @@ const MediaEditInfo: React.FC = () => {
   const handleInputAdd = () => {
     if (!newMetadataName) return;
 
-    // A leading "@" asks for a list field rather than a plain value.
-    const nemName =
-      newMetadataName.charAt(0) === "@" ? newMetadataName.substring(1) : newMetadataName;
+    // The type comes from the picker, or from a shortcut prefix on the name:
+    // "@" for a list, "?" for a toggle.
+    let nemName = newMetadataName.trim();
+    let type = newMetadataType;
+
+    if (nemName.charAt(0) === "@") {
+      type = "list";
+      nemName = nemName.substring(1);
+    } else if (nemName.charAt(0) === "?") {
+      type = "toggle";
+      nemName = nemName.substring(1);
+    }
+
+    if (!nemName) return;
 
     let nValues = { ...formValues };
     if (!nValues[nemName]) {
       nValues[nemName] = {
         name: nemName,
-        value: newMetadataName.charAt(0) === "@" ? [] : "",
+        value: type === "list" ? [] : type === "toggle" ? false : "",
         edit: MediaUpdateType.Add
       };
     }
@@ -430,6 +442,23 @@ const MediaEditInfo: React.FC = () => {
               placeholder={`Add ${name}`}
               minChars={3}
             />
+          </View>
+        );
+      else if (typeof m[1].value === "boolean")
+        mInput = (
+          <View className="flex-1 flex-row items-center gap-3 py-2">
+            <Checkbox
+              value={m[1].value}
+              onValueChange={(val) => handleInputChange(name, val)}
+              disabled={frozen}
+              color={m[1].value ? colors.iconsActive : undefined}
+            />
+            <Text
+              className={`flex-1 text-zinc-800 dark:text-zinc-200 ${
+                deleted ? "line-through" : "no-underline"
+              }`}>
+              {name}
+            </Text>
           </View>
         );
       else if (name === "description")
@@ -645,9 +674,7 @@ const MediaEditInfo: React.FC = () => {
             <Section title="Metadata">
               <View className="flex-row items-end gap-2">
                 <View className="flex-1">
-                  <Text className="text-xs text-zinc-500 dark:text-zinc-400">
-                    New field (prefix @ for a list)
-                  </Text>
+                  <Text className="text-xs text-zinc-500 dark:text-zinc-400">New field</Text>
                   <TextInput
                     className={styles.input}
                     placeholder="New Field"
@@ -658,6 +685,17 @@ const MediaEditInfo: React.FC = () => {
                     autoCapitalize="none"
                   />
                 </View>
+                <AppSelect
+                  className="w-28"
+                  label="Type"
+                  items={[
+                    { value: "text", label: "Text" },
+                    { value: "list", label: "List" },
+                    { value: "toggle", label: "Toggle" }
+                  ]}
+                  value={newMetadataType}
+                  onChange={setNewMetadataType}
+                />
                 <TouchableOpacity
                   className="mb-1 h-9 w-9 items-center justify-center rounded-full"
                   onPress={handleInputAdd}>

@@ -1312,7 +1312,7 @@ impl Store {
                 .db
                 .media
                 .values()
-                .filter(|m| m.name == query)
+                .filter(|m| m.name == query && (self.settings.show_adult || !m.is_adult()))
                 .map(|m| m.id.clone())
                 .collect();
             self.search.ended = false;
@@ -1331,7 +1331,12 @@ impl Store {
 
         self.request(
             gql::SEARCH,
-            json!({ "query": query, "limit": PAGE_SIZE, "offset": offset }),
+            json!({
+                "query": query,
+                "limit": PAGE_SIZE,
+                "offset": offset,
+                "adult": self.settings.show_adult
+            }),
             cx,
             move |this, result, cx| {
                 // A newer search replaced this one while it was in the air.

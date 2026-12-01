@@ -5,6 +5,7 @@ import Toast from "react-native-toast-message";
 import { useFetchGraphQL } from "@/hooks/useFetchGraphQL";
 import { useAppProvider } from "@/components/AppProvider";
 import { colors } from "@/utils";
+import { Checkbox } from "expo-checkbox";
 
 import {
   KeyboardAvoidingView,
@@ -18,7 +19,8 @@ import {
 
 const Preferences: React.FC = () => {
   const { apiUrl, setApiUrl } = useFetchGraphQL();
-  const { listenBrainzToken, setListenBrainzToken } = useFetchGraphQL();
+  const { listenBrainzToken, setListenBrainzToken, showAdultContent, setShowAdultContent } =
+    useFetchGraphQL();
   const { clearDatabase } = useAppProvider();
   const [localApiUrl, setLocalApiUrl] = useState(apiUrl);
   const [localListenBrainzToken, setLocalListenBrainzToken] = useState(listenBrainzToken);
@@ -92,6 +94,16 @@ const Preferences: React.FC = () => {
               }}>
               <MaterialIcons name="save" size={24} color={colors.iconsZinc500} />
             </TouchableOpacity>
+          </View>
+          <View className="flex flex-row items-center gap-3 px-5 py-2">
+            <Checkbox
+              value={showAdultContent}
+              onValueChange={setShowAdultContent}
+              color={showAdultContent ? colors.iconsActive : undefined}
+            />
+            <Text className="flex-1 text-lg text-zinc-800 dark:text-zinc-200">
+              Show adult content in search
+            </Text>
           </View>
           <TouchableOpacity
             className="mt-4 flex flex-row items-center justify-center gap-2 rounded-md border border-red-400 px-5 py-4"

@@ -483,7 +483,8 @@ export class MediaResolvers {
     @Arg("query", () => String) query: string,
     @Arg("limit", () => Int) limit: number,
     @Arg("offset", () => Int) offset: number,
-    @Arg("youtube", () => Boolean, { nullable: true }) youtube?: boolean
+    @Arg("youtube", () => Boolean, { nullable: true }) youtube?: boolean,
+    @Arg("adult", () => Boolean, { nullable: true }) adult?: boolean
   ) {
     if (!context.locals.user && !context.locals.session)
       throw new GraphQLError("Unauthorized, not logged in");
@@ -492,11 +493,16 @@ export class MediaResolvers {
 
     const trimmedQuery = query.trim();
     const aclQuery = authCheck(context.locals.user);
+    // Media flagged adult in its metadata stays out of results unless the client asks
+    // for it; clients that don't send the flag get it hidden.
+    const adultQuery = adult
+      ? {}
+      : { metadata: { $not: { $elemMatch: { name: "adult", value: true } } } };
 
     let media: Media[] = [];
 
     if (!trimmedQuery) {
-      media = await MediaModel.find({ acl: aclQuery })
+      media = await MediaModel.find({ acl: aclQuery, ...adultQuery })
         .skip(offset)
         .limit(limit)
         .populate("parents.parent");
@@ -511,7 +517,7 @@ export class MediaResolvers {
 
       const textCandidates = (search: string) =>
         MediaModel.find(
-          { $text: { $search: search }, acl: aclQuery },
+          { $text: { $search: search }, acl: aclQuery, ...adultQuery },
           { ...SEARCH_PROJECTION, score: { $meta: "textScore" } }
         )
           .sort({ score: { $meta: "textScore" } })
@@ -523,7 +529,7 @@ export class MediaResolvers {
       const [exact, byName] = await Promise.all([
         textCandidates(trimmedQuery),
         nameFilter
-          ? MediaModel.find({ ...nameFilter, acl: aclQuery }, SEARCH_PROJECTION)
+          ? MediaModel.find({ ...nameFilter, acl: aclQuery, ...adultQuery }, SEARCH_PROJECTION)
               .limit(SEARCH_CANDIDATES)
               .lean<Candidate[]>()
           : Promise.resolve([] as Candidate[])

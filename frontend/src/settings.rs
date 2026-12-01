@@ -23,6 +23,9 @@ pub struct Settings {
     pub media_dir: String,
     #[serde(rename = "listenBrainzToken")]
     pub listenbrainz_token: String,
+    /// Include media flagged `adult: true` in its metadata in search results.
+    #[serde(rename = "showAdultContent")]
+    pub show_adult: bool,
     /// Cached so an offline launch stays signed in instead of bouncing to the login screen.
     pub user: Option<User>,
     pub volume: Option<f32>,

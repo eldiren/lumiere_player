@@ -9,6 +9,7 @@ pub mod youtube;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::select::{SearchableVec, Select, SelectState};
@@ -335,6 +336,19 @@ impl Render for Preferences {
                     }))
                     .into_any_element(),
             ))
+            .child(
+                Checkbox::new("show-adult")
+                    .label("Show adult content in search")
+                    .checked(self.store.read(cx).settings.show_adult)
+                    .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                        let checked = *checked;
+                        this.store.update(cx, |store, cx| {
+                            store.settings.show_adult = checked;
+                            store.save_settings(cx);
+                        });
+                        cx.notify();
+                    })),
+            )
             .child(
                 h_flex()
                     .items_end()

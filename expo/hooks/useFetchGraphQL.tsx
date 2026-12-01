@@ -1,4 +1,4 @@
-import { MMKV, useMMKVString, useMMKVObject } from "react-native-mmkv";
+import { MMKV, useMMKVString, useMMKVObject, useMMKVBoolean } from "react-native-mmkv";
 import { print, type DocumentNode } from "graphql";
 import axios, { AxiosError, AxiosResponse } from "axios";
 
@@ -9,6 +9,8 @@ export const useFetchGraphQL = () => {
   const [apiUrl, setApiUrl] = useMMKVString("apiUrl", storage);
   const [cookie, setCookie] = useMMKVObject<{ data: string[] }>("cookie", storage);
   const [listenBrainzToken, setListenBrainzToken] = useMMKVString("listenBrainzToken", storage);
+  // Whether search results include media flagged `adult: true` in its metadata.
+  const [showAdultContent, setShowAdultContent] = useMMKVBoolean("showAdultContent", storage);
 
   const api = axios.create({
     baseURL: `${apiUrl}/api/v1/graphql`,
@@ -32,7 +34,7 @@ export const useFetchGraphQL = () => {
   );
 
   api.interceptors.request.use(async (config) => {
-    RCTNetworking.clearCookies(() => { });
+    RCTNetworking.clearCookies(() => {});
     if (cookie) config.headers.Cookie = cookie.data[0];
 
     return config;
@@ -43,17 +45,19 @@ export const useFetchGraphQL = () => {
     setApiUrl,
     listenBrainzToken,
     setListenBrainzToken,
+    showAdultContent: showAdultContent ?? false,
+    setShowAdultContent,
     fetchGraphQL: async <TData, TVars>(query: DocumentNode, variables?: TVars): Promise<TData> => {
       if (!apiUrl) throw new Error(JSON.stringify({ general: "API URL not set" }, null, 2));
 
       let res:
         | AxiosResponse<
-          {
-            data: TData;
-            errors?: any[];
-          },
-          any
-        >
+            {
+              data: TData;
+              errors?: any[];
+            },
+            any
+          >
         | undefined;
 
       try {

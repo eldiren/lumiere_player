@@ -132,7 +132,7 @@ export const useStore = () => {
   const [syncing, setSyncing] = useState(false);
   const [dataError, setDataError] = useState("");
   const finishedResults = useRef(false);
-  const { fetchGraphQL } = useFetchGraphQL();
+  const { fetchGraphQL, showAdultContent } = useFetchGraphQL();
   const mediaColl = useRef<Collection<MediaItemType> | null>(null);
   const localColl = useRef<Collection<any> | null>(null);
   const usersColl = useRef<Collection<User> | null>(null);
@@ -1104,11 +1104,17 @@ export const useStore = () => {
     );
   };
   const searchMedia = (vars: GetSearchResultsQueryVars) => {
+    vars = { ...vars, adult: showAdultContent };
+
     if (mediaColl.current) {
       if (!vars.offset) {
         const mItems = mediaColl.current.find({ name: vars.query });
 
-        setData(mItems);
+        setData(
+          showAdultContent
+            ? mItems
+            : mItems.filter((m) => !m.metadata?.some((e) => e.name === "adult" && e.value === true))
+        );
       }
 
       setLoading(false);

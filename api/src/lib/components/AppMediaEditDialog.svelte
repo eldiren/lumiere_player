@@ -53,6 +53,7 @@
   let collectionSelect = $state("");
   let collectionPosition = $state("0");
   let newMetadataName = $state("");
+  let newMetadataType = $state("text");
   let userSelect = $state("");
   let recursive = $state(false);
   let newPermissions: string[] = $state([]);
@@ -271,14 +272,30 @@
     });
   };
 
-  const handleInputAdd = () => {
-    const nemName =
-      newMetadataName.charAt(0) === "@" ? newMetadataName.substring(1) : newMetadataName;
+  const metadataTypes = [
+    { value: "text", label: "Text" },
+    { value: "list", label: "List" },
+    { value: "toggle", label: "Toggle" }
+  ];
 
-    if (!formValues[nemName]) {
+  // The type comes from the selector, or from a shortcut prefix on the name:
+  // "@" for a list, "?" for a toggle.
+  const handleInputAdd = () => {
+    let nemName = newMetadataName.trim();
+    let type = newMetadataType;
+
+    if (nemName.charAt(0) === "@") {
+      type = "list";
+      nemName = nemName.substring(1);
+    } else if (nemName.charAt(0) === "?") {
+      type = "toggle";
+      nemName = nemName.substring(1);
+    }
+
+    if (nemName && !formValues[nemName]) {
       formValues[nemName] = {
         name: nemName,
-        value: newMetadataName.charAt(0) === "@" ? [] : "",
+        value: type === "list" ? [] : type === "toggle" ? false : "",
         edit: MediaUpdateType.Add
       };
     }
@@ -556,6 +573,7 @@
             label="New Field"
             bind:value={newMetadataName}
             onconfirm={handleInputAdd} />
+          <AppSelect class="w-28" label="Type" items={metadataTypes} bind:value={newMetadataType} />
           <Button.Root
             class="flex h-8 w-8 items-center justify-center rounded-full p-2 hover:bg-zinc-400"
             onclick={handleInputAdd}>
@@ -585,6 +603,19 @@
                   allowBlur={true}
                   minChars={3}
                   allowPaste={true} />
+              {:else if typeof m[1].value === "boolean"}
+                <div class="flex w-full items-center space-x-3">
+                  <Checkbox
+                    id="meta-{m[1].name}"
+                    bind:checked={m[1].value}
+                    onCheckedChange={() => handleInputChange(m[1].name)}
+                    disabled={frozenMeta.includes(m[1].name)} />
+                  <Label.Root
+                    class="text-zinc-800 dark:text-zinc-200 {m[1].edit === MediaUpdateType.Delete
+                      ? 'line-through'
+                      : 'no-underline'}"
+                    for="meta-{m[1].name}">{m[1].name}</Label.Root>
+                </div>
               {:else if m[1].name === "description"}
                 <FormInput
                   type="textarea"

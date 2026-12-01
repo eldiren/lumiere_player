@@ -240,8 +240,8 @@ export const changeRatingMutation = gql`
 `;
 
 export const getSearchResultsQuery = gql`
-  query search($query: String!, $limit: Int!, $offset: Int!, $youtube: Boolean) {
-    search(query: $query, limit: $limit, offset: $offset, youtube: $youtube) {
+  query search($query: String!, $limit: Int!, $offset: Int!, $youtube: Boolean, $adult: Boolean) {
+    search(query: $query, limit: $limit, offset: $offset, youtube: $youtube, adult: $adult) {
       _id
       name
       mediaType

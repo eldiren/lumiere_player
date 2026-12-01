@@ -238,6 +238,7 @@ export type GetSearchResultsQueryVars = {
   limit: number;
   offset: number;
   youtube?: boolean;
+  adult?: boolean;
 };
 
 export type UpdateMediaMutationData = {
