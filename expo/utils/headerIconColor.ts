@@ -5,7 +5,7 @@ import colors from "@/utils/tokens";
 // color loses contrast as content scrolls underneath. iOS's semantic `label` color is re-resolved
 // by the glass container to stay legible over light or dark content (and follows dark mode on
 // older iOS with the blur header).
-const headerIconColor: ColorValue = Platform.select({
+const headerIconColor: ColorValue = Platform.select<ColorValue>({
   ios: PlatformColor("label"),
   default: colors.iconsZinc500
 });

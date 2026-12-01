@@ -55,7 +55,7 @@ const Playlists: React.FC = () => {
               <View className="h-1 border-b-2 border-b-zinc-300 dark:border-b-zinc-800" />
             </View>
           </TouchableHighlight>
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <PlaylistListItem

@@ -778,7 +778,7 @@ mod tests {
 
     #[test]
     fn versions() {
-        assert!(is_newer("0.7.4", "0.7.3"));
+        assert!(is_newer("0.7.5", "0.7.4"));
         assert!(is_newer("0.7.10", "0.7.9"));
         assert!(is_newer("v1.0", "0.9.9"));
         assert!(!is_newer("0.7.2", "0.7.2"));

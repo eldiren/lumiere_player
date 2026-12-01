@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { MediaItemType, MediaType } from "@/interfaces/types";
 import MaterialIcons from "@react-native-vector-icons/material-icons";
 import { useAppProvider } from "@/components/AppProvider";
@@ -7,14 +8,16 @@ import { Image } from "@/components/Image";
 import { colors, getCoverArt } from "@/utils";
 import Separator from "@/components/Separator";
 
-const mediaIcon = (mediaType: number) =>
-  ({
-    [MediaType.TRACK]: "audiotrack",
-    [MediaType.VIDEO]: "movie",
-    [MediaType.PLAYLIST]: "perm-media",
-    [MediaType.COLLECTION]: "perm-media",
-    [MediaType.ALBUM]: "album"
-  })[mediaType];
+// Typed as a full Record so a new MediaType fails to compile here instead of rendering no icon.
+const MEDIA_ICONS: Record<MediaType, ComponentProps<typeof MaterialIcons>["name"]> = {
+  [MediaType.TRACK]: "audiotrack",
+  [MediaType.VIDEO]: "movie",
+  [MediaType.PLAYLIST]: "perm-media",
+  [MediaType.COLLECTION]: "perm-media",
+  [MediaType.ALBUM]: "album",
+  [MediaType.YOUTUBE]: "smart-display"
+};
+const mediaIcon = (mediaType: MediaType) => MEDIA_ICONS[mediaType] ?? "help";
 
 const MediaListItem: React.FC<{
   media: MediaItemType;

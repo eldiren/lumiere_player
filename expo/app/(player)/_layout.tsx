@@ -1,42 +1,31 @@
-import { NativeTabs } from "expo-router/unstable-native-tabs";
-import MaterialIcons from "@react-native-vector-icons/material-icons";
-import { Platform, View, type ImageSourcePropType } from "react-native";
-import type { SFSymbol } from "sf-symbols-typescript";
-import FloatingPlayer from "@/components/FloatingPlayer";
+import { NativeTabs } from "expo-router/native-tabs";
+import { Platform, View } from "react-native";
+import FloatingPlayer, { FloatingPlayerAccessory } from "@/components/FloatingPlayer";
+import { usePlayCounter } from "@/hooks/usePlayCounter";
 import { Drawer } from "react-native-drawer-layout";
 import { useAppProvider } from "@/components/AppProvider";
 import AppNotifications from "@/components/AppNotifications";
 
-// iOS renders SF Symbols natively in the tab bar: no rasterisation, correct optical weight, and
-// the system handles tinting for selected/unselected. Android has no SF Symbols, so it falls back
-// to a MaterialIcons glyph rasterised to an image.
-//
-// That fallback needs a workaround. @react-native-vector-icons v12 rasterises through Expo's
-// ExpoFontUtils.renderToImageAsync, which resolves to an image object ({ uri, width, height,
-// scale }), but its get-image-source.js still assumes the old native module's string path and
-// builds `{ uri: <that object>, scale }`. The result is an ImageSource whose `uri` is an object
-// rather than a string, which React Native cannot load — so the tab renders no icon at all, with
-// no error. Unwrap it before handing it over.
-const materialTabIcon = (name: string): Promise<ImageSourcePropType> =>
-  (MaterialIcons as any)
-    .getImageSource(name, 24, "white")
-    .then((src: any) => (src && typeof src.uri === "object" ? src.uri : src));
-
-// Built once at module scope on purpose: NativeTabs re-reads `src` on every render, and handing it
-// a fresh promise each time would make it reload the icon forever.
-const tabIcon = (sf: SFSymbol, material: string) =>
-  Platform.OS === "ios" ? { sf } : { src: materialTabIcon(material) };
-
+// SF Symbols on iOS, Material Symbols on Android (`md`, rendered natively via expo-symbols).
+// Both are drawn and tinted by the system, so no vector-icon rasterisation is needed.
 const TAB_ICONS = {
-  media: tabIcon("music.note", "music-note"),
-  playlist: tabIcon("music.note.list", "playlist-play"),
-  search: tabIcon("magnifyingglass", "search"),
-  remote: tabIcon("appletvremote.gen4", "settings-remote"),
-  settings: tabIcon("gearshape", "settings")
-};
+  media: { sf: "music.note", md: "music_note" },
+  playlist: { sf: "music.note.list", md: "playlist_play" },
+  search: { sf: "magnifyingglass", md: "search" },
+  remote: { sf: "appletvremote.gen4", md: "settings_remote" },
+  settings: { sf: "gearshape", md: "settings" }
+} as const;
+
+// The tab bar bottom accessory is iOS 26+ only: react-native-screens compiles it out below that,
+// and Android has no equivalent. Everywhere else the mini player stays a card over the tab bar.
+const HAS_BOTTOM_ACCESSORY = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 26;
 
 const MainLayout = () => {
-  const { isOpenNotificationDrawer, setIsOpenNotificationDrawer } = useAppProvider();
+  const { isOpenNotificationDrawer, setIsOpenNotificationDrawer, displayedMedia } =
+    useAppProvider();
+
+  // Counted here, once, not in the mini player: the accessory renders more than one copy of it.
+  usePlayCounter();
 
   return (
     <Drawer
@@ -50,7 +39,13 @@ const MainLayout = () => {
           </View>
         );
       }}>
-      <NativeTabs>
+      {/* `onScrollDown` lets iOS 26 collapse the tab bar while scrolling, moving the player inline. */}
+      <NativeTabs minimizeBehavior="onScrollDown">
+        {HAS_BOTTOM_ACCESSORY && displayedMedia && (
+          <NativeTabs.BottomAccessory>
+            <FloatingPlayerAccessory />
+          </NativeTabs.BottomAccessory>
+        )}
         <NativeTabs.Trigger name="(media)">
           <NativeTabs.Trigger.Label>Media</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon {...TAB_ICONS.media} />
@@ -72,7 +67,7 @@ const MainLayout = () => {
           <NativeTabs.Trigger.Icon {...TAB_ICONS.settings} />
         </NativeTabs.Trigger>
       </NativeTabs>
-      <FloatingPlayer className="absolute bottom-[86] left-8 right-8" />
+      {!HAS_BOTTOM_ACCESSORY && <FloatingPlayer className="absolute bottom-[86] left-8 right-8" />}
     </Drawer>
   );
 };

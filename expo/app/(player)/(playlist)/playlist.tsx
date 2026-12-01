@@ -125,7 +125,7 @@ const Playlist: React.FC = () => {
   // Queue a download for every playable, not-yet-downloaded item currently loaded in the playlist.
   const handleDownloadAll = () => {
     media.forEach((item) => {
-      if (![MediaType.TRACK, MediaType.VIDEO].includes(item.mediaType)) return;
+      if (item.mediaType !== MediaType.TRACK && item.mediaType !== MediaType.VIDEO) return;
       if (item.localLocation) return;
 
       const mediaUri = item.metadata.find((e) => e.name === "location")?.value;

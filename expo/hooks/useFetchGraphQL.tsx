@@ -77,9 +77,26 @@ export const useFetchGraphQL = () => {
       } catch (err) {
         if (err instanceof AxiosError && err.message === "Network Error")
           throw new Error(JSON.stringify({ general: "Offline or network error" }, null, 2));
+
+        // GraphQL Yoga answers malformed requests (e.g. a missing required variable) with HTTP 400
+        // and a normal `{ errors }` body. Hand that body to the shared error handling below so it
+        // reports the server's message (and treats UNAUTHENTICATED the same as on a 200).
+        if (err instanceof AxiosError && err.response?.data?.errors?.length) {
+          res = err.response;
+        } else {
+          const status = err instanceof AxiosError ? err.response?.status : undefined;
+          const message = err instanceof Error ? err.message : String(err);
+          throw new Error(
+            JSON.stringify(
+              { general: status ? `Request failed (HTTP ${status}): ${message}` : message },
+              null,
+              2
+            )
+          );
+        }
       }
 
-      if (!res) throw new Error(JSON.stringify({ general: "Unknown" }, null, 2));
+      if (!res) throw new Error(JSON.stringify({ general: "No response from server" }, null, 2));
 
       if (res.data.errors) {
         if (res.data.errors[0].extensions?.code === "UNAUTHENTICATED") {

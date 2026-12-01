@@ -106,7 +106,7 @@ export type MediaMutationItem = {
 export type PlaylistItemType = {
   _id: string;
   name: string;
-  mediaType: number;
+  mediaType: MediaType;
   smart?: boolean;
 };
 

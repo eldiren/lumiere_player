@@ -135,11 +135,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
 
     const unsubscribe = NetInfo.addEventListener((state) => {
-      setIsOnline(state.isConnected);
+      // `null` means NetInfo hasn't determined it yet; treat that as offline, as before.
+      setIsOnline(state.isConnected === true);
     });
 
     NetInfo.fetch().then((state) => {
-      setIsOnline(state.isConnected);
+      // `null` means NetInfo hasn't determined it yet; treat that as offline, as before.
+      setIsOnline(state.isConnected === true);
     });
 
     return () => unsubscribe();

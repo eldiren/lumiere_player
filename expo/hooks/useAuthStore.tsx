@@ -37,7 +37,7 @@ export const useAuthStore = () => {
         setLoading(false);
       } catch (err) {
         setLoading(false);
-        throw new Error(err.message);
+        throw err instanceof Error ? err : new Error(String(err));
       }
     },
     signUp: async (registerInput: RegisterInput) => {
@@ -48,7 +48,7 @@ export const useAuthStore = () => {
 
         setUser(res.register);
       } catch (err) {
-        throw new Error(err.message);
+        throw err instanceof Error ? err : new Error(String(err));
       }
     },
     logout: async () => {

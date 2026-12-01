@@ -1,5 +1,25 @@
 # Change Log
 
+## [0.7.5] - 2026-12-01
+
+### Added
+
+- "Show adult content in search" preference on web, desktop and mobile: media whose `adult` metadata is on stays out of search results unless it's enabled
+- Toggle (on/off) metadata fields when editing media, alongside text and list fields: pick the type, or start a new field's name with `?` (as `@` starts a list)
+- A menu button on the mobile full-screen player that opens Media Info for what's playing, to rate, edit or delete it
+- On iOS 26 and later the mobile mini player sits in the tab bar's bottom accessory, shrinking beside the tab bar when it collapses on scroll; Android and older iOS keep the floating mini player
+
+### Changed
+
+- Mobile app moved to Expo SDK 58 (React Native 0.88): stable native tabs, Android tab icons drawn natively as Material Symbols, and the bookmarks list in a native bottom sheet on iOS and Android
+- Mobile request errors show the server's message, or the HTTP status, instead of "Unknown"
+- YouTube items in mobile media and playlist lists show an icon
+
+### Fixed
+
+- Playlist tab on mobile opening an empty "Playlist" screen instead of the list of playlists, with an error at launch
+- Mobile development server crashing whenever a new Tailwind class was added (NativeWind 4.2.7)
+
 ## [0.7.4] - 2026-11-30
 
 ### Added

@@ -8,12 +8,24 @@ import { MovingText } from "@/components/MovingText";
 import { Slider } from "react-native-awesome-slider";
 import { useSharedValue } from "react-native-reanimated";
 import { useEventListener } from "expo";
-import { useMemo, useState, useRef, useEffect } from "react";
-import BottomSheet, { BottomSheetFlatList } from "@expo/ui/community/bottom-sheet";
+import { useState, useRef, useEffect } from "react";
+import { BottomSheet, RNHostView, type SnapPoint } from "@expo/ui";
 import { Image } from "@/components/Image";
 import { colors } from "@/utils";
+import { router } from "expo-router";
 
-import { View, Text, TouchableOpacity, useColorScheme, TouchableHighlight } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  TouchableHighlight,
+  FlatList
+} from "react-native";
+
+// Roughly the old 25% / 50% detents. Android's Material sheet only has partial and expanded
+// states, so both collapse to its half-height state there.
+const BOOKMARK_SNAP_POINTS: SnapPoint[] = [{ fraction: 0.25 }, "half"];
 
 const millisecondsToTime = (time: number) => {
   if (!time) return "00:00:00";
@@ -31,7 +43,8 @@ const Player: React.FC = () => {
     shuffle,
     toggleShuffle,
     repeatMode,
-    setRepeatMode
+    setRepeatMode,
+    setEditMedia
   } = useAppProvider();
   const scheme = useColorScheme();
   const isSliding = useSharedValue(false);
@@ -43,8 +56,7 @@ const Player: React.FC = () => {
   const artist = displayedMedia?.metadata.find((m) => m.name === "artist")?.value;
   const album = displayedMedia?.metadata.find((m) => m.name === "album")?.value;
   const [currentTime, setCurrentTime] = useState(0);
-  const bookmarkSheetRef = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ["25%", "50%"], []);
+  const [isBookmarkSheetOpen, setIsBookmarkSheetOpen] = useState(false);
 
   useEventListener(player, "timeUpdate", ({ currentTime: ct }) => {
     if (!isSliding.value) {
@@ -69,6 +81,13 @@ const Player: React.FC = () => {
     volume.value = playerRef.current.volume;
   }, []);
 
+  // Same entry point as the menu button on media list rows: Media Info reads `editMedia`.
+  const openMediaInfo = () => {
+    if (!displayedMedia) return;
+    setEditMedia([displayedMedia]);
+    router.navigate("/info");
+  };
+
   const updateVolume = (value: number) => {
     playerRef.current.volume = value;
     volume.value = value;
@@ -79,6 +98,17 @@ const Player: React.FC = () => {
       className="flex flex-1 bg-neutral-200 dark:bg-neutral-800"
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <DismissPlayerSymbol />
+      {displayedMedia && (
+        <TouchableOpacity
+          onPress={openMediaInfo}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Media info"
+          className="absolute right-4 z-10"
+          style={{ top: insets.top + 8 }}>
+          <MaterialIcons name="menu" size={28} color={colors.iconsZinc500} />
+        </TouchableOpacity>
+      )}
 
       <View
         className="mt-8 h-2/5 w-full p-4"
@@ -198,10 +228,7 @@ const Player: React.FC = () => {
           />
         </View>
         <View className="flex flex-row items-center justify-around gap-2">
-          <TouchableOpacity
-            onPress={() => {
-              bookmarkSheetRef.current?.expand();
-            }}>
+          <TouchableOpacity onPress={() => setIsBookmarkSheetOpen(true)}>
             <MaterialIcons name="bookmark" size={32} color={colors.iconsZinc500} />
           </TouchableOpacity>
           <TouchableOpacity onPress={toggleShuffle}>
@@ -221,48 +248,46 @@ const Player: React.FC = () => {
         </View>
       </View>
       <BottomSheet
-        ref={bookmarkSheetRef}
-        index={-1}
-        snapPoints={snapPoints}
-        enablePanDownToClose
-        handleIndicatorStyle={{
-          backgroundColor:
-            scheme === "light" ? colors.handleLightNeutral900 : colors.handleDarkNeutral200
-        }}
-        backgroundStyle={{
-          backgroundColor:
-            scheme === "light" ? colors.drawerLightNeutral300 : colors.drawerDarkNeutral900
-        }}>
-        <BottomSheetFlatList
-          contentContainerClassName={"flex flex-1"}
-          contentInsetAdjustmentBehavior="automatic"
-          data={displayedMedia?.bookmarks}
-          initialNumToRender={10}
-          renderItem={({ item }) => (
-            <TouchableHighlight
-              onPress={() => {
-                player.currentTime = item.time;
-              }}>
-              <View>
-                <View className="flex flex-row items-center gap-2">
-                  <Text className="px-2 text-zinc-800 dark:text-zinc-200" numberOfLines={1}>
-                    {millisecondsToTime(item.time)}
-                  </Text>
-                  <Text className="flex-1 p-4 text-zinc-800 dark:text-zinc-200">{item.note}</Text>
-                  <TouchableOpacity className="ml-auto pr-2" onPress={() => null}>
-                    <MaterialIcons name="delete" size={32} color={colors.iconsRed800} />
-                  </TouchableOpacity>
+        isPresented={isBookmarkSheetOpen}
+        onDismiss={() => setIsBookmarkSheetOpen(false)}
+        snapPoints={BOOKMARK_SNAP_POINTS}
+        contentPadding={0}
+        containerColor={
+          scheme === "light" ? colors.drawerLightNeutral300 : colors.drawerDarkNeutral900
+        }>
+        {/* The sheet's content is native (SwiftUI / Compose); RN views must be hosted. */}
+        <RNHostView>
+          <FlatList
+            className="flex-1"
+            contentInsetAdjustmentBehavior="automatic"
+            data={displayedMedia?.bookmarks}
+            initialNumToRender={10}
+            renderItem={({ item }) => (
+              <TouchableHighlight
+                onPress={() => {
+                  playerRef.current.currentTime = item.time;
+                }}>
+                <View>
+                  <View className="flex flex-row items-center gap-2">
+                    <Text className="px-2 text-zinc-800 dark:text-zinc-200" numberOfLines={1}>
+                      {millisecondsToTime(item.time)}
+                    </Text>
+                    <Text className="flex-1 p-4 text-zinc-800 dark:text-zinc-200">{item.note}</Text>
+                    <TouchableOpacity className="ml-auto pr-2" onPress={() => null}>
+                      <MaterialIcons name="delete" size={32} color={colors.iconsRed800} />
+                    </TouchableOpacity>
+                  </View>
+                  <View className="h-1 border-b-2 border-b-zinc-300 dark:border-b-zinc-800" />
                 </View>
-                <View className="h-1 border-b-2 border-b-zinc-300 dark:border-b-zinc-800" />
+              </TouchableHighlight>
+            )}
+            ListEmptyComponent={
+              <View className="flex items-center p-4">
+                <Text className="text-2xl text-zinc-800 dark:text-zinc-200">No Bookmarks</Text>
               </View>
-            </TouchableHighlight>
-          )}
-          ListEmptyComponent={
-            <View className="flex items-center p-4">
-              <Text className="text-2xl text-zinc-800 dark:text-zinc-200">No Bookmarks</Text>
-            </View>
-          }
-        />
+            }
+          />
+        </RNHostView>
       </BottomSheet>
     </View>
   );

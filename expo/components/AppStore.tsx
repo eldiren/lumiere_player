@@ -377,12 +377,13 @@ export const useStore = () => {
 
       if (changeListExists) return;
     } else {
+      // Loki's typings return the bare `E`, but insert() stamps $loki/meta on the stored doc.
       pList =
-        playlistsColl.current.insert({
+        (playlistsColl.current.insert({
           _id: vars.playlist.id,
           name: vars.playlist.name,
           items: []
-        }) || null;
+        }) as (LocalPlaylist & LokiObj) | undefined) ?? null;
 
       setData([]);
       if (isOnline) setLoading(true);
