@@ -121,8 +121,12 @@ pub fn artwork(
         None => img(fallback),
     };
 
+    // `img` adopts the picture's own aspect ratio unless one is set, and Taffy then grows a
+    // leaf's height to `width / ratio` even when both sides are fixed, so a portrait cover
+    // would spill out of its square. Pin the box square and let `Contain` letterbox inside.
     element
         .size(px(points))
+        .aspect_square()
         .object_fit(ObjectFit::Contain)
         .into_any_element()
 }

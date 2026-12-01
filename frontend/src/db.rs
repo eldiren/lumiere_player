@@ -195,6 +195,55 @@ impl Db {
         self.save_now();
     }
 
+    /// Break any queued `updateMedia` naming more than `chunk` items into several entries
+    /// of at most `chunk`, in place and in order. One entry for a whole album is a single
+    /// request the server cannot finish inside the client timeout, so it would fail the same
+    /// way on every replay; pieces each fit, and each one that lands stays landed. The pieces
+    /// share the original's `seq` — the replay's sort is stable, so they keep their order.
+    /// Returns whether anything was split.
+    pub fn split_large_updates(&mut self, chunk: usize) -> bool {
+        let oversized = |m: &MutationItem| {
+            m.op == "updateMedia"
+                && m.vars["mediaID"]
+                    .as_array()
+                    .is_some_and(|ids| ids.len() > chunk)
+        };
+
+        if !self.mutations.iter().any(oversized) {
+            return false;
+        }
+
+        let mut out = Vec::with_capacity(self.mutations.len());
+
+        for entry in std::mem::take(&mut self.mutations) {
+            if !oversized(&entry) {
+                out.push(entry);
+                continue;
+            }
+
+            let ids = entry.vars["mediaID"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+
+            for (index, piece) in ids.chunks(chunk).enumerate() {
+                let mut vars = entry.vars.clone();
+                vars["mediaID"] = Value::Array(piece.to_vec());
+
+                out.push(MutationItem {
+                    id: format!("{}-{index}", entry.id),
+                    vars,
+                    ..entry.clone()
+                });
+            }
+        }
+
+        self.mutations = out;
+        self.save_now();
+
+        true
+    }
+
     pub fn pending_count(&self) -> usize {
         self.mutations.iter().filter(|m| !m.failed).count()
     }

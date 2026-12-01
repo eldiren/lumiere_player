@@ -90,6 +90,10 @@ import {
 // the way to reconcile a whole collection.
 const REFRESH_MAX_ROWS = 200;
 
+// Most items one updateMedia request names; see updateMedia. Matches the web and desktop
+// clients.
+const UPDATE_CHUNK = 20;
+
 // Bulk list loads (paging, pull-to-refresh, full sync, search) upsert a whole response array in
 // one synchronous pass. Loki emits "update" per document, and every mounted useStore() consumer
 // registers its own listener, so refreshing a 1924-item playlist fired ~11.5k handler runs — each
@@ -962,25 +966,38 @@ export const useStore = () => {
         });
       });
 
-      fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
-        .then((res) => {
-          if (res)
-            res.updateMedia.forEach((m) => {
+      // Sent in pieces of UPDATE_CHUNK, one after another: every changed track is moved and
+      // re-tagged on the server, so a whole album in one request outlasts the timeout and its
+      // queued retry fails the same way. Each piece is queued on its own if it fails.
+      const chunks: string[][] = [];
+      for (let i = 0; i < vars.mediaID.length; i += UPDATE_CHUNK)
+        chunks.push(vars.mediaID.slice(i, i + UPDATE_CHUNK));
+
+      (async () => {
+        for (const ids of chunks) {
+          const part = { ...vars, mediaID: ids };
+
+          try {
+            const res = await fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(
+              updateMediaMutation,
+              part
+            );
+
+            res?.updateMedia.forEach((m) => {
               if (!mediaColl.current) return;
               const mItem = mediaColl.current.findOne({ _id: m._id });
 
               mediaColl.current.update({ ...mItem, ...m });
             });
-        })
-        .catch(() => {
-          if (mutationsColl.current) {
-            mutationsColl.current.insert({
+          } catch {
+            mutationsColl.current?.insert({
               _id: objectId(),
               query: updateMediaMutation,
-              vars
+              vars: part
             });
           }
-        });
+        }
+      })();
     }
   };
   const addQuickPlay = (vars: QuickAddVars) => {

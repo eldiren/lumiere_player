@@ -28,6 +28,12 @@ const MAX_MUTATION_ATTEMPTS: u32 = 5;
 pub(super) const RETRY_MIN_DELAY: Duration = Duration::from_secs(30);
 const RETRY_MAX_DELAY: Duration = Duration::from_secs(30 * 60);
 
+// Most items one `updateMedia` request names. Every changed track is moved, downloaded,
+// re-tagged and re-uploaded on the server, so an edit across a whole album sent as one
+// request outlasts the request timeout — and its retry fails identically. Pieces of this
+// size each finish comfortably and are queued and retried independently.
+pub(super) const UPDATE_CHUNK: usize = 20;
+
 // Metadata names that are either first-class fields or owned by the server.
 const RESERVED_META: [&str; 10] = [
     "name",
@@ -57,6 +63,13 @@ fn parse_meta_value(value: &Value) -> Value {
         Ok(number) if number.is_finite() => json!(number as i64),
         _ => value.clone(),
     }
+}
+
+/// Running totals for a bulk edit sent in chunks, reported once at the end.
+#[derive(Default, Clone, Copy)]
+struct UpdateProgress {
+    updated: usize,
+    failed: usize,
 }
 
 impl Store {
@@ -245,6 +258,9 @@ impl Store {
         if self.flushing || !self.online || self.user.id.is_empty() {
             return;
         }
+
+        // Entries queued by an older build (or before chunking) may name a whole album.
+        self.db.split_large_updates(UPDATE_CHUNK);
 
         // Parked entries are left out — they are the user's to retry or discard by hand.
         let mut pending: Vec<MutationItem> = self
@@ -892,45 +908,105 @@ impl Store {
             self.put_media(media, cx);
         }
 
-        let vars = json!({ "mediaID": media_ids, "updates": updates });
-        let queued_vars = vars.clone();
+        let chunks: Vec<Vec<String>> = media_ids
+            .chunks(UPDATE_CHUNK)
+            .map(<[String]>::to_vec)
+            .collect();
+
+        self.send_update_chunks(chunks, Value::Array(updates), UpdateProgress::default(), cx);
+    }
+
+    /// Send a bulk edit one chunk at a time. Going one after another rather than all at once
+    /// keeps the server's S3 work bounded; a chunk that cannot reach the server is queued
+    /// along with every chunk behind it, and one the server rejects is counted and skipped.
+    fn send_update_chunks(
+        &mut self,
+        mut chunks: Vec<Vec<String>>,
+        updates: Value,
+        mut progress: UpdateProgress,
+        cx: &mut Context<Self>,
+    ) {
+        if chunks.is_empty() {
+            if progress.updated > 0 {
+                self.toast(
+                    ToastKind::Success,
+                    format!(
+                        "Updated {} item{}",
+                        progress.updated,
+                        plural(progress.updated)
+                    ),
+                    cx,
+                );
+            }
+            if progress.failed > 0 {
+                self.toast(
+                    ToastKind::Error,
+                    format!(
+                        "Update failed for {} item{}",
+                        progress.failed,
+                        plural(progress.failed)
+                    ),
+                    cx,
+                );
+            }
+            return;
+        }
+
+        let chunk = chunks.remove(0);
+        let size = chunk.len();
+        let vars = json!({ "mediaID": chunk, "updates": updates });
 
         self.request(
             gql::UPDATE_MEDIA,
-            vars,
+            vars.clone(),
             cx,
-            move |this, result, cx| match result {
-                Ok(data) => {
-                    let count = data["updateMedia"]
-                        .as_array()
-                        .map(|docs| {
+            move |this, result, cx| {
+                match result {
+                    Ok(data) => {
+                        if let Some(docs) = data["updateMedia"].as_array() {
                             for doc in docs {
                                 this.merge_existing_media(doc, cx);
                             }
-                            docs.len()
-                        })
-                        .unwrap_or(0);
+                            progress.updated += docs.len();
+                        }
+                    }
+                    Err(err) if err.is_network() || err.is_auth() => {
+                        this.queue_mutation("updateMedia", vars, cx);
+                        for rest in chunks {
+                            this.queue_mutation(
+                                "updateMedia",
+                                json!({ "mediaID": rest, "updates": updates }),
+                                cx,
+                            );
+                        }
 
-                    this.toast(
-                        ToastKind::Success,
-                        format!("Updated {count} item{}", plural(count)),
-                        cx,
-                    );
+                        if progress.updated > 0 {
+                            this.toast(
+                                ToastKind::Success,
+                                format!(
+                                    "Updated {} item{}",
+                                    progress.updated,
+                                    plural(progress.updated)
+                                ),
+                                cx,
+                            );
+                        }
+                        // Reachable-but-failing is queued the same way as offline, so don't
+                        // claim which one it was — only that the change is kept and retried.
+                        this.toast(
+                            ToastKind::Error,
+                            "Couldn't reach the server — the rest of the update will be retried",
+                            cx,
+                        );
+                        return;
+                    }
+                    Err(err) => {
+                        eprintln!("updateMedia failed: {}", err.message());
+                        progress.failed += size;
+                    }
                 }
-                Err(err) if err.is_network() || err.is_auth() => {
-                    this.queue_mutation("updateMedia", queued_vars, cx);
-                    // Reachable-but-failing is queued the same way as offline, so don't claim
-                    // which one it was — only that the change is kept and will be retried.
-                    this.toast(
-                        ToastKind::Error,
-                        "Couldn't reach the server — the update will be retried",
-                        cx,
-                    );
-                }
-                Err(err) => {
-                    eprintln!("updateMedia failed: {}", err.message());
-                    this.toast(ToastKind::Error, "Update failed", cx);
-                }
+
+                this.send_update_chunks(chunks, updates, progress, cx);
             },
         );
     }

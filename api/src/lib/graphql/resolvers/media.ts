@@ -258,7 +258,11 @@ const TAG_RELEVANT_FIELDS = [
   "artwork"
 ];
 
-const writeMediaTags = async (media: Media) => {
+// Artwork keys -> bytes, shared across one bulk update so an album's cover is fetched once
+// rather than once per track. Holds the promise so concurrent tracks share the same fetch.
+type ArtworkCache = Map<string, Promise<Buffer | null>>;
+
+const writeMediaTags = async (media: Media, artCache: ArtworkCache = new Map()) => {
   const location = media.metadata.find((d) => d.name === "location")?.value;
   if (!location) return;
 
@@ -310,11 +314,18 @@ const writeMediaTags = async (media: Media) => {
   for (const art of media.artwork ?? []) {
     const artKey = s3KeyFromPath(art);
     if (!artKey) continue;
-    try {
-      artwork.push(await getS3Object(s3, artKey));
-    } catch (err) {
-      console.log("Tags: error fetching artwork", artKey, err);
+
+    let pending = artCache.get(artKey);
+    if (!pending) {
+      pending = getS3Object(s3, artKey).catch((err) => {
+        console.log("Tags: error fetching artwork", artKey, err);
+        return null;
+      });
+      artCache.set(artKey, pending);
     }
+
+    const image = await pending;
+    if (image) artwork.push(image);
   }
   tagged = setArtwork(tagged, artwork);
 
@@ -331,6 +342,43 @@ const writeMediaTags = async (media: Media) => {
   } catch (err) {
     console.log("Tags: error uploading track", key, err);
   }
+};
+
+// How many items of one updateMedia call do their S3 work (move + re-tag) at once. Each
+// track's work is a copy, a delete, a full download and a re-upload, so a whole album done
+// one track after another easily outlasts the clients' request timeout.
+const UPDATE_CONCURRENCY = 6;
+
+// Run `fn` over `items` with at most `limit` in flight, keeping results in input order.
+const mapLimit = async <T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>
+): Promise<R[]> => {
+  const results = new Array<R>(items.length);
+  let next = 0;
+
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+
+  return results;
+};
+
+// Value equality for stored metadata: Dates by instant, everything else structurally.
+const sameValue = (a: unknown, b: unknown) => {
+  if (a instanceof Date || b instanceof Date) {
+    const ta = a instanceof Date ? a.getTime() : new Date(a as string).getTime();
+    const tb = b instanceof Date ? b.getTime() : new Date(b as string).getTime();
+    return ta === tb;
+  }
+
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 };
 
 @InputType()
@@ -848,9 +896,10 @@ export class MediaResolvers {
     @Arg("updates", () => [MediaUpdateInput], { nullable: "items" })
     updates: MediaUpdateInput[]
   ) {
-    const oMedia = await MediaModel.find({ _id: { $in: mediaID } });
-
-    const nMedia: Media[] = [];
+    const oMedia = await MediaModel.find({ _id: { $in: mediaID } }).populate({
+      path: "parents.parent",
+      model: "Media"
+    });
 
     const nameIdx = updates.findIndex((d) => d.name === "name");
     const tagsIdx = updates.findIndex((d) => d.name === "tags");
@@ -859,26 +908,28 @@ export class MediaResolvers {
     const albumDeleted = updates.some(
       (d) => d.name === "album" && d.edit === MediaUpdateType.DELETE
     );
-    // Whether any change should be propagated into the file's embedded ID3 tags.
-    const tagsChanged = updates.some((d) => TAG_RELEVANT_FIELDS.includes(d.name));
 
-    for (let i = 0; i < oMedia.length; i++) {
-      let nMeta = oMedia[i].metadata.slice();
+    const artCache: ArtworkCache = new Map();
 
-      if (oMedia[i].mediaType === MediaType.TRACK) {
-        const nLocation = buildMediaPath(oMedia[i], updates);
+    const updateOne = async (media: (typeof oMedia)[number]) => {
+      // Plain copies: the comparisons below need the stored values untouched.
+      let nMeta: Metadata[] = media.metadata.map((d) => ({ name: d.name, value: d.value }));
 
-        if (nLocation) {
-          const mIdx = nMeta.findIndex((d) => d.name === "location");
-          if (mIdx > -1 && nLocation !== nMeta[mIdx].value) {
-            console.log("Moving", nMeta[mIdx].value, nLocation);
-            if (await moveObject(nMeta[mIdx].value, nLocation)) {
-              nMeta[mIdx].value = nLocation;
-              console.log("Moved", nLocation);
-            }
-          }
-        }
-      }
+      // Which updates actually differ from what this item already holds. A retried bulk
+      // edit (the client timed out but the server finished) then costs almost nothing:
+      // items already carrying the change skip the DB write, the move and the re-tag.
+      let changed = false;
+      let tagsChanged = false;
+      const markChanged = (name: string) => {
+        changed = true;
+        if (TAG_RELEVANT_FIELDS.includes(name)) tagsChanged = true;
+      };
+
+      if (nameIdx > -1 && !sameValue(updates[nameIdx].value, media.name)) markChanged("name");
+      if (tagsIdx > -1 && !sameValue(updates[tagsIdx].value, media.tags)) markChanged("tags");
+      if (descIdx > -1 && !sameValue(updates[descIdx].value, media.description))
+        markChanged("description");
+      if (artIdx > -1 && !sameValue(updates[artIdx].value, media.artwork)) markChanged("artwork");
 
       for (let j = 0; j < updates.length; j++) {
         const metaVal = { name: updates[j].name, value: updates[j].value };
@@ -906,30 +957,57 @@ export class MediaResolvers {
         switch (updates[j].edit) {
           case MediaUpdateType.ADD:
           case MediaUpdateType.EDIT: {
+            const value = parseVal(metaVal.value);
             const mIdx = nMeta.findIndex((d) => d.name === metaVal.name);
-            if (mIdx > -1) nMeta[mIdx].value = parseVal(metaVal.value);
-            else {
-              metaVal.value = parseVal(metaVal.value);
-
-              nMeta.unshift(metaVal);
+            if (mIdx > -1) {
+              if (!sameValue(nMeta[mIdx].value, value)) {
+                nMeta[mIdx] = { name: metaVal.name, value };
+                markChanged(metaVal.name);
+              }
+            } else {
+              nMeta.unshift({ name: metaVal.name, value });
+              markChanged(metaVal.name);
             }
             break;
           }
           case MediaUpdateType.DELETE:
-            nMeta = nMeta.filter((d) => d.name !== metaVal.name);
+            if (nMeta.some((d) => d.name === metaVal.name)) {
+              nMeta = nMeta.filter((d) => d.name !== metaVal.name);
+              markChanged(metaVal.name);
+            }
             break;
         }
       }
 
+      if (media.mediaType === MediaType.TRACK) {
+        const nLocation = buildMediaPath(media, updates);
+
+        if (nLocation) {
+          const mIdx = nMeta.findIndex((d) => d.name === "location");
+          if (mIdx > -1 && nLocation !== nMeta[mIdx].value) {
+            // Also covers a move that failed on an earlier attempt: the metadata already
+            // matches, but the file is still at its old path.
+            changed = true;
+            console.log("Moving", nMeta[mIdx].value, nLocation);
+            if (await moveObject(nMeta[mIdx].value, nLocation)) {
+              nMeta[mIdx] = { name: "location", value: nLocation };
+              console.log("Moved", nLocation);
+            }
+          }
+        }
+      }
+
+      if (!changed) return media;
+
       let uMedia = await MediaModel.findByIdAndUpdate(
-        oMedia[i].id,
+        media.id,
         {
-          name: nameIdx > -1 ? updates[nameIdx].value : oMedia[i].name,
+          name: nameIdx > -1 ? updates[nameIdx].value : media.name,
           dateModified: new Date(),
           metadata: nMeta,
-          tags: tagsIdx > -1 ? updates[tagsIdx].value : oMedia[i].tags,
-          description: descIdx > -1 ? updates[descIdx].value : oMedia[i].description,
-          artwork: artIdx > -1 ? updates[artIdx].value : oMedia[i].artwork
+          tags: tagsIdx > -1 ? updates[tagsIdx].value : media.tags,
+          description: descIdx > -1 ? updates[descIdx].value : media.description,
+          artwork: artIdx > -1 ? updates[artIdx].value : media.artwork
         },
         { new: true, populate: { path: "parents.parent", model: "Media" } }
       );
@@ -951,21 +1029,20 @@ export class MediaResolvers {
         }
       }
 
-      if (uMedia) {
-        // Best-effort so a tag failure never breaks the update.
-        if (tagsChanged && uMedia.mediaType === MediaType.TRACK) await writeMediaTags(uMedia);
+      // Best-effort so a tag failure never breaks the update.
+      if (uMedia && tagsChanged && uMedia.mediaType === MediaType.TRACK)
+        await writeMediaTags(uMedia, artCache);
 
-        nMedia.push(uMedia);
-      }
-    }
+      return uMedia;
+    };
 
-    if (nMedia) {
-      await addAlbum(nMedia);
+    const nMedia = (await mapLimit(oMedia, UPDATE_CONCURRENCY, updateOne)).filter(
+      (m): m is NonNullable<typeof m> => !!m
+    );
 
-      return addLocation(nMedia);
-    }
+    await addAlbum(nMedia);
 
-    return [];
+    return addLocation(nMedia);
   }
 
   @Authorized()

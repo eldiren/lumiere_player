@@ -595,6 +595,18 @@ export const mutationLabel = (op?: string) => mutationLabels[op ?? ""] ?? "Chang
 // 502 a bit over an hour to come good before the change is discarded.
 const MAX_MUTATION_ATTEMPTS = 5;
 
+// Most items one `updateMedia` request names. Every changed track is moved, downloaded,
+// re-tagged and re-uploaded on the server, so an edit across a whole album sent as one
+// request outlasts the request timeout — and its retry fails identically. Pieces of this
+// size each finish comfortably and are queued and retried independently.
+const UPDATE_CHUNK = 20;
+
+const chunk = <T>(items: T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+};
+
 // Retry cadence for a queue held up by a server that is reachable but failing. Escalates
 // so a persistently broken gateway is not hammered every half minute for the whole session.
 const RETRY_MIN_DELAY = 30_000;
@@ -1488,32 +1500,53 @@ export class MediaListStore {
       });
     });
 
-    fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(updateMediaMutation, vars)
-      .then((res) => {
-        if (res) {
-          res.updateMedia.forEach((m) => {
+    // One chunk at a time: keeps the server's S3 work per request bounded. A chunk that
+    // can't reach the server is queued with every chunk behind it; one the server rejects
+    // is counted and skipped.
+    const chunks = chunk(vars.mediaID, UPDATE_CHUNK);
+
+    (async () => {
+      let updated = 0;
+      let failed = 0;
+
+      for (let i = 0; i < chunks.length; i++) {
+        const part = { ...vars, mediaID: chunks[i] };
+
+        try {
+          const res = await fetchGraphQL<UpdateMediaMutationData, UpdateMediaMutationVars>(
+            updateMediaMutation,
+            part
+          );
+
+          res?.updateMedia.forEach((m) => {
             const mItem = MediaListStore.mediaColl.findOne({ _id: m._id });
 
             MediaListStore.mediaColl.update({ ...mItem, ...m });
           });
+          updated += res?.updateMedia.length ?? 0;
+        } catch (err) {
+          if (isNetworkError(err) || isAuthError(err)) {
+            chunks
+              .slice(i)
+              .forEach((ids) =>
+                MediaListStore.queueMutation("updateMedia", { ...vars, mediaID: ids })
+              );
 
-          toast.success(
-            `Updated ${res.updateMedia.length} item${res.updateMedia.length === 1 ? "" : "s"}`
-          );
-        }
-      })
-      .catch((err) => {
-        if (!isNetworkError(err) && !isAuthError(err)) {
+            if (updated) toast.success(`Updated ${updated} item${updated === 1 ? "" : "s"}`);
+            // Reachable-but-failing (a 502) is queued the same way as offline, so don't
+            // claim which one it was — only that the change is kept and will be retried.
+            toast.error("Couldn't reach the server — the rest of the update will be retried");
+            return;
+          }
+
           console.error("updateMedia failed", err);
-          toast.error("Update failed");
-          return;
+          failed += chunks[i].length;
         }
+      }
 
-        MediaListStore.queueMutation("updateMedia", vars);
-        // Reachable-but-failing (a 502) is queued the same way as offline, so don't claim
-        // which one it was — only that the change is kept and will be retried.
-        toast.error("Couldn't reach the server — the update will be retried");
-      });
+      if (updated) toast.success(`Updated ${updated} item${updated === 1 ? "" : "s"}`);
+      if (failed) toast.error(`Update failed for ${failed} item${failed === 1 ? "" : "s"}`);
+    })();
   };
   static addQuickPlay = (vars: QuickAddVars) => {
     const pList: LocalPlaylist | null = MediaListStore.playlistsColl?.findOne({
@@ -1887,6 +1920,31 @@ export class MediaListStore {
         }
 
         try {
+          // An oversized bulk edit (queued by an older build) goes in pieces. Each piece that
+          // lands is taken off the entry and saved, so a later failure only leaves — and
+          // retries — what is actually still outstanding.
+          if (
+            mutation.op === "updateMedia" &&
+            Array.isArray(mutation.vars?.mediaID) &&
+            mutation.vars.mediaID.length > UPDATE_CHUNK
+          ) {
+            while (mutation.vars.mediaID.length > UPDATE_CHUNK) {
+              const ids = mutation.vars.mediaID.slice(0, UPDATE_CHUNK);
+              const res = await fetchGraphQL<Record<string, unknown>, any>(doc, {
+                ...mutation.vars,
+                mediaID: ids
+              });
+
+              MediaListStore.reconcileMedia(res);
+              mutation.vars = {
+                ...mutation.vars,
+                mediaID: mutation.vars.mediaID.slice(UPDATE_CHUNK)
+              };
+              MediaListStore.mutationsColl.update(mutation);
+              MediaListStore.lokidb.saveDatabase();
+            }
+          }
+
           const res = await fetchGraphQL<Record<string, unknown>, any>(doc, mutation.vars);
 
           MediaListStore.reconcileMedia(res);

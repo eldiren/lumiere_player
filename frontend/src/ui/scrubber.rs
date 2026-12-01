@@ -234,7 +234,14 @@ fn preview_card(
         .w_full()
         .h(px(height))
         .when_some(image, |this, image| {
-            this.child(img(image).object_fit(ObjectFit::Contain).size_full())
+            // Give the image the box's ratio, not the frame's: Taffy grows a leaf's height to
+            // `width / ratio`, so a portrait frame clamped to `PREVIEW_MAX_H` would overflow.
+            this.child(
+                img(image)
+                    .object_fit(ObjectFit::Contain)
+                    .size_full()
+                    .aspect_ratio(PREVIEW_W / height),
+            )
         })
         .child(
             div()

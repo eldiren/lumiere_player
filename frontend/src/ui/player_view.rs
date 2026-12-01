@@ -191,7 +191,19 @@ impl Render for PlayerView {
                 this.last_pointer_move = Some(Instant::now());
                 cx.notify();
             }))
-            .on_click(move |_, _, cx| store.update(cx, |store, cx| store.toggle_play(cx)))
+            // A click toggles playback; a double click goes in or out of fullscreen. Its
+            // first click has already toggled playback, so the second puts it back.
+            .on_click(move |event, window, cx| {
+                if !event.standard_click() {
+                    return;
+                }
+
+                store.update(cx, |store, cx| store.toggle_play(cx));
+
+                if event.click_count() == 2 {
+                    window.toggle_fullscreen();
+                }
+            })
             .children(video)
             .when_some(subtitle, |this, text| {
                 this.child(
