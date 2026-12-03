@@ -287,6 +287,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         metadata: {
           title: displayedMedia.name,
           artist: displayedMedia.metadata.find((e: any) => e.name === "artist")?.value,
+          // Car head units (Bluetooth AVRCP / CarPlay / Android Auto) show "No Album
+          // Info" without this. `albumTitle` comes from our expo-video patch.
+          albumTitle: displayedMedia.metadata.find((e: any) => e.name === "album")?.value,
           artwork: displayedMedia.artwork.length ? displayedMedia.artwork[0] : ""
         }
       })

@@ -1,5 +1,19 @@
 # Change Log
 
+## [0.7.6] - 2026-12-03
+
+### Changed
+
+- Adding many items to a playlist or collection, or removing them, is done in one database write per request instead of one per item
+- Desktop sends large collection adds/removes in pieces of up to 200 items, one after another so the order is kept; each piece is queued and retried on its own, and oversized changes queued by older builds are split on replay
+
+### Fixed
+
+- Car stereos connected over Bluetooth showing "No Album Info" for tracks played from the mobile app: the track's album is now included in the system's now-playing info on iOS and Android
+- Adding or removing a large selection in a playlist or collection timing out, and failing the same way on every retry
+- Playlist and collection lists skipping items or ending early while scrolling when items shared a position
+- Desktop playlist and collection lists not loading more items when the bottom row was an add still waiting to sync
+
 ## [0.7.5] - 2026-12-01
 
 ### Added
