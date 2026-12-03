@@ -201,12 +201,16 @@ impl Db {
     /// way on every replay; pieces each fit, and each one that lands stays landed. The pieces
     /// share the original's `seq` — the replay's sort is stable, so they keep their order.
     /// Returns whether anything was split.
-    pub fn split_large_updates(&mut self, chunk: usize) -> bool {
+    /// Split queued entries naming more items than `chunk_for(op)` allows into pieces of that
+    /// size, kept in place in the queue. Ops with no limit are left alone.
+    pub fn split_large_mutations(&mut self, chunk_for: impl Fn(&str) -> Option<usize>) -> bool {
+        let limit = |m: &MutationItem| chunk_for(&m.op);
         let oversized = |m: &MutationItem| {
-            m.op == "updateMedia"
-                && m.vars["mediaID"]
+            limit(m).is_some_and(|chunk| {
+                m.vars["mediaID"]
                     .as_array()
                     .is_some_and(|ids| ids.len() > chunk)
+            })
         };
 
         if !self.mutations.iter().any(oversized) {
@@ -225,6 +229,8 @@ impl Db {
                 .as_array()
                 .cloned()
                 .unwrap_or_default();
+
+            let chunk = limit(&entry).expect("oversized entries have a limit");
 
             for (index, piece) in ids.chunks(chunk).enumerate() {
                 let mut vars = entry.vars.clone();

@@ -1125,7 +1125,33 @@ impl Store {
         }
 
         let serial = screen.serial;
-        let last = screen.ids.last().cloned().unwrap_or_default();
+        let playlist_id = screen.playlist.id.clone();
+
+        // The server pages a plain playlist/collection from the cursor's order key in that
+        // collection. A row added here whose addToCollection is still queued, or parked in
+        // Failed changes, sits at the bottom of the local list with no key — the server
+        // doesn't have it as a member yet — so using it as the cursor fails every page and
+        // the list stops growing. Page from the last row the server has keyed instead. Lists
+        // whose rows carry no entry for this collection at all (Library, Albums, smart
+        // playlists, albums) page by their own cursor and keep using the last row.
+        let mut has_entries = false;
+        let keyed = screen.ids.iter().rev().find(|id| {
+            self.db.get(id).is_some_and(|media| {
+                media
+                    .parents
+                    .iter()
+                    .filter(|p| p.parent.id == playlist_id)
+                    .any(|p| {
+                        has_entries = true;
+                        !p.order.is_empty()
+                    })
+            })
+        });
+        let last = match keyed {
+            Some(id) => id.clone(),
+            None if has_entries => return,
+            None => screen.ids.last().cloned().unwrap_or_default(),
+        };
 
         self.get_playlist_media(serial, PAGE_SIZE, last, cx);
     }

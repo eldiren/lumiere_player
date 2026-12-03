@@ -492,16 +492,29 @@ export class PlaylistsResolvers {
             }
           });
 
+          // `_id` breaks ties so paging is stable when two members share an order key —
+          // overlapping adds to the same collection can hand out the same key. A plain
+          // `order > cursor` would skip every row sharing the cursor's key, and end the list
+          // early when the rest of it all shares one.
           finalSort.push({
             $sort: {
-              "order.order": 1
+              "order.order": 1,
+              _id: 1
             }
           });
 
           if (mediaID) {
+            const cursorOrder = (lMedia[0] as any)?.order?.[0]?.order;
+
+            if (cursorOrder === undefined)
+              throw new Error("Paging cursor is not a member of this playlist.");
+
             finalMatch.push({
               $match: {
-                "order.order": { $gt: (lMedia[0] as any).order[0].order }
+                $or: [
+                  { "order.order": { $gt: cursorOrder } },
+                  { "order.order": cursorOrder, _id: { $gt: mediaID } }
+                ]
               }
             });
           }
@@ -723,60 +736,57 @@ export class PlaylistsResolvers {
         break;
     }
 
-    let parents = plistType!.parents.slice();
+    const collectionKey = collectionID.toString();
+    const ids = [...new Set(mediaID.map(String))].filter((id) => id !== collectionKey);
 
-    while (parents.length) {
-      const p = parents.pop();
-      const pMedia = await MediaModel.findById(p?.parent);
+    // Membership is a set: an item is in a collection or it isn't. Items that already are keep
+    // their place and leave no key spent, so the next new item takes the key it didn't use.
+    const members = await MediaModel.find(
+      { _id: { $in: ids }, "parents.parent": collectionID },
+      { _id: 1 }
+    ).lean();
+    const memberIDs = new Set(members.map((m) => m._id.toString()));
 
-      if (pMedia) {
-        parents.push(...pMedia.parents);
-      }
-    }
+    // Keys are handed out in request order, exactly as one-at-a-time inserts would have.
+    const writes = ids
+      .filter((id) => !memberIDs.has(id))
+      .map((id) => {
+        const order = nOrder;
 
-    for (let i = 0; i < mediaID.length; i++) {
-      if (collectionID.toString() === mediaID[i]) continue;
+        switch (position) {
+          case CollectionPositionType.FRONT:
+            nOrder = generateOrder("", nOrder);
+            break;
+          case CollectionPositionType.BACK:
+            nOrder = generateOrder(nOrder, "");
+            break;
+        }
 
-      // Membership is a set: an item is in a collection or it isn't. The `$ne` guard makes
-      // this the condition of the write itself rather than a read-then-write, so a repeat
-      // add — a double tap, a replayed offline mutation, the same id twice in `mediaID` —
-      // can never land a second `parents` entry for this collection. A duplicate entry
-      // would also break reordering: `parents.$` only ever updates the first match, so the
-      // stale copy keeps deciding where the item sorts.
-      const uMedia = await MediaModel.findOneAndUpdate(
-        { _id: mediaID[i], "parents.parent": { $ne: collectionID } },
-        {
-          $push: {
-            parents: { parent: collectionID, order: nOrder }
+        // The `$ne` guard makes membership the condition of the write itself, so a repeat add
+        // racing this one (a double tap, a replayed offline mutation) can never land a second
+        // `parents` entry for this collection. A duplicate entry would break reordering:
+        // `parents.$` only ever updates the first match, so the stale copy keeps deciding
+        // where the item sorts.
+        return {
+          updateOne: {
+            filter: { _id: id, "parents.parent": { $ne: collectionID } },
+            update: { $push: { parents: { parent: collectionID, order } } }
           }
-        },
-        { new: true, populate: { path: "parents.parent", model: "Media" } }
-      );
+        };
+      });
 
-      if (!uMedia) {
-        // Already a member (or no such media). Return the item as it stands so the client
-        // still syncs its current state, and leave `nOrder` unspent — nothing was inserted,
-        // so the next item takes the key this one didn't use.
-        const eMedia = await MediaModel.findOne({
-          _id: mediaID[i],
-          "parents.parent": collectionID
-        }).populate({ path: "parents.parent", model: "Media" });
+    // One round trip for the whole batch rather than a write and a populate per item: a large
+    // batch done item by item outlasted the clients' request timeout, and their retries then
+    // failed identically until the change was parked.
+    if (writes.length) await MediaModel.bulkWrite(writes, { ordered: false });
 
-        if (eMedia) nMedia.push(eMedia);
-        continue;
-      }
+    const docs = await MediaModel.find({
+      _id: { $in: ids },
+      "parents.parent": collectionID
+    }).populate({ path: "parents.parent", model: "Media" });
+    const byID = new Map(docs.map((d) => [d._id.toString(), d]));
 
-      switch (position) {
-        case CollectionPositionType.FRONT:
-          nOrder = generateOrder("", nOrder);
-          break;
-        case CollectionPositionType.BACK:
-          nOrder = generateOrder(nOrder, "");
-          break;
-      }
-
-      nMedia.push(uMedia);
-    }
+    nMedia = ids.flatMap((id) => byID.get(id) ?? []);
 
     return addLocation(nMedia);
   }
@@ -789,18 +799,22 @@ export class PlaylistsResolvers {
     @Arg("collectionID", () => ID)
     collectionID: string | mongoose.Types.ObjectId
   ) {
-    let nMedia: Media[] = [];
     collectionID = new mongoose.Types.ObjectId(collectionID);
 
-    for (let i = 0; i < mediaID.length; i++) {
-      const uMedia = await MediaModel.findByIdAndUpdate(
-        mediaID[i],
-        { $pull: { parents: { parent: collectionID } } },
-        { new: true, populate: { path: "parents.parent", model: "Media" } }
-      );
+    const ids = [...new Set(mediaID.map(String))];
 
-      if (uMedia) nMedia.push(uMedia);
-    }
+    // One write for the whole batch; see addToCollection.
+    await MediaModel.updateMany(
+      { _id: { $in: ids } },
+      { $pull: { parents: { parent: collectionID } } }
+    );
+
+    const docs = await MediaModel.find({ _id: { $in: ids } }).populate({
+      path: "parents.parent",
+      model: "Media"
+    });
+    const byID = new Map(docs.map((d) => [d._id.toString(), d]));
+    const nMedia: Media[] = ids.flatMap((id) => byID.get(id) ?? []);
 
     return addLocation(nMedia);
   }

@@ -34,6 +34,21 @@ const RETRY_MAX_DELAY: Duration = Duration::from_secs(30 * 60);
 // size each finish comfortably and are queued and retried independently.
 pub(super) const UPDATE_CHUNK: usize = 20;
 
+// Most items one `addToCollection` / `deleteCollection` request names. Those are only
+// database writes, so the pieces can be far larger than an edit's, but a selection of
+// thousands sent whole could still outlast the request timeout — and, like an oversized
+// edit, its retry would fail the same way until it was parked in Failed changes.
+pub(super) const COLLECTION_CHUNK: usize = 200;
+
+/// How many items one queued request of `op` may name, for the ops that are split up.
+fn chunk_for(op: &str) -> Option<usize> {
+    match op {
+        "updateMedia" => Some(UPDATE_CHUNK),
+        "addToCollection" | "deleteCollection" => Some(COLLECTION_CHUNK),
+        _ => None,
+    }
+}
+
 // Metadata names that are either first-class fields or owned by the server.
 const RESERVED_META: [&str; 10] = [
     "name",
@@ -259,8 +274,9 @@ impl Store {
             return;
         }
 
-        // Entries queued by an older build (or before chunking) may name a whole album.
-        self.db.split_large_updates(UPDATE_CHUNK);
+        // Entries queued by an older build (or before chunking) may name a whole album, or
+        // a whole selection added to a collection.
+        self.db.split_large_mutations(chunk_for);
 
         // Parked entries are left out — they are the user's to retry or discard by hand.
         let mut pending: Vec<MutationItem> = self
@@ -791,12 +807,15 @@ impl Store {
             }
         }
 
-        self.mutate(
-            "addToCollection",
-            json!({ "mediaID": media_ids, "collectionID": collection_id, "position": position }),
-            cx,
-            |this, data, cx| this.apply_parent_orders(&data["addToCollection"], cx),
-        );
+        // In order, one piece after another: each piece's keys follow the last piece's, so
+        // the server ends up with the same order as one request for everything. Sent in
+        // parallel, pieces would read the same last key and hand out duplicates.
+        let chunks = media_ids
+            .chunks(COLLECTION_CHUNK)
+            .map(|ids| json!({ "mediaID": ids, "collectionID": collection_id, "position": position }))
+            .collect();
+
+        self.send_collection_chunks("addToCollection", chunks, cx);
     }
 
     pub fn delete_collection(
@@ -827,12 +846,45 @@ impl Store {
             return;
         }
 
-        self.mutate(
-            "deleteCollection",
-            json!({ "mediaID": media_ids, "collectionID": collection_id }),
-            cx,
-            |this, data, cx| this.apply_parent_orders(&data["deleteCollection"], cx),
-        );
+        let chunks = media_ids
+            .chunks(COLLECTION_CHUNK)
+            .map(|ids| json!({ "mediaID": ids, "collectionID": collection_id }))
+            .collect();
+
+        self.send_collection_chunks("deleteCollection", chunks, cx);
+    }
+
+    /// Send a collection change one piece at a time. A piece that cannot reach the server is
+    /// queued along with every piece behind it, so they replay in the same order; one the
+    /// server rejects is reported and the rest still go.
+    fn send_collection_chunks(
+        &mut self,
+        op: &'static str,
+        mut chunks: Vec<Value>,
+        cx: &mut Context<Self>,
+    ) {
+        if chunks.is_empty() {
+            return;
+        }
+
+        let vars = chunks.remove(0);
+        let query = gql::offline_mutation(op).expect("collection mutations are queueable");
+
+        self.request(query, vars.clone(), cx, move |this, result, cx| {
+            match result {
+                Ok(data) => this.apply_parent_orders(&data[op], cx),
+                Err(err) if err.is_network() || err.is_auth() => {
+                    this.queue_mutation(op, vars, cx);
+                    for rest in chunks {
+                        this.queue_mutation(op, rest, cx);
+                    }
+                    return;
+                }
+                Err(err) => this.handle_mutation_error(err, op, vars, cx),
+            }
+
+            this.send_collection_chunks(op, chunks, cx);
+        });
     }
 
     /// `updates` is a list of `{ name, value, edit }` (`MediaUpdateInput`).
