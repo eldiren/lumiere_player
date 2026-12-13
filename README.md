@@ -125,18 +125,42 @@ distribute it, sign with your Developer ID
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" script/bundle-macos.sh --dmg
 ```
 
-To build the Linux AppImage (`target/release/bundle/Lumiere Player-<version>-<arch>.AppImage`)
+To build the Linux packages into `target/release/bundle/`: an AppImage, a `.deb`, an `.rpm` and
+a Flatpak bundle
 
 ```bash
 cd frontend
-script/bundle-linux.sh
+script/bundle-linux.sh               # all four
+script/bundle-linux.sh appimage deb  # only these
 ```
 
-The AppImage carries FFmpeg's libraries and what they link against (gathered by
-linuxdeploy), but not the base system libraries, so it needs a distribution at least as new
-as the one it was built on. FFmpeg as distributions package it usually includes GPL parts
-(x264, x265...), which makes an AppImage that bundles it GPL too; build against an LGPL
-FFmpeg if that matters.
+On top of the build requirements, the `.deb` needs `dpkg-dev`, the `.rpm` needs `rpmbuild`
+(`sudo apt install rpm`), and the Flatpak needs `flatpak` with its runtime
+
+```bash
+flatpak install --user flathub org.freedesktop.Platform//26.08
+```
+
+They differ in where FFmpeg comes from:
+
+- the **AppImage** and the **`.rpm`** carry FFmpeg's libraries and what they link against
+  (gathered by linuxdeploy), but not the base system libraries, so they need a distribution at
+  least as new as the one they were built on. FFmpeg as distributions package it usually
+  includes GPL parts (x264, x265...), which makes a package that bundles it GPL too; build
+  against an LGPL FFmpeg if that matters.
+- the **`.deb`** depends on the distribution's own FFmpeg packages, so it installs on the
+  release it was built on, and on others with the same FFmpeg major version.
+- the **Flatpak** uses the runtime's FFmpeg 8 and runs on any distribution with Flatpak. It
+  keeps its own profile, in `~/.var/app/com.lolumi.lumiereplayer`.
+
+```bash
+sudo apt install ./target/release/bundle/lumiere-player_<version>_amd64.deb
+sudo dnf install ./target/release/bundle/lumiere-player-<version>-1.x86_64.rpm
+flatpak install --user target/release/bundle/lumiere-player-<version>-x86_64.flatpak
+```
+
+Only the AppImage updates itself; the other packages link to the release page when there is a
+new version. On x86_64 all of them need a CPU with AVX2 (2013 or later) for subtitle generation.
 
 To build the Windows app (`target\release\bundle\Lumiere Player\` and
 `target\release\bundle\Lumiere Player-<version>-x86_64.zip`), from `cmd` or PowerShell
