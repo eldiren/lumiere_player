@@ -1,5 +1,22 @@
 # Change Log
 
+## [0.7.7] - 2026-12-07
+
+### Added
+
+- Reorder several items at once on desktop: dragging a selected row in selection mode moves the whole selection, kept together and in list order, in playlists, collections and Quick Play
+- Shift-click to select a range of rows in selection mode on desktop, and Cmd-click (macOS) or Ctrl-click (Windows, Linux) to add or remove single rows
+- `reorderPlaylistItems` mutation, which moves a block of items beside a target in one database write
+
+### Changed
+
+- Selected rows on desktop are highlighted instead of showing checkboxes; in selection mode a plain click selects just that row
+- The line shown while dragging a row on desktop marks the side of the target the items will land on
+
+### Fixed
+
+- Desktop offering drag-to-reorder in lists without an order of their own: smart playlists, Library, Albums and Trash
+
 ## [0.7.6] - 2026-12-03
 
 ### Changed

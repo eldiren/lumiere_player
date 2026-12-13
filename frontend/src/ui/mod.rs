@@ -149,22 +149,28 @@ pub struct RowOptions {
 }
 
 /// One media row (`AppMediaListItem.svelte`): artwork, title, artist and the per-row
-/// actions. `on_select` is only used while the list is in selection mode.
+/// actions. While the list is in selection mode a click goes to `on_select` instead of
+/// opening or playing the row, and a selected row is shown highlighted.
 pub fn media_row(
     store: &Entity<Store>,
     media: &Media,
     options: RowOptions,
-    on_select: Option<Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>>,
+    on_select: Option<Box<dyn Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static>>,
     window: &Window,
     cx: &mut App,
 ) -> gpui_kit::Stateful<gpui_kit::Div> {
-    use gpui_kit::component::checkbox::Checkbox;
-
     let colors = palette(cx);
     let id = media.id.clone();
     let (is_local, in_quick_play) = {
         let store = store.read(cx);
         (store.is_local(&media.id), store.in_quick_play(&media.id))
+    };
+
+    let selected = options.show_select && options.selected;
+    let selected_bg = {
+        let mut accent = colors.accent;
+        accent.a = 0.35;
+        accent
     };
 
     let art = artwork(
@@ -249,18 +255,17 @@ pub fn media_row(
         .when(options.highlighted, |this| {
             this.bg(gpui_kit::rgba(0x60a5fa73))
         })
-        .hover(|style| style.bg(colors.hover))
-        .cursor_pointer()
-        .on_click(open)
-        .when(options.show_select, |this| {
-            let mut checkbox =
-                Checkbox::new(SharedString::from(format!("select-{id}"))).checked(options.selected);
-
-            if let Some(on_select) = on_select {
-                checkbox = checkbox.on_change(on_select);
+        .map(|this| {
+            if selected {
+                this.bg(selected_bg)
+            } else {
+                this.hover(|style| style.bg(colors.hover))
             }
-
-            this.child(div().mx_2().child(checkbox))
+        })
+        .cursor_pointer()
+        .map(|this| match on_select.filter(|_| options.show_select) {
+            Some(on_select) => this.on_click(on_select),
+            None => this.on_click(open),
         })
         .child(
             h_flex()

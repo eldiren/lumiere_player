@@ -134,7 +134,7 @@ fn register_actions(store: Entity<Store>, window: AnyWindowHandle, cx: &mut App)
         in_window(cx, window, |window, cx| {
             window.open_dialog(cx, |dialog, _, _| {
                 dialog.title("Lumiere Player").w(px(360.)).child(format!(
-                    "Version {}\nCopyright © 2026 Logiciel Lumiere\nhttps://player.example.com",
+                    "Version {}\nCopyright © 2026 Logiciel Lumiere\nhttps://github.com/eldiren/lumiere_player",
                     env!("CARGO_PKG_VERSION")
                 ))
             });

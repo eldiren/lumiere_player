@@ -191,6 +191,10 @@ export const ORDER_KEY_MAX_LEN = 12;
 export const generateOrder = (prev: string, next: string) =>
   generateKeyBetween(prev || null, next || null);
 
+// `count` ascending keys strictly between `prev` and `next` — places a block of items in one gap.
+export const generateOrders = (prev: string, next: string, count: number) =>
+  generateNKeysBetween(prev || null, next || null, count);
+
 // `count` evenly spaced keys spanning the whole range — used to recompact a collection.
 export const generateOrderKeys = (count: number) => generateNKeysBetween(null, null, count);
 

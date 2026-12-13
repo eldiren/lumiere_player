@@ -15,7 +15,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Render, ScrollStrategy, Size, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, div, px, size,
 };
@@ -23,16 +23,21 @@ use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use super::{RowOptions, dialogs, icon_button, media_menu, media_row, palette};
-use crate::model::{ID_QUICK_PLAY, ID_TRASH, Media, media_type};
+use crate::model::{ID_ALBUMS, ID_LIBRARY, ID_QUICK_PLAY, ID_TRASH, Media, media_type};
 use crate::store::{Store, StoreEvent};
 
 const ROW_HEIGHT: f32 = 74.;
 const DISK_HEADER_HEIGHT: f32 = 28.;
 
+/// What a row drag carries. Dragging a selected row in selection mode moves the whole
+/// selection; any other row moves on its own.
 #[derive(Clone)]
 struct DragRow {
     id: String,
-    name: String,
+    /// Index of the dragged row in `screen_items()`; whether the drop lands before or after
+    /// its target follows the direction of the drag.
+    index: usize,
+    label: String,
 }
 
 struct DragPreview {
@@ -74,6 +79,8 @@ pub struct MediaList {
     scroll: VirtualListScrollHandle,
     show_select: bool,
     selected: HashSet<String>,
+    /// The last row clicked without Shift: the fixed end of a Shift-click range.
+    anchor: Option<String>,
     highlighted: Option<String>,
     screen_serial: u64,
     /// The filter box; its words narrow the rows shown, each matched case- and
@@ -109,6 +116,7 @@ impl MediaList {
             scroll: VirtualListScrollHandle::new(),
             show_select: false,
             selected: HashSet::new(),
+            anchor: None,
             highlighted: None,
             screen_serial: 0,
             query,
@@ -216,38 +224,93 @@ impl MediaList {
             .collect()
     }
 
-    fn drop_on(&mut self, dragged: &DragRow, target_id: &str, cx: &mut Context<Self>) {
-        if dragged.id == target_id {
+    /// Selection-mode click: a plain click selects just this row, Cmd (macOS) / Ctrl
+    /// (Windows, Linux) adds it to or takes it out of the selection, and Shift selects the
+    /// visible rows from the last clicked one through this one.
+    fn click_row(&mut self, id: &str, event: &ClickEvent, cx: &mut Context<Self>) {
+        let modifiers = event.modifiers();
+
+        let range = self
+            .anchor
+            .clone()
+            .filter(|_| modifiers.shift)
+            .and_then(|anchor| {
+                let rows = self.visible_rows(cx);
+                let items = self.store.read(cx).screen_items();
+                let ids: Vec<&str> = rows
+                    .iter()
+                    .filter_map(|&i| items.get(i))
+                    .map(|m| m.id.as_str())
+                    .collect();
+                let from = ids.iter().position(|row| *row == anchor)?;
+                let to = ids.iter().position(|row| *row == id)?;
+
+                Some(
+                    ids[from.min(to)..=from.max(to)]
+                        .iter()
+                        .map(|row| row.to_string())
+                        .collect::<Vec<_>>(),
+                )
+            });
+
+        if let Some(range) = range {
+            if !modifiers.secondary() {
+                self.selected.clear();
+            }
+            self.selected.extend(range);
+        } else if modifiers.secondary() {
+            if !self.selected.remove(id) {
+                self.selected.insert(id.to_string());
+            }
+            self.anchor = Some(id.to_string());
+        } else {
+            self.selected.clear();
+            self.selected.insert(id.to_string());
+            self.anchor = Some(id.to_string());
+        }
+
+        cx.notify();
+    }
+
+    /// The rows a drag of `dragged` moves, in list order.
+    fn drag_block(&self, dragged: &DragRow, cx: &App) -> Vec<String> {
+        if !(self.show_select && self.selected.contains(&dragged.id)) {
+            return vec![dragged.id.clone()];
+        }
+
+        self.store
+            .read(cx)
+            .screen()
+            .ids
+            .iter()
+            .filter(|id| self.selected.contains(*id))
+            .cloned()
+            .collect()
+    }
+
+    fn drop_on(
+        &mut self,
+        dragged: &DragRow,
+        target_id: &str,
+        target_index: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let block = self.drag_block(dragged, cx);
+
+        // Dropping onto one of the rows being moved goes nowhere.
+        if block.iter().any(|id| id == target_id) {
             return;
         }
 
+        let after = dragged.index < target_index;
+
         self.store.update(cx, |store, cx| {
             let playlist = store.screen().playlist.clone();
-            let ids = store.screen().ids.clone();
-
-            let (Some(source), Some(destination)) = (
-                ids.iter().position(|id| *id == dragged.id),
-                ids.iter().position(|id| id == target_id),
-            ) else {
-                return;
-            };
 
             if playlist.id == ID_QUICK_PLAY {
-                store.reorder_quick_play(&dragged.id, destination, cx);
-                return;
-            }
-
-            // The row dropped on supplies the fractional-index key to land beside.
-            let order = store.db.get(target_id).and_then(|target| {
-                target
-                    .parents
-                    .iter()
-                    .find(|p| p.parent.id == playlist.id)
-                    .map(|p| p.order.clone())
-            });
-
-            if let Some(order) = order {
-                store.reorder_playlist(&playlist, &dragged.id, &order, source < destination, cx);
+                store.reorder_quick_play(&block, target_id, after, cx);
+            } else {
+                store.reorder_playlist(&playlist, &block, target_id, after, cx);
             }
         });
     }
@@ -395,6 +458,7 @@ impl MediaList {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_select = !this.show_select;
                                 this.selected.clear();
+                                this.anchor = None;
                                 cx.notify();
                             })),
                     )
@@ -424,6 +488,7 @@ impl Render for MediaList {
         if serial != self.screen_serial {
             self.screen_serial = serial;
             self.selected.clear();
+            self.anchor = None;
             self.show_select = false;
             self.scroll = VirtualListScrollHandle::new();
             self.reset_filter();
@@ -510,7 +575,16 @@ impl Render for MediaList {
 
                     let (items, reorderable): (Vec<Media>, bool) = {
                         let state = store.read(cx);
-                        let kind = state.screen().playlist.media_type;
+                        let playlist = &state.screen().playlist;
+
+                        // Only hand-ordered lists: never an album (track order), a smart
+                        // playlist (its rules decide) or the virtual Library/Albums/Trash.
+                        let reorderable = matches!(
+                            playlist.media_type,
+                            media_type::PLAYLIST | media_type::COLLECTION
+                        ) && ![ID_LIBRARY, ID_ALBUMS, ID_TRASH]
+                            .contains(&playlist.id.as_str())
+                            && !state.db.get(&playlist.id).is_some_and(|m| m.smart);
 
                         let all = state.screen_items();
 
@@ -520,7 +594,7 @@ impl Render for MediaList {
                                 .iter()
                                 .filter_map(|&i| all.get(i).map(|m| (*m).clone()))
                                 .collect(),
-                            matches!(kind, media_type::PLAYLIST | media_type::COLLECTION),
+                            reorderable,
                         )
                     };
 
@@ -529,17 +603,13 @@ impl Render for MediaList {
                         .enumerate()
                         .map(|(offset, media)| {
                             let index = range.start + offset;
+                            let item_index = rows.get(index).copied().unwrap_or(index);
                             let id = media.id.clone();
 
                             let on_select = cx.listener({
                                 let id = id.clone();
-                                move |this, checked: &bool, _, cx| {
-                                    if *checked {
-                                        this.selected.insert(id.clone());
-                                    } else {
-                                        this.selected.remove(&id);
-                                    }
-                                    cx.notify();
+                                move |this, event: &ClickEvent, _, cx| {
+                                    this.click_row(&id, event, cx)
                                 }
                             });
 
@@ -559,22 +629,38 @@ impl Render for MediaList {
                             .h(px(ROW_HEIGHT));
 
                             if reorderable {
+                                let count = if this.show_select && this.selected.contains(&id) {
+                                    this.selected.len()
+                                } else {
+                                    1
+                                };
+
                                 let dragged = DragRow {
                                     id: id.clone(),
-                                    name: media.name.clone(),
+                                    index: item_index,
+                                    label: if count > 1 {
+                                        format!("{count} items")
+                                    } else {
+                                        media.name.clone()
+                                    },
                                 };
 
                                 row = row
                                     .on_drag(dragged, |dragged, _, _, cx| {
                                         cx.new(|_| DragPreview {
-                                            name: dragged.name.clone(),
+                                            name: dragged.label.clone(),
                                         })
                                     })
-                                    .drag_over::<DragRow>(move |style, _, _, _| {
-                                        style.border_t_2().border_color(colors.accent)
+                                    // The accent line marks the side the rows will land on.
+                                    .drag_over::<DragRow>(move |style, dragged, _, _| {
+                                        if dragged.index < item_index {
+                                            style.border_b_2().border_color(colors.accent)
+                                        } else {
+                                            style.border_t_2().border_color(colors.accent)
+                                        }
                                     })
                                     .on_drop(cx.listener(move |this, dragged: &DragRow, _, cx| {
-                                        this.drop_on(dragged, &id, cx)
+                                        this.drop_on(dragged, &id, item_index, cx)
                                     }));
                             }
 

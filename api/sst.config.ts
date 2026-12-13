@@ -17,11 +17,14 @@ export default $config({
   },
   async run() {
     new sst.aws.SvelteKit("LumierePlayer", {
-      domain: {
-        name: "player.example.com",
-        dns: false,
-        cert: process.env.CERT_ARN
-      },
+      // Custom domain is optional; without DOMAIN the app is served on the default AWS URL.
+      domain: process.env.DOMAIN
+        ? {
+            name: process.env.DOMAIN,
+            dns: false,
+            cert: process.env.CERT_ARN
+          }
+        : undefined,
       transform: {
         server(args) {
           args.url = {

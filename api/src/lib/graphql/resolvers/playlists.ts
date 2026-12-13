@@ -22,6 +22,7 @@ import {
   addLocation,
   MediaType,
   generateOrder,
+  generateOrders,
   generateOrderKeys,
   isValidOrderKey,
   ORDER_KEY_MAX_LEN,
@@ -329,6 +330,80 @@ const rebalanceCollection = async (collectionID: mongoose.Types.ObjectId) => {
   }
 
   return collectionMembers(collectionID);
+};
+
+// Give `mediaIDs` fresh, consecutive keys in a (non-smart) collection, immediately before or
+// after the member holding `destinationOrder`. Members being moved are skipped when finding
+// the neighbouring key, so the block takes the whole gap. Returns the updated media in the
+// order given, or null when the collection is smart (its order comes from its rules).
+const moveInCollection = async (
+  playlistID: mongoose.Types.ObjectId | string,
+  mediaIDs: (mongoose.Types.ObjectId | string)[],
+  destinationOrder: string,
+  after: boolean
+) => {
+  const collectionID = new mongoose.Types.ObjectId(playlistID);
+  const ids = mediaIDs.map((id) => new mongoose.Types.ObjectId(id));
+  const moving = new Set(ids.map((id) => id.toString()));
+  const plistType = await MediaModel.findById(collectionID);
+
+  if (plistType?.smart) return null;
+  if (!ids.length) return [];
+
+  let plist = await collectionMembers(collectionID);
+
+  // Recompact the collection and re-anchor `destinationOrder` (a key, now stale) to the
+  // drop target's position in the freshly keyed list.
+  const reindex = async () => {
+    const targetIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+    plist = await rebalanceCollection(collectionID);
+    destinationOrder = targetIdx > -1 ? plist[targetIdx].order[0].order : "";
+  };
+
+  const ordersForDestination = () => {
+    const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
+    const stays = (media: { _id: mongoose.Types.ObjectId }) => !moving.has(media._id.toString());
+
+    let prevOrder = "";
+    let nextOrder = "";
+
+    if (after) {
+      prevOrder = destinationOrder;
+      if (nIdx > -1) nextOrder = plist.slice(nIdx + 1).find(stays)?.order[0].order ?? "";
+    } else {
+      nextOrder = destinationOrder;
+      if (nIdx > 0) prevOrder = plist.slice(0, nIdx).findLast(stays)?.order[0].order ?? "";
+    }
+
+    return generateOrders(prevOrder, nextOrder, ids.length);
+  };
+
+  // Migrate legacy keys before they reach generateOrders (which would otherwise throw).
+  if (plist.some((media) => !isValidOrderKey(media.order[0].order))) await reindex();
+
+  let nOrders = ordersForDestination();
+
+  // Safety valve: a key grew too long (many inserts into the same gap) — recompact and retry.
+  if (nOrders.some((order) => order.length > ORDER_KEY_MAX_LEN)) {
+    await reindex();
+    nOrders = ordersForDestination();
+  }
+
+  await MediaModel.bulkWrite(
+    ids.map((id, i) => ({
+      updateOne: {
+        filter: { _id: id, "parents.parent": collectionID },
+        update: { $set: { "parents.$.order": nOrders[i] } }
+      }
+    }))
+  );
+
+  const updated = await MediaModel.find({ _id: { $in: ids }, "parents.parent": collectionID })
+    .populate({ path: "parents.parent", model: "Media" })
+    .exec();
+  const byID = new Map(updated.map((media) => [media._id.toString(), media]));
+
+  return ids.map((id) => byID.get(id.toString())).filter((media) => media !== undefined);
 };
 
 @Resolver()
@@ -640,57 +715,27 @@ export class PlaylistsResolvers {
     @Arg("destinationOrder", () => String) destinationOrder: string,
     @Arg("after", () => Boolean) after: boolean
   ) {
-    mediaID = new mongoose.Types.ObjectId(mediaID);
-    const collectionID = new mongoose.Types.ObjectId(playlist.id);
-    const plistType = await MediaModel.findById(collectionID);
+    const moved = await moveInCollection(playlist.id, [mediaID], destinationOrder, after);
 
-    if (plistType?.smart) {
-      return [];
-    }
+    if (moved === null) return [];
+    if (moved.length) return moved[0];
 
-    let plist = await collectionMembers(collectionID);
+    throw new Error("Update failed");
+  }
 
-    // Recompact the collection and re-anchor `destinationOrder` (a key, now stale) to the
-    // drop target's position in the freshly keyed list.
-    const reindex = async () => {
-      const targetIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
-      plist = await rebalanceCollection(collectionID);
-      destinationOrder = targetIdx > -1 ? plist[targetIdx].order[0].order : "";
-    };
+  // Moves a block of items so they sit together, in the given order, beside the drop target.
+  @Authorized()
+  @Mutation(() => [Media])
+  async reorderPlaylistItems(
+    @Arg("playlist", () => PlaylistInput) playlist: PlaylistInput,
+    @Arg("mediaID", () => [ID]) mediaID: (mongoose.Types.ObjectId | string)[],
+    @Arg("destinationOrder", () => String) destinationOrder: string,
+    @Arg("after", () => Boolean) after: boolean
+  ) {
+    const moved = await moveInCollection(playlist.id, mediaID, destinationOrder, after);
 
-    const orderForDestination = () => {
-      const nIdx = plist.findIndex((media) => media.order[0].order === destinationOrder);
-      const prevOrder = after ? destinationOrder : nIdx > 0 ? plist[nIdx - 1].order[0].order : "";
-      const nextOrder = after
-        ? nIdx > -1 && nIdx + 1 < plist.length
-          ? plist[nIdx + 1].order[0].order
-          : ""
-        : destinationOrder;
-
-      return generateOrder(prevOrder, nextOrder);
-    };
-
-    // Migrate legacy keys before they reach generateOrder (which would otherwise throw).
-    if (plist.some((media) => !isValidOrderKey(media.order[0].order))) await reindex();
-
-    let nOrder = orderForDestination();
-
-    // Safety valve: the key grew too long (many inserts into the same gap) — recompact and retry.
-    if (nOrder.length > ORDER_KEY_MAX_LEN) {
-      await reindex();
-      nOrder = orderForDestination();
-    }
-
-    const uMedia = await MediaModel.findOneAndUpdate(
-      {
-        _id: mediaID,
-        "parents.parent": collectionID
-      },
-      { $set: { "parents.$.order": nOrder } },
-      { new: true, populate: { path: "parents.parent", model: "Media" } }
-    );
-
-    if (uMedia) return uMedia;
+    if (moved === null) return [];
+    if (moved.length) return moved;
 
     throw new Error("Update failed");
   }

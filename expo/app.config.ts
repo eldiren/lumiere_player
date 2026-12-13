@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(),
   slug: "LumierePlayer",
-  version: "0.7.6",
+  version: "0.7.7",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "lumiereplayer",
@@ -33,7 +33,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: true,
     bundleIdentifier: getUniqueIdentifier(),
-    associatedDomains: ["webcredentials:player.example.com"],
+    // Password autofill for the domain the API is hosted on (AUTH_DOMAIN, e.g. player.example.com).
+    associatedDomains: process.env.AUTH_DOMAIN ? [`webcredentials:${process.env.AUTH_DOMAIN}`] : [],
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       NSLocalNetworkUsageDescription:
@@ -106,8 +107,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     router: {},
     eas: {
-      projectId: "00000000-0000-0000-0000-000000000000"
+      projectId: process.env.EAS_PROJECT_ID
     }
   },
-  owner: "eldiren"
+  owner: process.env.EAS_OWNER
 });

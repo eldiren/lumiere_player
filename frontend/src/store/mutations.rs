@@ -450,78 +450,74 @@ impl Store {
 
     // -------------------------------------------------------------- mutations
 
+    /// Move `media_ids` (in the order given) so they sit together right before, or right
+    /// after, `target_id` in a plain playlist or collection. The server gives the whole block
+    /// fresh keys in one gap, so it lands atomically even when replayed from the queue.
     pub fn reorder_playlist(
         &mut self,
         playlist: &PlaylistClient,
-        media_id: &str,
-        destination_order: &str,
+        media_ids: &[String],
+        target_id: &str,
         after: bool,
         cx: &mut Context<Self>,
     ) {
-        // The row currently holding the destination order is where the dragged one lands.
-        let anchor = self
-            .screen()
-            .ids
-            .iter()
-            .filter_map(|id| self.db.get(id))
-            .find(|m| {
-                m.parents
-                    .iter()
-                    .any(|p| p.parent.id == playlist.id && p.order == destination_order)
-            })
-            .map(|m| m.id.clone());
+        if media_ids.is_empty() || media_ids.iter().any(|id| id == target_id) {
+            return;
+        }
 
-        if let Some(anchor) = anchor
-            && self.db.get(media_id).is_some()
-        {
-            let list = self.db.playlist_mut(&playlist.id, &playlist.name);
-            let insert_idx = list.items.iter().position(|id| *id == anchor);
-            let item_idx = list.items.iter().position(|id| id == media_id);
+        // The drop target's key in this playlist anchors the block on the server.
+        let Some(destination_order) = self.db.get(target_id).and_then(|target| {
+            target
+                .parents
+                .iter()
+                .find(|p| p.parent.id == playlist.id)
+                .map(|p| p.order.clone())
+        }) else {
+            return;
+        };
 
-            if let (Some(insert_idx), Some(item_idx)) = (insert_idx, item_idx) {
-                let item = list.items.remove(item_idx);
-                list.items.insert(insert_idx, item);
+        let list = self.db.playlist_mut(&playlist.id, &playlist.name);
+        move_block(&mut list.items, media_ids, target_id, after);
 
-                let resolved = self.db.resolve(&playlist.id);
-                let serial = self.screen().serial;
+        let resolved = self.db.resolve(&playlist.id);
+        let serial = self.screen().serial;
 
-                if let Some(screen) = self.screen_by_serial(serial) {
-                    screen.ids = resolved;
-                    screen.fetching = false;
-                }
-            }
+        if let Some(screen) = self.screen_by_serial(serial) {
+            screen.ids = resolved;
+            screen.fetching = false;
         }
 
         cx.notify();
 
         self.mutate(
-            "reorderPlaylist",
+            "reorderPlaylistItems",
             json!({
                 "playlist": playlist.input(),
-                "mediaID": media_id,
+                "mediaID": media_ids,
                 "destinationOrder": destination_order,
                 "after": after
             }),
             cx,
-            |this, data, cx| this.merge_existing_media(&data["reorderPlaylist"], cx),
+            |this, data, cx| {
+                if let Value::Array(docs) = &data["reorderPlaylistItems"] {
+                    for doc in docs {
+                        this.merge_existing_media(doc, cx);
+                    }
+                }
+            },
         );
     }
 
     /// Quick Play only exists on this device, so reordering it never reaches the API.
     pub fn reorder_quick_play(
         &mut self,
-        media_id: &str,
-        destination_idx: usize,
+        media_ids: &[String],
+        target_id: &str,
+        after: bool,
         cx: &mut Context<Self>,
     ) {
         let list = self.db.playlist_mut(ID_QUICK_PLAY, "Quick Play");
-
-        if let Some(item_idx) = list.items.iter().position(|id| id == media_id)
-            && destination_idx < list.items.len()
-        {
-            let item = list.items.remove(item_idx);
-            list.items.insert(destination_idx, item);
-        }
+        move_block(&mut list.items, media_ids, target_id, after);
 
         let resolved = self.db.resolve(ID_QUICK_PLAY);
 
@@ -1199,5 +1195,26 @@ impl Store {
         done: impl FnOnce(&mut Self, Result<Value, ApiError>, &mut Context<Self>) + 'static,
     ) {
         self.request(query, variables, cx, done);
+    }
+}
+
+/// Pull `ids` out of `items` and put them back, in the order given, immediately before or
+/// after `target`. Leaves `items` untouched when the target is missing or is itself moving.
+fn move_block(items: &mut Vec<String>, ids: &[String], target: &str, after: bool) {
+    if ids.iter().any(|id| id == target) || !items.iter().any(|id| id == target) {
+        return;
+    }
+
+    let block: Vec<String> = ids
+        .iter()
+        .filter(|id| items.contains(id))
+        .cloned()
+        .collect();
+
+    items.retain(|id| !block.contains(id));
+
+    if let Some(position) = items.iter().position(|id| id == target) {
+        let at = if after { position + 1 } else { position };
+        items.splice(at..at, block);
     }
 }

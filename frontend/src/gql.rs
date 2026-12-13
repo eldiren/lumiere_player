@@ -83,6 +83,12 @@ pub const REORDER_PLAYLIST: &str = "mutation reorderPlaylist($playlist: Playlist
      destinationOrder: $destinationOrder, after: $after) { _id \
      parents { parent { _id mediaType name } order } } }";
 
+pub const REORDER_PLAYLIST_ITEMS: &str = "mutation reorderPlaylistItems($playlist: PlaylistInput!, \
+     $mediaID: [ID!]!, $destinationOrder: String!, $after: Boolean!) { \
+     reorderPlaylistItems(playlist: $playlist, mediaID: $mediaID, \
+     destinationOrder: $destinationOrder, after: $after) { _id \
+     parents { parent { _id mediaType name } order } } }";
+
 pub const CHANGE_RATING: &str = "mutation changeRating($mediaID: ID!, $rating: Int!) { \
      changeRating(mediaID: $mediaID, rating: $rating) { _id \
      parents { parent { _id mediaType name } order } rating } }";
@@ -174,6 +180,7 @@ pub fn offline_mutation(op: &str) -> Option<&'static str> {
         "changeRating" => CHANGE_RATING,
         "deleteMedia" => DELETE_MEDIA,
         "reorderPlaylist" => REORDER_PLAYLIST,
+        "reorderPlaylistItems" => REORDER_PLAYLIST_ITEMS,
         "addToCollection" => ADD_TO_COLLECTION,
         "deleteCollection" => DELETE_COLLECTION,
         "updateMedia" => UPDATE_MEDIA,
@@ -194,7 +201,7 @@ pub fn mutation_label(op: &str) -> &'static str {
         "updateBookmark" => "Edit note",
         "changeRating" => "Change rating",
         "deleteMedia" => "Delete",
-        "reorderPlaylist" => "Reorder",
+        "reorderPlaylist" | "reorderPlaylistItems" => "Reorder",
         "addToCollection" => "Add to collection",
         "deleteCollection" => "Remove from collection",
         "updateMedia" => "Edit info",
