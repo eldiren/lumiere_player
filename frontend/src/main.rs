@@ -238,6 +238,15 @@ fn register_actions(store: Entity<Store>, window: AnyWindowHandle, cx: &mut App)
     });
 }
 
+/// The icon X11 taskbars show. An AppImage usually has no installed launcher entry to take one
+/// from, so the window carries its own. Wayland only looks at the launcher entry.
+#[cfg(target_os = "linux")]
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    let icon = image::load_from_memory(include_bytes!("../assets/appIcon.png")).ok()?;
+    let icon = icon.resize(256, 256, image::imageops::FilterType::Lanczos3);
+    Some(std::sync::Arc::new(icon.into_rgba8()))
+}
+
 fn main() {
     gpui_kit::application()
         .with_assets(assets::AppAssets)
@@ -276,6 +285,11 @@ fn main() {
                     title: Some("Lumiere Player".into()),
                     ..Default::default()
                 }),
+                // Ties the window to its launcher entry: StartupWMClass in script/bundle-linux.sh.
+                #[cfg(target_os = "linux")]
+                app_id: Some("lumiere-player".into()),
+                #[cfg(target_os = "linux")]
+                icon: window_icon(),
                 ..Default::default()
             };
 
