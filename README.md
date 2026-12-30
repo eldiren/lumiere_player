@@ -109,8 +109,45 @@ cd frontend
 cargo run
 ```
 
-To build the final macOS app (`target/release/bundle/Lumiere Player.app`), add `--dmg` to
-also get a disk image
+The bundle scripts write the finished packages to `frontend/dist/`. To build every Windows and
+Linux package of the current version with one command, on Windows (from `cmd` or PowerShell)
+
+```bat
+cd frontend
+script\bundle-all.cmd
+```
+
+or on x86_64 Linux
+
+```bash
+cd frontend
+script/bundle-all.sh
+```
+
+| Name        | File in `dist/`                                |
+| ----------- | ---------------------------------------------- |
+| `win-zip`   | `Lumiere Player-<version>-x86_64.zip`          |
+| `setup-exe` | `Lumiere Player-<version>-x86_64-setup.exe`    |
+| `appimage`  | `Lumiere Player-<version>-x86_64.AppImage`     |
+| `deb`       | `lumiere-player_<version>_amd64.deb`           |
+| `rpm`       | `lumiere-player-<version>-1.x86_64.rpm`        |
+| `flatpak`   | `lumiere-player-<version>-x86_64.flatpak`      |
+
+Name one or more to build only those, for example `script/bundle-all.sh deb setup-exe`
+(`setup-exe` also builds `win-zip`). `--check` only looks for the tools.
+
+- On **Linux** everything is built in containers, so only Docker or Podman is needed. With
+  `--no-container` the Linux packages are built with the tools of the computer instead. The
+  Windows build downloads Microsoft's C runtime and Windows SDK libraries, under their license
+  terms.
+- On **Windows** the Windows packages are built with the tools of the computer (see below) and
+  the Linux ones in a container, so Git for Windows and a running Docker Desktop are needed.
+
+The first run also builds the container images, and takes much longer than later ones. The
+scripts below build for one system each.
+
+To build the final macOS app (`dist/Lumiere Player.app`), on a Mac; add `--dmg` to also get a
+disk image
 
 ```bash
 cd frontend
@@ -125,16 +162,17 @@ distribute it, sign with your Developer ID
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" script/bundle-macos.sh --dmg
 ```
 
-To build the Linux packages into `target/release/bundle/`: an AppImage, a `.deb`, an `.rpm` and
+To build the Linux packages into `dist/`: an AppImage, a `.deb`, an `.rpm` and
 a Flatpak bundle
 
 ```bash
 cd frontend
 script/bundle-linux.sh               # all four
 script/bundle-linux.sh appimage deb  # only these
+script/bundle-linux.sh --container   # in a container, needing only Docker or Podman
 ```
 
-On top of the build requirements, the `.deb` needs `dpkg-dev`, the `.rpm` needs `rpmbuild`
+Without `--container`, on top of the build requirements, the `.deb` needs `dpkg-dev`, the `.rpm` needs `rpmbuild`
 (`sudo apt install rpm`), and the Flatpak needs `flatpak` with its runtime
 
 ```bash
@@ -154,26 +192,34 @@ They differ in where FFmpeg comes from:
   keeps its own profile, in `~/.var/app/com.lolumi.lumiereplayer`.
 
 ```bash
-sudo apt install ./target/release/bundle/lumiere-player_<version>_amd64.deb
-sudo dnf install ./target/release/bundle/lumiere-player-<version>-1.x86_64.rpm
-flatpak install --user target/release/bundle/lumiere-player-<version>-x86_64.flatpak
+sudo apt install ./dist/lumiere-player_<version>_amd64.deb
+sudo dnf install ./dist/lumiere-player-<version>-1.x86_64.rpm
+flatpak install --user dist/lumiere-player-<version>-x86_64.flatpak
 ```
 
 Only the AppImage updates itself; the other packages link to the release page when there is a
 new version. On x86_64 all of them need a CPU with AVX2 (2013 or later) for subtitle generation.
 
-To build the Windows app (`target\release\bundle\Lumiere Player\` and
-`target\release\bundle\Lumiere Player-<version>-x86_64.zip`), from `cmd` or PowerShell
+To build the Windows app, an installer (`dist\Lumiere Player-<version>-x86_64-setup.exe`) and
+a portable `dist\Lumiere Player-<version>-x86_64.zip`, from `cmd` or PowerShell
 
 ```bat
 cd frontend
 script\bundle-windows.cmd
+script\bundle-windows.cmd --portable-only
 ```
 
+The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer
+(`winget install --id JRSoftware.InnoSetup -e`; set `ISCC` to the path of `ISCC.exe` if it is
+somewhere unusual); with `--portable-only` it isn't needed. On Linux
+`script/bundle-windows.sh` builds the same two files in a container.
+
 The script uses `FFMPEG_DIR` and `LIBCLANG_PATH`, defaulting to the
-`%LOCALAPPDATA%\Programs` locations above, and copies FFmpeg's DLLs and license next to
-`Lumiere Player.exe`; the folder (or the zip) runs as is, without an installer. The app
-icon and version info are embedded in the exe by `build.rs`, which generates the `.ico` from
+`%LOCALAPPDATA%\Programs` locations above, and ships FFmpeg's DLLs and license next to
+`Lumiere Player.exe`. The zip runs from wherever it is unpacked. The installer installs for the
+current user, without administrator rights, so that the app can update itself in place. Neither
+needs the Visual C++ redistributable, and neither is signed, so SmartScreen warns about them.
+The app icon and version info are embedded in the exe by `build.rs`, which generates the `.ico` from
 `assets/appIcon.png`. A first release build takes several minutes, because of the fat LTO
 in the release profile.
 

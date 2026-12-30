@@ -1,0 +1,15 @@
+# A small Windows program for script/bundle-windows.sh: it compiles the HLSL shaders of
+# GPUI's renderer when the Windows packages are built on Linux, where Microsoft's fxc.exe
+# isn't available. It is not part of the app.
+[package]
+name = "hlsl-compile"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Built on its own, for Windows only.
+[workspace]
+
+[profile.release]
+opt-level = "s"
+panic = "abort"

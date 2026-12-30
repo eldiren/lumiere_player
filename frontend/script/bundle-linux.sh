@@ -1,21 +1,45 @@
 #!/bin/bash
 # Build the release binary and package it. With no arguments, every format:
-#   script/bundle-linux.sh [appimage] [deb] [rpm] [flatpak]
-# into target/release/bundle:
+#   script/bundle-linux.sh [appimage] [deb] [rpm] [flatpak] [--container] [--check]
+# into dist:
 #   appimage -> Lumiere Player-<version>-<arch>.AppImage
 #   deb      -> lumiere-player_<version>_<arch>.deb
 #   rpm      -> lumiere-player-<version>-1.<arch>.rpm
 #   flatpak  -> lumiere-player-<version>-<arch>.flatpak
+# --container builds in a container that has every tool, so only Docker or Podman is needed
+# (it also works from Git Bash on Windows). --check only looks for the tools.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-umask 022 # the packages keep the modes of the folders made here
+# shellcheck source=script/lib/common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 APP_ID=com.lolumi.lumiereplayer
 FLATPAK_RUNTIME=org.freedesktop.Platform
 FLATPAK_BRANCH=26.08
 SUMMARY="Audio and video player"
 
-[ $# -gt 0 ] || set -- appimage deb rpm flatpak
+CONTAINER=0
+CHECK_ONLY=0
+NAMED=()
+for arg in "$@"; do
+  case "$arg" in
+    --container) CONTAINER=1 ;;
+    --check) CHECK_ONLY=1 ;;
+    appimage | deb | rpm | flatpak) NAMED+=("$arg") ;;
+    *)
+      echo "Unknown argument '$arg'; use appimage, deb, rpm, flatpak, --container or --check." >&2
+      exit 2 ;;
+  esac
+done
+[ ${#NAMED[@]} -gt 0 ] || NAMED=(appimage deb rpm flatpak)
+set -- "${NAMED[@]}"
+
+if [ "$CONTAINER" = 1 ]; then
+  if [ "$CHECK_ONLY" = 1 ]; then container_engine >/dev/null; exit 0; fi
+  run_in_container linux script/bundle-linux.sh "$@"
+  exit
+fi
+[ "$(uname -s)" = Linux ] || die "outside Linux this only works with --container"
+
 FORMATS=" $* "
 wants() { [[ "$FORMATS" == *" $1 "* ]]; }
 
@@ -36,7 +60,6 @@ for format in "$@"; do
       elif ! flatpak info "$FLATPAK_RUNTIME//$FLATPAK_BRANCH" >/dev/null 2>&1; then
         MISSING+=("flatpak: its runtime (flatpak install --user flathub $FLATPAK_RUNTIME//$FLATPAK_BRANCH)")
       fi ;;
-    *) echo "Unknown format '$format'; use appimage, deb, rpm or flatpak." >&2; exit 2 ;;
   esac
 done
 if [ ${#MISSING[@]} -gt 0 ]; then
@@ -44,16 +67,16 @@ if [ ${#MISSING[@]} -gt 0 ]; then
   echo "Install those, or name only the formats you want." >&2
   exit 1
 fi
+if [ "$CHECK_ONLY" = 1 ]; then exit 0; fi
 
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 ARCH=$(uname -m)
-OUT=target/release/bundle
+OUT="${TARGET:?}/release/bundle" # work files; finished packages move to dist
 APPDIR="$OUT/Lumiere Player.AppDir"
 APPIMAGE="$OUT/Lumiere Player-$VERSION-$ARCH.AppImage"
 TOOL="$OUT/appimagetool-$ARCH.AppImage"
 DEPLOY="$OUT/linuxdeploy-$ARCH.AppImage"
 
-BIN=target/release/lumiere-player
+BIN="$TARGET/release/lumiere-player"
 BUILT=()
 
 # whisper.cpp otherwise compiles for this machine's CPU (-march=native), and the packages
@@ -63,12 +86,18 @@ export GGML_NATIVE=OFF
 if [ "$ARCH" = x86_64 ]; then
   export GGML_SSE42=ON GGML_AVX=ON GGML_AVX2=ON GGML_BMI2=ON GGML_FMA=ON GGML_F16C=ON
 fi
-if grep -qs '^GGML_NATIVE:BOOL=ON' target/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt; then
+if grep -qs '^GGML_NATIVE:BOOL=ON' "$TARGET"/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt; then
   cargo clean --release -p whisper-rs-sys
 fi
 
 cargo build --release
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$DIST"
+
+# A finished package: into dist.
+finish() {
+  mv -f "$1" "$DIST/"
+  BUILT+=("dist/${1##*/}")
+}
 
 # The launcher entry: desktop_entry <icon name>
 desktop_entry() {
@@ -134,7 +163,7 @@ APPRUN
   # The tool is itself an AppImage; extract-and-run spares it needing FUSE.
   rm -f "$APPIMAGE"
   ARCH=$ARCH "$TOOL" --appimage-extract-and-run "$APPDIR" "$APPIMAGE"
-  BUILT+=("$APPIMAGE")
+  finish "$APPIMAGE"
 }
 
 # Uses the distribution's own FFmpeg, so it installs on the release it was built on and on
@@ -179,14 +208,14 @@ CONTROL
   rm -f "$deb"
   dpkg-deb --root-owner-group --build "$root" "$deb"
   rm -rf "$work"
-  BUILT+=("$deb")
+  finish "$deb"
 }
 
 # Carries the AppImage's libraries, privately: Fedora's own FFmpeg leaves out H.264 and
 # HEVC, and the distributions that use rpm disagree on its version.
 build_rpm() {
   local work root private rpm
-  work="$PWD/$OUT/rpm"
+  work="$OUT/rpm"
   root="$work/root"
   rpm="lumiere-player-$VERSION-1.$ARCH.rpm"
 
@@ -235,15 +264,14 @@ SPEC
     --define "_rpmfilename $rpm" --define "_binary_payload w19.zstdio" \
     --define "_buildhost localhost" \
     "$work/lumiere-player.spec"
-  mv -f "$work/out/$rpm" "$OUT/$rpm"
+  finish "$work/out/$rpm"
   rm -rf "$work"
-  BUILT+=("$OUT/$rpm")
 }
 
 # The runtime brings FFmpeg 8, and its codecs-extra extension H.264 and HEVC, so only the
 # binary goes in.
 build_flatpak() {
-  local work dir flatpak unresolved
+  local work dir repo flatpak unresolved
   work="$OUT/flatpak"
   dir="$work/app"
   flatpak="$OUT/lumiere-player-$VERSION-$ARCH.flatpak"
@@ -274,12 +302,14 @@ build_flatpak() {
     --talk-name=org.freedesktop.PowerManagement \
     --talk-name=org.xfce.ScreenSaver
 
-  flatpak build-export "$work/repo" "$dir" stable
+  # Not in the target folder: flatpak refuses to write a repository on a nearly full disk.
+  repo=$(mktemp -d)
+  flatpak build-export "$repo" "$dir" stable
   rm -f "$flatpak"
   flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-    "$work/repo" "$flatpak" "$APP_ID" stable
-  rm -rf "$work"
-  BUILT+=("$flatpak")
+    "$repo" "$flatpak" "$APP_ID" stable
+  rm -rf "$work" "${repo:?}"
+  finish "$flatpak"
 }
 
 if wants deb; then build_deb; fi

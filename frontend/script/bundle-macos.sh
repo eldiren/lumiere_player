@@ -1,13 +1,13 @@
 #!/bin/bash
 # Build the release binary and wrap it in "Lumiere Player.app" (and optionally a .dmg).
-#   script/bundle-macos.sh          -> target/release/bundle/Lumiere Player.app
-#   script/bundle-macos.sh --dmg    -> also target/release/bundle/Lumiere Player-<version>-<arch>.dmg
+#   script/bundle-macos.sh          -> dist/Lumiere Player.app
+#   script/bundle-macos.sh --dmg    -> also dist/Lumiere Player-<version>-<arch>.dmg
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 ARCH=$(uname -m)
-OUT=target/release/bundle
+OUT=dist
 APP="$OUT/Lumiere Player.app"
 
 cargo build --release

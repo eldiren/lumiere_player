@@ -68,8 +68,9 @@ objc2-media-player = "0.3"
 # Whisper on the GPU through Metal.
 whisper-rs = { version = "0.16.0", features = ["metal"] }
 
-[target.'cfg(windows)'.build-dependencies]
-# build.rs: the executable's icon, generated from assets/appIcon.png, and version info.
+[build-dependencies]
+# build.rs, for Windows: the executable's icon, generated from assets/appIcon.png, and version
+# info.
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 winresource = "0.1.34"
 

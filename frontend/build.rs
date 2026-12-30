@@ -1,21 +1,16 @@
 // Windows: embed the app icon (an .ico generated from assets/appIcon.png, as the macOS bundle
-// generates its .icns) and version info in the executable.
+// generates its .icns) and version info in the executable. Decided by the target rather than
+// the host: script/bundle-windows.sh builds for Windows on Linux.
 fn main() {
-    #[cfg(windows)]
-    windows_resources();
-}
-
-#[cfg(windows)]
-fn windows_resources() {
     use image::ExtendedColorType;
     use image::codecs::ico::{IcoEncoder, IcoFrame};
     use image::imageops::FilterType;
     use std::{env, fs::File, path::PathBuf};
 
+    println!("cargo:rerun-if-changed=build.rs");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/appIcon.png");
 
     let icon = image::open("assets/appIcon.png").expect("assets/appIcon.png");
